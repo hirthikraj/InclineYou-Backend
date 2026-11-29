@@ -42,6 +42,9 @@ type Item =
   | { kind: 'now'; minute: number; sortKey: number };
 
 /**
+ * NO CALLER SINCE 27 Nov 2026 — the phone's day is `DayPhone` (its head) over
+ * `DayBoard` (its rows). Kept, per the catalogue rule, rather than deleted.
+ *
  * THE MOBILE DAY — AN AGENDA, NOT AN HOUR GRID.
  *
  * The time grid (TimeGrid.tsx) is pixel-accurate: one minute is one scaled

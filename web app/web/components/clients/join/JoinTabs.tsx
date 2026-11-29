@@ -11,7 +11,7 @@ export function ClientsTabs({ current, joining }: { current: 'clients' | 'joinin
       label="Clients"
       current={current}
       tabs={[
-        { key: 'clients', label: 'Clients', href: '/clients' },
+        { key: 'clients', label: 'All clients', href: '/clients' },
         { key: 'joining', label: 'Joining', href: '/clients/joining', count: joining || null },
         { key: 'link', label: 'Join link', href: '/clients/join-link' },
       ]}

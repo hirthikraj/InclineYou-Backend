@@ -345,8 +345,12 @@ export function SessionBlock({
        */
       title={`${when} · ${s.clientName}${tag ? ` · ${tag}` : ''}${noPack ? ' · No pack' : ''}${s.detail ? ` · ${s.detail}` : ''}`}
       style={{
-        top: (top - segFrom) * scale,
-        height: Math.max(1, (bottom - top) * scale),
+        /* `--ev-gap` (27 Nov 2026): a view may inset every block top and bottom
+           so two back-to-back sessions read as two (the Week revamp does, 2px).
+           Taken off both ends, so the block stays centred on its true span and
+           its height still IS its length less the gap. Unset, it is 0. */
+        top: `calc(${(top - segFrom) * scale}px + var(--ev-gap, 0px))`,
+        height: `max(1px, calc(${Math.max(1, (bottom - top) * scale)}px - 2 * var(--ev-gap, 0px)))`,
         opacity: dim ? 0.4 : undefined,
         ...laneStyle(lane, lanes),
       }}
@@ -356,13 +360,17 @@ export function SessionBlock({
           Both sit in the DOM at every width, and neither needs `aria-hidden`:
           the block's accessible name is built by `aria-label` above and nothing
           inside it is ever read out. */}
-      <span className="ev__t ev__t--r">{when}</span>
-      <span className="ev__t ev__t--s">{whenShort}</span>
-      <span className="ev__n">
+      {/* THE TIME ROW CARRIES THE TAGS (27 Nov 2026, the week reference):
+          *No pack*, *Trial* and *Online* are facts about the booking, read
+          with its time, and the name below is then the name alone. */}
+      <span className="ev__tr">
+        <span className="ev__t ev__t--r">{when}</span>
+        <span className="ev__t ev__t--s">{whenShort}</span>
         {tag && <em className="ev__tag">{tag}</em>}
         {noPack && <em className="ev__tag ev__tag--warn">No pack</em>}
-        {s.clientName}
+        {s.mode === 'remote' && <em className="ev__tag ev__tag--on">Online</em>}
       </span>
+      <span className="ev__n">{s.clientName}</span>
       <span className="ev__p">{s.detail}</span>
       {(modeGlyph || stateGlyph) && (
         <span className="ev__g">

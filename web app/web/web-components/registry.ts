@@ -515,7 +515,7 @@ export const ENTRIES: Entry[] = [
   { id: 'c-prompts', name: 'Prompt list', group: 'CONTAINERS', page: 'containers', badge: 'NEW', impl: 'component',
     added: '2026-09-19',
     desc: 'The questions a blank free-text field is really asking, as controls. Seeds the placeholder and never the draft — a hint written into the value is text somebody has to delete.' , cls: 'prompts' },
-  { id: 'c-rail', name: 'Navigation rail', group: 'NAVIGATION', page: 'nav', badge: null, impl: 'component', desc: '' },
+  { id: 'c-rail', name: 'Sidebar', group: 'NAVIGATION', page: 'nav', badge: null, impl: 'component', desc: 'One labelled column: sections, the current section’s pages nested, the rest on a hover card' },
   { id: 'c-topbar', name: 'Top bar', group: 'NAVIGATION', page: 'nav', badge: null, impl: 'component', desc: '' , cls: 'top' },
   { id: 'c-crumbs', name: 'Breadcrumb', group: 'NAVIGATION', page: 'nav', badge: null, impl: 'component', desc: '' },
   { id: 'c-tabs', name: 'Tabs', group: 'NAVIGATION', page: 'nav', badge: null, impl: 'component', desc: '' , cls: 'ph__tabs' },

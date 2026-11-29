@@ -59,6 +59,8 @@ export interface RosterClientRow {
   metadata: Record<string, unknown> | null;
   sessionDurationMinutes?: number | null;
   sessionsPerWeek?: number | null;
+  /** Standing weekly slots — wire weekday 1 = Monday, `start` "HH:mm". The booking panel's "Mon · Wed at 6:15 PM". */
+  slots?: { weekday: number; start: string }[] | null;
 }
 
 export interface RosterProgramRow {
@@ -66,6 +68,9 @@ export interface RosterProgramRow {
   clientId: string;
   name: string;
   status: string;
+  /** The plan's length and first day, for "Week 8 of 12". Optional: a screen that does not read them leaves them out. */
+  weeks?: number | null;
+  startDate?: string | null;
 }
 
 export interface RosterPackRow {
@@ -126,7 +131,20 @@ export function bookableClients(
         packLeft: pack?.sessionsRemaining ?? null,
         packTotal: pack?.sessionsTotal ?? null,
         billing: billing?.get(c.id) ?? null,
+        slots: (c.slots ?? [])
+          .map((sl) => ({ weekday: sl.weekday - 1, minute: hm(sl.start) }))
+          .filter((sl) => sl.weekday >= 0 && sl.weekday < 7 && sl.minute !== null)
+          .map((sl) => ({ weekday: sl.weekday, minute: sl.minute as number }))
+          .sort((a, b) => a.weekday - b.weekday || a.minute - b.minute),
+        programWeeks: plan?.weeks ?? null,
+        programStart: plan?.startDate ?? null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** `"06:30"` (or `"06:30:00"`) → 390; anything else → null. */
+function hm(v: string | null | undefined): number | null {
+  const m = /^(\d{1,2}):(\d{2})/.exec(v ?? '');
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }

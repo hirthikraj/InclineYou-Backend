@@ -28,11 +28,17 @@ export interface SlotDay {
   /** Open times on the day; null while unknown. */
   open: number | null;
   disabled?: boolean;
+  /** Replaces "N open" under the date — "Off" for a day with no working hours. */
+  note?: string;
+  /** Drawn stepped back (a day off): still pressable, a time can be typed for it. */
+  muted?: boolean;
 }
 
 export interface SlotTime {
   minute: number;
   label: string;
+  /** "Morning" · "Afternoon" · "Evening". When given, the grid is split under these headings, in order of first use. */
+  group?: string;
 }
 
 interface SlotPickerProps {
@@ -41,9 +47,12 @@ interface SlotPickerProps {
   days: SlotDay[];
   dayAt: number;
   onDay: (at: number) => void;
-  onPrevWeek: () => void;
-  onNextWeek: () => void;
+  /** Both optional: without them the strip is fixed and no arrows are drawn. */
+  onPrevWeek?: () => void;
+  onNextWeek?: () => void;
   prevDisabled?: boolean;
+  /** The arrows' names — "Previous week" / "Next week" unless the strip steps by something else. */
+  stepLabels?: [string, string];
   /** "Mon 23 Nov · 7 open times" — drawn above the grid. */
   caption: ReactNode;
   times: SlotTime[];
@@ -54,9 +63,28 @@ interface SlotPickerProps {
 }
 
 export function SlotPicker({
-  title, hint, days, dayAt, onDay, onPrevWeek, onNextWeek, prevDisabled,
+  title, hint, days, dayAt, onDay, onPrevWeek, onNextWeek, prevDisabled, stepLabels = ['Previous week', 'Next week'],
   caption, times, minute, onTime, empty,
 }: SlotPickerProps) {
+  const groups: { name: string | null; times: SlotTime[] }[] = [];
+  for (const t of times) {
+    const name = t.group ?? null;
+    const last = groups[groups.length - 1];
+    if (last && last.name === name) last.times.push(t);
+    else groups.push({ name, times: [t] });
+  }
+  const timeButton = (t: SlotTime) => (
+    <button
+      key={t.minute}
+      type="button"
+      role="radio"
+      aria-checked={t.minute === minute}
+      className="slotp__time"
+      onClick={() => onTime(t.minute)}
+    >
+      {t.label}
+    </button>
+  );
   return (
     <div className="slotp">
       <div className="slotp__hd">
@@ -64,10 +92,14 @@ export function SlotPicker({
           <p className="slotp__t">{title}</p>
           {hint && <p className="slotp__h">{hint}</p>}
         </div>
-        <Button variant="secondary" size="sm" iconOnly label="Previous week" icon={<ChevronLeft size={15} />}
-          onClick={onPrevWeek} disabled={prevDisabled} />
-        <Button variant="secondary" size="sm" iconOnly label="Next week" icon={<Chevron size={15} />}
-          onClick={onNextWeek} />
+        {onPrevWeek && (
+          <Button variant="secondary" size="sm" iconOnly label={stepLabels[0]} icon={<ChevronLeft size={15} />}
+            onClick={onPrevWeek} disabled={prevDisabled} />
+        )}
+        {onNextWeek && (
+          <Button variant="secondary" size="sm" iconOnly label={stepLabels[1]} icon={<Chevron size={15} />}
+            onClick={onNextWeek} />
+        )}
       </div>
 
       <div className="slotp__days" role="radiogroup" aria-label="Day">
@@ -78,31 +110,33 @@ export function SlotPicker({
             role="radio"
             aria-checked={d.at === dayAt}
             disabled={d.disabled}
-            className={d.open === 0 ? 'slotp__day slotp__day--none' : 'slotp__day'}
+            className={[
+              'slotp__day',
+              d.open === 0 ? 'slotp__day--none' : null,
+              d.muted ? 'slotp__day--off' : null,
+            ].filter(Boolean).join(' ')}
             onClick={() => onDay(d.at)}
           >
             <span className="slotp__dl">{d.label}</span>
             <b className="slotp__dn">{d.date}</b>
-            <span className="slotp__do">{d.open === null ? '…' : `${d.open} open`}</span>
+            <span className="slotp__do">{d.note ?? (d.open === null ? '…' : `${d.open} open`)}</span>
           </button>
         ))}
       </div>
 
       <p className="slotp__cap">{caption}</p>
 
-      {times.length > 0 ? (
+      {times.length > 0 && groups.every((g) => g.name === null) ? (
         <div className="slotp__times" role="radiogroup" aria-label="Time">
-          {times.map((t) => (
-            <button
-              key={t.minute}
-              type="button"
-              role="radio"
-              aria-checked={t.minute === minute}
-              className="slotp__time"
-              onClick={() => onTime(t.minute)}
-            >
-              {t.label}
-            </button>
+          {times.map(timeButton)}
+        </div>
+      ) : times.length > 0 ? (
+        <div className="slotp__grp" role="radiogroup" aria-label="Time">
+          {groups.map((g, i) => (
+            <div key={`${g.name ?? ''}-${i}`} role="group" aria-label={g.name ?? undefined}>
+              {g.name && <p className="slotp__gl" aria-hidden="true">{g.name}</p>}
+              <div className="slotp__times">{g.times.map(timeButton)}</div>
+            </div>
           ))}
         </div>
       ) : (

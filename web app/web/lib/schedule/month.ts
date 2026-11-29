@@ -165,3 +165,90 @@ export function buildMonth(days: ScheduleDay[], anchor: number): MonthModel {
     over: work > 0 && booked > work,
   };
 }
+
+/* ── the month's headline, and each day's shade (revamp, 27 Nov 2026) ──────── */
+
+/**
+ * How full a day is, as one of five shades — the reference's heat map.
+ *
+ * A shade where the old cell drew a 6px floor/online bar: one signal per fact,
+ * and the shade can be read across a whole month at once, which is the question
+ * the month exists to answer (*which days have room*). The bands are the
+ * reference's own (25 · 45 · 60); `over` is ours — booked past the trainer's own
+ * hours is a finding, never just the darkest green. `off` is a day with no
+ * working hours, which is a day off and not an empty day.
+ */
+export type MonthShade = 'off' | 'b0' | 'b1' | 'b2' | 'b3' | 'over';
+
+export function shadeFor(cell: MonthCell): MonthShade {
+  if (cell.utilisation === null) return 'off';
+  if (cell.over) return 'over';
+  if (cell.utilisation < 25) return 'b0';
+  if (cell.utilisation < 45) return 'b1';
+  if (cell.utilisation < 60) return 'b2';
+  return 'b3';
+}
+
+/** Sessions on a day that are online — said in words on the cell. */
+export function onlineOn(cell: MonthCell): number {
+  return cell.day.placed.filter((p) => p.session.mode === 'remote').length;
+}
+
+export interface MonthSummary {
+  sessions: number;
+  floor: number;
+  remote: number;
+  bookedHours: number;
+  workHours: number;
+  workingDays: number;
+  utilisation: number | null;
+  /** Mean sessions per WORKING occurrence of a weekday, busiest and lightest.
+      Null when fewer than two weekdays are worked — a pattern of one is not one. */
+  busiest: { weekday: number; avg: number } | null;
+  lightest: { weekday: number; avg: number } | null;
+}
+
+/**
+ * The three figures over the month: how much, how full, and the pattern.
+ *
+ * Counted over the days IN the month only — the grid pads to whole weeks, and a
+ * headline that included the 26th–31st of last month would disagree with the
+ * title above it. The pattern is per working occurrence: Mondays averaging 5.6
+ * means 5.6 on the Mondays this trainer works, so a weekday with a day off in
+ * it is not dragged down by the day nobody was booking.
+ */
+export function summarizeMonth(month: MonthModel): MonthSummary {
+  const days = month.cells.filter((c) => c.inMonth);
+  const worked = days.filter((c) => c.day.workMinutes > 0);
+  let floor = 0;
+  let remote = 0;
+  for (const c of days) {
+    const online = onlineOn(c);
+    remote += online;
+    floor += c.day.count - online;
+  }
+  const booked = days.reduce((n, c) => n + c.day.bookedMinutes, 0);
+  const work = worked.reduce((n, c) => n + c.day.workMinutes, 0);
+
+  const byWeekday = new Map<number, { n: number; days: number }>();
+  for (const c of worked) {
+    const w = byWeekday.get(c.day.weekday) ?? { n: 0, days: 0 };
+    w.n += c.day.count;
+    w.days += 1;
+    byWeekday.set(c.day.weekday, w);
+  }
+  const avgs = [...byWeekday.entries()].map(([weekday, w]) => ({ weekday, avg: w.n / w.days }));
+  avgs.sort((a, b) => b.avg - a.avg || a.weekday - b.weekday);
+
+  return {
+    sessions: floor + remote,
+    floor,
+    remote,
+    bookedHours: Math.round(booked / 60),
+    workHours: Math.round(work / 60),
+    workingDays: worked.length,
+    utilisation: work > 0 ? Math.round((booked / work) * 100) : null,
+    busiest: avgs.length >= 2 ? avgs[0] : null,
+    lightest: avgs.length >= 2 ? avgs[avgs.length - 1] : null,
+  };
+}

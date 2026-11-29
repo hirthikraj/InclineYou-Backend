@@ -21,6 +21,7 @@ export function ButtonGroup<T extends string>({
   onChange,
   label,
   className,
+  fill = false,
 }: {
   options: { value: T; label: ReactNode }[];
   value: T;
@@ -28,9 +29,16 @@ export function ButtonGroup<T extends string>({
   /** What the group switches. Names the group for a reader. */
   label: string;
   className?: string;
+  /**
+   * A segmented TRACK: equal cells across the full width, a grey ground and the
+   * pressed cell lifted onto the surface. For a one-of-a-set answer inside a
+   * form (the booking panel's Where / Length / Paid by), where the bordered
+   * toolbar look reads as a row of actions.
+   */
+  fill?: boolean;
 }) {
   return (
-    <div className={['btngroup', className].filter(Boolean).join(' ')} role="group" aria-label={label}>
+    <div className={['btngroup', fill ? 'btngroup--track' : null, className].filter(Boolean).join(' ')} role="group" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}

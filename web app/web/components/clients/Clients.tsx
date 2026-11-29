@@ -30,27 +30,24 @@ import {
   type Segment,
   type SortKey,
 } from '@/lib/clients/roster';
-import { relativePast, rupees } from '@/lib/today/time';
+import { DAY_MS, MONTHS, relativePast, rupees, startOfDay } from '@/lib/today/time';
+import { contactedLabel, withinCooldown } from '@/lib/nudges/cooldown';
+import { NoticeBar } from '@/web-components/ui/NoticeBar';
 import { formatPhone } from '@/lib/auth/policy';
 import { exportRoster } from '@/lib/clients/export';
 import { ClientsTabs } from '@/components/clients/join/JoinTabs';
 import { TopBar } from '@/components/shell/TopBar';
 import {
-  Bars,
-  Bell,
-  Calendar,
+  Chevron,
   Glyph,
-  No,
   Plus,
-  Rupee,
   Search,
-  Send,
   Warn,
 } from '@/components/shell/Icons';
 import type { PaletteClient } from '@/components/today/Palette';
 import { usePaletteRows } from '@/components/shell/PaletteHost';
 import type { AttentionItem, DeckSession } from '@/lib/today/deck';
-import { LastContactProvider } from '@/components/nudge/LastContact';
+import { LastContactProvider, useLastContact } from '@/components/nudge/LastContact';
 import { NudgeButton } from '@/components/nudge/NudgeButton';
 import { templateForKind } from '@/lib/nudges/verbs';
 import type { NudgeTemplateName } from '@/lib/nudges/types';
@@ -87,13 +84,6 @@ function ExportIcon({ size = 15 }: { size?: number }) {
   );
 }
 
-/** Sort up-down arrows icon. */
-function SortIcon({ size = 14 }: { size?: number }) {
-  return (
-    <Glyph size={size} d="M7 5v14M7 19l-3-3M7 19l3-3M17 19V5M17 5l-3 3M17 5l3 3" />
-  );
-}
-
 /** Funnel / filter icon. */
 function FilterIcon({ size = 14 }: { size?: number }) {
   return <Glyph size={size} d="M4 6h16M7 12h10M10 18h4" />;
@@ -113,20 +103,6 @@ function Dots3v({ size = 16 }: { size?: number }) {
       <circle cx="12" cy="18.5" r="1.4" />
     </Glyph>
   );
-}
-
-/* ─────────────────────────────────────────── attention icon per kind ── */
-
-function KindIcon({ kind }: { kind: RosterRow['attention'] extends infer T ? (T extends { kind: infer K } ? K : never) : never }) {
-  if (kind === 'setup') return <Calendar size={15} />;
-  if (kind === 'overdue') return <Rupee size={15} />;
-  if (kind === 'quiet') return <Bell size={15} />;
-  if (kind === 'pack') return <Bars size={15} />;
-  if (kind === 'missed') return <No size={15} />;
-  if (kind === 'invite') return <Send size={15} />;
-  // The fallback is the warning triangle, which is what `unavailable` wants:
-  // it is the one row on this screen that is a typo rather than a situation.
-  return <Warn size={15} />;
 }
 
 /* ─────────────────────────────────────────────────────── status tag ── */
@@ -1001,22 +977,27 @@ function RowMenu({
  * money-shaped bands act in place; the rest only STATE their verb as a tag, because
  * the screen that does them is another route.
  */
-function RowVerb({ row }: { row: RosterRow }) {
+function RowVerb({ row, desk = false, again = desk }: { row: RosterRow; desk?: boolean; again?: boolean }) {
   const a = row.attention;
+  const seen = useLastContact(row.id);
   if (!a) return null;
   if (a.kind === 'pack' && a.packageId) return <RenewButton clientId={row.id} name={row.name} packageId={a.packageId} label={a.action} />;
   /* V48: the follow-up is done on the file — Call, WhatsApp and Log a response are on its Lead card. */
-  if (a.kind === 'follow-up') return <Button href={`/clients/${row.id}`} size="sm">{a.action}</Button>;
+  if (a.kind === 'follow-up') return <Button href={`/clients/${row.id}`} variant="secondary" size="sm">{a.action}</Button>;
   const template = templateForKind(a.kind);
   if (template) {
+    /* The desk table (28 Nov 2026, the owner's reference): a client already messaged this week keeps a bordered button
+       whose verb says *again*, and the "messaged" note moves under the row's sentence, where the column has room. */
+    const contacted = again && seen.at != null && seen.now != null && withinCooldown(seen.at, seen.now);
     return (
       <NudgeButton
         clientId={row.id}
         clientName={row.name}
         template={template}
-        label={a.action}
+        label={contacted ? `${a.action} again` : a.action}
         className="btn btn--secondary btn--sm"
-        quietWhenContacted
+        quietWhenContacted={!desk}
+        showContactedNote={!desk}
       />
     );
   }
@@ -1033,6 +1014,31 @@ function emptyCopy(searching: boolean, query: string, segment: Segment, filterCo
   return filterCount > 0 ? 'No clients match these filters.' : 'No clients match';
 }
 
+/**
+ * When they last trained, as a DATE — the desk table's *Last session* (28 Nov 2026). It was *3 days ago*, which made the
+ * trainer do sums to match it against a diary; the relative form stays on hover.
+ */
+function lastSessionStamp(at: number, now: number): string {
+  const days = Math.round((startOfDay(now) - startOfDay(at)) / DAY_MS);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  const d = new Date(at);
+  const sameYear = d.getFullYear() === new Date(now).getFullYear();
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${sameYear ? '' : ` ${d.getFullYear()}`}`;
+}
+
+/** The second line under *What's happening*: who was messaged, or what an ended pack left behind. */
+function RowNote({ row }: { row: RosterRow }) {
+  const seen = useLastContact(row.id);
+  if (row.attention && seen.at != null && seen.now != null && withinCooldown(seen.at, seen.now)) {
+    return <i>You messaged {contactedLabel(seen.at, seen.now)}</i>;
+  }
+  if (row.pack?.ended && row.pack.remaining > 0 && !/unused/.test(row.line)) {
+    return <i>{row.pack.remaining} {row.pack.remaining === 1 ? 'session went' : 'sessions went'} unused</i>;
+  }
+  return null;
+}
+
 function ClientRow({
   row,
   now,
@@ -1046,26 +1052,12 @@ function ClientRow({
 }) {
   const router = useRouter();
   const menuOpen = openRowId === row.id;
-
-  const trClass = row.severity === 'critical' ? 'crit' : row.severity === 'alert' ? 'alert' : '';
-  const hasAttn = !!row.attention;
-
-  const lastAttended = row.lastAttendedAt
-    ? relativePast(row.lastAttendedAt, now)
-    : null;
-
   const href = `/clients/${row.id}`;
 
   return (
     <Row
-      className={trClass || undefined}
-      style={{ cursor: 'pointer' }}
       onClick={() => router.push(href)}
-      /* ONLY WHEN THE ROW ITSELF HAS FOCUS. This handler ran for any Enter or Space
-         that bubbled up from inside the row, so pressing Enter on the ⋯ button — or
-         on Check in, Renew, Remind — opened the client's file instead of the menu
-         or the action (live-verified), and a keyboard user could not act from a row
-         at all. A key pressed on a control belongs to that control. */
+      /* ONLY WHEN THE ROW ITSELF HAS FOCUS — a key pressed on a control belongs to that control. */
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
@@ -1073,8 +1065,7 @@ function ClientRow({
           router.push(href);
           return;
         }
-        /* ↑ / ↓ MOVE BETWEEN ROWS. A row is three tab stops (row, verb, ⋯), so nine
-           clients was 27 stops to reach the last one; the arrows walk the people. */
+        /* ↑ / ↓ walk the people, skipping the group rows. */
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           const rows = [
             ...(e.currentTarget.closest('tbody')?.querySelectorAll<HTMLElement>('tr[role="link"]') ?? []),
@@ -1089,28 +1080,19 @@ function ClientRow({
       tabIndex={0}
       role="link"
       aria-label={`Open ${row.name}'s file`}
-      /* ── THE CLIENT CELL IS THE ROW'S HEADER ──────────────────────────
-         `<th scope="row">`, so a reader running down the Pending column
-         hears *Priya Pillai, ₹6,400* rather than *₹6,400* nine times. It
-         was a plain `<td>`, which on the one table in this product built to
-         be read across is the cell that most needed to name its row.
-
-         The severity spine follows it: §14's `tr.alert td:first-child` is
-         `td:first-child, th:first-child` now, because the first cell of a
-         row is the first cell of a row whichever element it is. */
+      /* The client cell is the row's header, so a reader running down a column hears whose figure it is. */
       header={
-        <span className="who2">
+        <span className="rsx__who">
           <Avatar name={row.name} id={row.id} size="sm" />
-          <span>
-            <b>{row.name}</b>
-            {/* Phone and where, on ONE line, because the column the mode used to
-                have is the Status column now. The number stays visible on every
-                row on purpose: it is half of what this screen searches. */}
+          <span className="rsx__id">
+            <span className="rsx__nm">
+              <b>{row.name}</b>
+              <StatusTag tag={row.tag} />
+            </span>
+            {/* The number stays on every row: it is half of what this screen searches. In person is the default, so
+                only *Online* is printed. */}
             <i>
               {row.phone ? formatPhone(row.phone) : '—'}
-              {/* In person is the default and most rows are it, so only the
-                  exception is printed: the line stays one line, which it was not
-                  (`+919876500006 · In Person` wrapped to three in a 52px row). */}
               {row.mode !== 'floor' && ' · Online'}
             </i>
           </span>
@@ -1119,97 +1101,41 @@ function ClientRow({
       cells={[
         {
           key: 'up',
-          className: 'rst__c-up',
-          content: hasAttn ? (
-            /* `title` on both forms, because the track is capped at the
-               90th percentile of the line and the longest one ellipsises —
-               see §14. A sentence a trainer cannot finish reading and cannot
-               recover is worse than one that wraps. */
-            <span className="attn" title={row.line}>
-              <KindIcon kind={row.attention!.kind} />
-              <u>{row.line}</u>
+          className: 'rsx__c-up',
+          content: (
+            <span className={row.attention ? 'rsx__up' : 'rsx__up rsx__up--calm'} title={row.line}>
+              <b>{row.line}</b>
+              <RowNote row={row} />
             </span>
-          ) : (
-            <span className="attn attn--calm" title={row.line}>{row.line}</span>
           ),
         },
         {
-          /*
-            Action column.
-
-            ── IT USED TO BE A BUTTON THAT DID NOTHING ──────────────────
-            Every row with an attention band drew `{row.attention.action}` as
-            a bare `<button>` with no handler: *Remind*, *Check in* and
-            *Renew*, live on every roster since this screen was written, and
-            none of them wired to anything. Pressing one selected the row's
-            text.
-
-            Now the three message-shaped bands send. The other three —
-            *Mark*, *Assign*, *Close* — are the trainer's own housekeeping
-            and belong on the screens that do them, so the row states the
-            verb without offering it rather than offering a second button
-            that also does nothing.
-
-            IT IS ALSO THE TRACK THAT TAKES THE BAND'S SURPLUS, which is
-            what makes `Messaged 2 days ago` fit beside its button instead
-            of under it — see §14. At 1,424px of band this cell is 354px
-            wide against the 118 it used to be pinned to.
-          */
+          key: 'left',
+          className: 'rsx__c-left',
+          content: row.pack ? (
+            <PackGauge of remaining={row.pack.remaining} total={row.pack.total} ended={row.pack.ended} daysLeft={row.pack.daysLeft} />
+          ) : (
+            <span className="rsx__none">No pack</span>
+          ),
+        },
+        {
+          key: 'last',
+          className: 'rsx__c-last',
+          content: row.lastAttendedAt ? (
+            <span title={relativePast(row.lastAttendedAt, now)}>{lastSessionStamp(row.lastAttendedAt, now)}</span>
+          ) : (
+            <span className="rsx__none">Never</span>
+          ),
+        },
+        {
           key: 'act',
-          className: 'act',
-          content: <RowVerb row={row} />,
+          className: 'rsx__c-act',
+          content: <RowVerb row={row} desk />,
           onClick: (e) => e.stopPropagation(),
         },
         {
-          key: 'tag',
-          className: 'rst__c-tag',
-          content: <StatusTag tag={row.tag} />,
-        },
-        {
-          /* ── THE GAUGE, WHERE A BARE FRACTION WAS ─────────────────────
-             `20/24` and `0/24` are the same shape — two numerals, a slash,
-             two numerals, in the same tabular figures at the same weight —
-             so the one client with nothing left was not findable down this
-             column without reading every cell. The phone card list has
-             drawn the bar since it shipped and the desk table, which is
-             the view a trainer triages in, drew the fraction. `PackGauge`
-             is that card's own `.crd-pk`, promoted. */
-          key: 'left',
-          numeric: true,
-          className: 'rst__c-left',
-          content: row.pack ? (
-            <PackGauge remaining={row.pack.remaining} total={row.pack.total} ended={row.pack.ended} daysLeft={row.pack.daysLeft} />
-          ) : (
-            <span className="ink3">—</span>
-          ),
-        },
-        /* ── THERE IS NO PENDING COLUMN ──────────────────────────────
-           It drew `rupees(row.owed)`, toned, and every figure it carried was
-           already printed four columns to its left with its age attached —
-           *₹6,400 overdue · 13 days* beside a *₹6,400*. Nineteen of
-           twenty-three rows were an em dash. A column that is blank on 83% of
-           rows and a restatement on the rest is 96px the action track can use
-           and one more thing the eye has to skip on every read.
-
-           What did NOT go with it: *Amount pending* is still a sort, the
-           *overdue* and *due* tiles on the strip still select exactly the rows
-           it named, and `owed` is still on `RosterRow` for both. The one case
-           this loses is a client who owes AND has a heavier band — the line is
-           whichever band wins (`candidates.sort(...)[0]`), so an empty pack or
-           an unfinished setup would print instead and the money would not be on
-           the row at all. None of the seeded roster is in that state; if it
-           becomes common the answer is the LINE carrying both, not the column
-           coming back. */
-        {
-          key: 'last',
-          className: 'mono rst__c-last',
-          style: { color: 'var(--tx-ink-3)', fontSize: 11.5 },
-          content: lastAttended ?? <span className="ink3">Never</span>,
-        },
-        {
           key: 'kb',
-          className: 'kb',
-          style: { position: 'relative' },
+          className: 'rsx__c-kb',
           content: (
             <>
               <button
@@ -1250,107 +1176,98 @@ function ClientRow({
    in its own type: an actions column has nothing to sort and nothing to name,
    and a header over it would be a word the eye has to dismiss on every read. */
 const ROSTER_COLUMNS: Column[] = [
-  { key: 'who', label: 'Client', className: 'rst__c-who' },
-  { key: 'up', label: 'What’s up', className: 'rst__c-up' },
-  /* THE VERB SITS NEXT TO THE SENTENCE THAT JUSTIFIES IT. It was the sixth column,
-     with the surplus in front of it, so at 1853px *Check in* stood ~600px from
-     "Missed the last 2 sessions" and the eye lost the row between them (MEASURED:
-     the action track was 646px of a 1514px table). The facts about the client —
-     status, pack, last attended — follow it, and the ⋯ at the far edge is the one
-     column that takes the surplus. */
-  { key: 'act', label: '', bare: true, className: 'act' },
-  { key: 'tag', label: 'Status', className: 'rst__c-tag' },
-  /* *Sessions left* until this pass, and the rename is what the gauge bought.
-     A header only has to NAME the column when the column can be read; the cell
-     draws `6/8` over a bar now, so the quantity is on screen and the word above
-     it is free to be the noun instead of the sentence. It is 86px narrower, and
-     86px is what lets *Pending* and *Last attended* survive a band this screen
-     is actually opened at. `title` carries the long form for anyone who wants
-     it. */
-  {
-    key: 'left',
-    label: <span title="Sessions left on their current pack">Pack</span>,
-    numeric: true,
-    className: 'rst__c-left',
-  },
-  { key: 'last', label: 'Last attended', className: 'rst__c-last' },
-  { key: 'kb', label: '', bare: true, className: 'kb' },
+  { key: 'who', label: 'Client', className: 'rsx__c-who' },
+  { key: 'up', label: 'What’s happening', className: 'rsx__c-up' },
+  { key: 'left', label: <span title="Sessions left on their current pack">Pack</span>, className: 'rsx__c-left' },
+  { key: 'last', label: 'Last session', className: 'rsx__c-last' },
+  { key: 'act', label: '', bare: true, className: 'rsx__c-act' },
+  { key: 'kb', label: '', bare: true, className: 'rsx__c-kb' },
 ];
 
-/* Which COLUMN each sort names, so `aria-sort` lands on the right header.
-
-   Two of the five name no column of their own and both point at *What’s
-   up*, which is the column that says what they read. `attention` never had one:
-   it is a ranking across four columns, not one of them. `owed` had one until
-   the Pending column came out, and the line is where the figure lives now —
-   *₹6,400 overdue · 13 days* is the same fact the column drew, with its age
-   attached. A sort whose `aria-sort` landed on nothing would be a table that
-   says it is unsorted while it is sorted. */
+/* Which COLUMN each sort names, so `aria-sort` lands on the right header. The ones that name no column of their own
+   point at *What’s happening*, the column that says what they read. */
 const SORT_COLUMN: Record<SortKey, string> = {
   attention: 'up',
   name: 'who',
   recent: 'last',
   left: 'left',
   owed: 'up',
-  /* V48: a prospect's follow-up is said in the line (*Follow up Fri 28 Nov*), so it points where `owed` does. */
   'follow-up': 'up',
 };
 
+/**
+ * The desk table's bands (28 Nov 2026, the owner's reference): *Needs attention*, then the people who are not a
+ * problem, by what they are. A prospect and a paused client are their own bands even when a row of theirs raises
+ * something, because what a trainer does about them is different in kind.
+ */
+type Band = 'attention' | 'prospect' | 'active' | 'lapsed' | 'paused';
+const BANDS: { key: Band; label: string }[] = [
+  { key: 'attention', label: 'Needs attention' },
+  { key: 'prospect', label: 'Prospects' },
+  { key: 'active', label: 'Active' },
+  { key: 'lapsed', label: 'Lapsed' },
+  { key: 'paused', label: 'Paused' },
+];
+function bandOf(r: RosterRow): Band {
+  if (r.tag === 'prospect') return 'prospect';
+  if (r.tag === 'paused') return 'paused';
+  if (r.attention) return 'attention';
+  return r.tag === 'lapsed' ? 'lapsed' : 'active';
+}
+
 /* ───────────────────────────────────────── phone card row (≤900 px) ── */
 
-function PhoneRow({ row }: { row: RosterRow; now: number }) {
+/** "Last 16 Nov" — the phone card's foot. Today and yesterday stay words. */
+function lastLine(at: number | null, now: number): string {
+  if (at == null) return 'Last never';
+  const stamp = lastSessionStamp(at, now);
+  return `Last ${stamp === 'Today' || stamp === 'Yesterday' ? stamp.toLowerCase() : stamp}`;
+}
+
+/**
+ * The phone's card (28 Nov 2026, the owner's reference): avatar; name and tag; the sentence; the note under it; then
+ * the pack and the last session on one quiet line — with the verb on the right. Two siblings, because a button may
+ * not contain a button: the OPEN control (everything on the left) and the verb.
+ */
+function PhoneRow({ row, now }: { row: RosterRow; now: number }) {
   const router = useRouter();
-
-  const rowClass = [
-    'crd-row',
-    row.severity === 'critical'
-      ? 'crd-row--critical'
-      : row.severity === 'alert'
-      ? 'crd-row--alert'
-      : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-
   const pack = row.pack;
-
-  /* A CARD THAT CAN ACT. It was one `<button>` around everything, so a phone could
-     open a client's file and nothing else — Check in, Renew and Remind, the verbs
-     the desk row carries, were unreachable on the surface a trainer holds at the
-     gym. A button may not contain a button, so the card is a row of two siblings:
-     the OPEN control (avatar, name, tag, reason) and the verb column beside it.
-
-     Name and tag share a line, the reason takes two lines instead of being cut
-     ("Pack expires Wedne…" was the whole explanation of why the row exists), and
-     the gauge moves under the verb so the tag no longer jumps with whether a pack
-     exists (it sat at x=237, 247 or 301). */
-  const hasSide = Boolean(row.attention);
-
   return (
-    <div className={rowClass}>
+    <div className="pcr">
       <button
-        className="crd-row__open"
+        className="pcr__open"
         type="button"
         onClick={() => router.push(`/clients/${row.id}`)}
         aria-label={`Open ${row.name}'s file`}
       >
-        <Avatar name={row.name} id={row.id} size="sm" />
-        <span className="crd-row__text">
-          <span className="crd-row__top">
+        <Avatar name={row.name} id={row.id} size="md" />
+        <span className="pcr__text">
+          <span className="pcr__top">
             <b>{row.name}</b>
             <StatusTag tag={row.tag} />
           </span>
-          {row.line && <span className="crd-row__line">{row.line}</span>}
-          {/* The pack figure in the text column (22 Nov 2026), labelled — it was an unlabelled "6/12" stacked under the
-              verb, which made the cards uneven heights. Not repeated when the line already says the pack ended. */}
-          {pack != null && !(pack.ended && row.line?.startsWith('Pack ended')) && (
-            <PackGauge inline remaining={pack.remaining} total={pack.total} ended={pack.ended} daysLeft={pack.daysLeft} />
-          )}
+          <span className="pcr__line">
+            {row.line}
+            {row.mode !== 'floor' && ' · Online'}
+          </span>
+          <span className="pcr__note"><RowNote row={row} /></span>
+          <span className="pcr__meta">
+            {pack == null ? (
+              <span>No pack</span>
+            ) : pack.ended ? (
+              <span>Pack ended</span>
+            ) : (
+              <PackGauge of remaining={pack.remaining} total={pack.total} daysLeft={pack.daysLeft} />
+            )}
+            <span aria-hidden="true">·</span>
+            <span>{lastLine(row.lastAttendedAt, now)}</span>
+          </span>
         </span>
       </button>
-      {hasSide && (
-        <span className="crd-row__side">
-          <RowVerb row={row} />
+      {row.attention && (
+        <span className="pcr__side">
+          {/* "again" stays off on a phone: the 360px row cannot spare it, and the note under the line says it. */}
+          <RowVerb row={row} desk again={false} />
         </span>
       )}
     </div>
@@ -1371,12 +1288,13 @@ function SortButton({
   const label = SORTS.find(s => s.key === sort)?.label ?? 'Sort';
   return (
     <Chip
+      className="rsx__sort"
       aria-haspopup="menu"
       aria-expanded={open}
       onClick={onToggle}
     >
-      <SortIcon />
-      {label}
+      <span className="rsx__sort-k">Sort</span>
+      <b>{label}</b>
       <ChevronDown />
     </Chip>
   );
@@ -1513,8 +1431,11 @@ export function Clients({
   newClientData,
   lastContact,
   joiningCount = null,
+  unlogged = null,
 }: {
   data: RosterData;
+  /** This week's sessions that started and are still unmarked — the notice bar. Null when it could not be read. */
+  unlogged?: number | null;
   now: number;
   /** Join requests waiting on the trainer's answer, for the Joining tab's badge. Null when it could not be read. */
   joiningCount?: number | null;
@@ -1557,11 +1478,6 @@ export function Clients({
     [sorted, query, filters, segment],
   );
 
-  /* The group header counts what is ON SCREEN, not what is on the roster — a
-     header reading 11 above four rows is the kind of number a trainer stops
-     trusting the rest of the screen for. */
-  const attentionVisible = visible.filter(r => r.attention).length;
-  const calmVisible = visible.length - attentionVisible;
   const searching = query.trim() !== '';
 
   const fc = filterCount(filters);
@@ -1614,19 +1530,22 @@ export function Clients({
      the split the trainer already reads them by — *how much* for the two about
      rupees, *how many* for the four about people. The overdue tile's count
      rides in its label rather than becoming a second figure. */
+  const clientCount = (n: number) => `${n} ${n === 1 ? 'client' : 'clients'}`;
+  /* Four figures (28 Nov 2026, the owner's reference), each a button that selects the rows it counts and a second
+     press puts the roster back. *Missed 2+* and *Not set up* came off: the first is the *At risk* chip, the second is
+     Today's setup row. All four are always drawn, inert at zero, so the strip is one shape on every roster. */
   const focusTiles: {
     key: Focus;
-    value: string | number;
     label: string;
+    value: string | number;
+    sub: string;
     count: number;
     tone?: string;
   }[] = [
-    { key: 'overdue', value: rupees(tally.overdueAmt), label: `overdue > 7 d · ${tally.overdueCount}`, count: tally.overdueCount, tone: 'warn' },
-    { key: 'due', value: rupees(tally.dueAmt), label: `due, not yet late · ${tally.dueCount}`, count: tally.dueCount },
-    { key: 'quiet', value: tally.quiet, label: 'gone quiet', count: tally.quiet },
-    { key: 'ending', value: tally.ending, label: 'pack ending', count: tally.ending },
-    { key: 'missed', value: tally.missed, label: 'missed 2 or more', count: tally.missed },
-    { key: 'setup', value: tally.setup, label: 'not set up', count: tally.setup },
+    { key: 'overdue', label: 'Overdue', value: rupees(tally.overdueAmt), sub: `${clientCount(tally.overdueCount)}, over 7 days late`, count: tally.overdueCount, tone: 'clst__b--danger' },
+    { key: 'due', label: 'Due soon', value: rupees(tally.dueAmt), sub: `${clientCount(tally.dueCount)}, not late yet`, count: tally.dueCount },
+    { key: 'ending', label: 'Packs ending', value: tally.ending, sub: 'Renew before they lapse', count: tally.ending },
+    { key: 'quiet', label: 'Gone quiet', value: tally.quiet, sub: 'No session logged in 7+ days', count: tally.quiet },
   ];
 
   /* A second press clears it, and picking a tile closes whatever is open —
@@ -1642,8 +1561,31 @@ export function Clients({
     setFilters(f => ({ ...f, focus: f.focus === key ? null : key }));
   }, []);
 
-  const showGroup =
-    sort === 'attention' && segment === 'all' && attentionVisible > 0;
+  /* The bands (desk and phone): the default order over everybody. Each band counts what is ON SCREEN. */
+  const banded = sort === 'attention' && segment === 'all';
+  const groups = (banded
+    ? BANDS.map(b => ({ key: b.key as string, label: b.label, rows: visible.filter(r => bandOf(r) === b.key) }))
+    : [{ key: 'all', label: '', rows: visible }]
+  ).filter(g => g.rows.length > 0);
+  /* The status chips. Drawn in the desk card and in the phone list — one at a time, the other is `display:none`. */
+  const segs = (
+    <SegmentGroup label="Show clients" mode="single">
+      {SEGMENTS.map(x => {
+        const count = roster.counts[x.key];
+        return (
+          <SegmentButton
+            mode="single"
+            pressed={segment === x.key}
+            key={x.key}
+            onClick={() => setSegment(x.key)}
+            count={count > 0 ? count : undefined}
+          >
+            {x.label}
+          </SegmentButton>
+        );
+      })}
+    </SegmentGroup>
+  );
 
   const closeAll = useCallback(() => {
     setSortMenuOpen(false);
@@ -1714,79 +1656,6 @@ export function Clients({
               list), and the join link. It replaced two ghost buttons, *Invitations* and *Join requests*, beside Export. */}
           <ClientsTabs current="clients" joining={joiningCount} />
 
-          {/* ── ROW 1 ON A PHONE: FIND, THEN NARROW ─────────────────────────
-              The header's three ghost glyphs are gone and this replaces them.
-              What was there: sort, filter and add, 20px each, right-aligned in
-              a header whose `<h1>` is `display:none` at this width — so 108px
-              of buttons sat at the end of a 366px row with **258px of empty
-              band** to their left, which is the "three controls that failed to
-              lay out" shape `app.css` already records against `.top__acts`.
-              Three things were wrong beyond the emptiness.
-
-              · ONE WAS A CREATE AND TWO WERE VIEW CONTROLS, drawn identically.
-                `app.css` claimed *"the Add button is `btn--primary` so it reads
-                as the primary action at a glance"* while the markup said
-                `btn--ghost` — the comment and the code had drifted apart.
-              · ADD WAS A DUPLICATE OF A BETTER DOOR. The bar's centre `+` lists
-                *Add a client* first and lands on `/clients/new` with the form
-                open, one tap from every screen; this glyph opened a drawer
-                instead, so one act had two surfaces. The glyph goes and the `+`
-                stays — nothing becomes unreachable, and `openAddDrawer` is
-                still the desk's own path and the first-run screen's.
-              · SORT AND FILTER WERE TWO DOORS TO ONE JOB and neither could say
-                what it was set to. Sort is the panel's first section now.
-
-              AND THE SEARCH FIELD LEADS. It used to be the first thing inside
-              `.rst-phone`, which put it THIRD on the screen and made it scroll
-              away with the cards. It is the fastest path to a named client on
-              the screen whose whole job is finding one, and `TopBar` makes the
-              same argument about its own field — "twenty-two clients are four
-              taps deep through the roster and one search away".
-
-              THE PAIR IS ON ONE ROW because they are one job: narrow this list,
-              by text or by facet. The segment strip keeps the row below it and
-              therefore keeps its whole width — putting `Filter` there instead
-              would have taken 90px off a strip that already overflows 630/390
-              and has to scroll. */}
-          {!roster.firstRun && (
-            <div className="crd-phtools">
-              <SearchBox value={query} onChange={setQuery} />
-              <Chip
-                className="crd-ph-filter"
-                aria-label={
-                  fc > 0
-                    ? `Filter and sort clients, ${fc} filters on`
-                    : 'Filter and sort clients'
-                }
-                onClick={() => { closeAll(); setFilterPanelOpen(true); }}
-              >
-                <FilterIcon size={15} />
-                Filter
-                {fc > 0 && <span className="rail__n rail__n--acc">{fc}</span>}
-              </Chip>
-            </div>
-          )}
-
-          {/* One of a set, so the shared pick-one pills: a neutral fill on the
-              chosen one. It was a hand-styled lime-wash Chip (24 Nov 2026). */}
-          <div className="ph__tabs">
-            <SegmentGroup label="Show clients" mode="single">
-              {SEGMENTS.map(s => {
-                const count = roster.counts[s.key];
-                return (
-                  <SegmentButton
-                    mode="single"
-                    pressed={segment === s.key}
-                    key={s.key}
-                    onClick={() => setSegment(s.key)}
-                    count={count > 0 ? count : undefined}
-                  >
-                    {s.label}
-                  </SegmentButton>
-                );
-              })}
-            </SegmentGroup>
-          </div>
         </div>
 
         <div className="body">
@@ -1802,272 +1671,199 @@ export function Clients({
                   difference between the whole roster fitting at 1280 and 167px
                   of it sitting off the edge. The columns answer the space they
                   actually have. */}
-              <div className="rst-desk rstband">
-                {/* ── THE SUMMARY STRIP, AND WHY IT IS SIX BUTTONS ─────────
-                    Every tile here names a subset of the rows directly
-                    underneath it — *₹6,400 overdue · 1* is one client on this
-                    screen, *2 gone quiet* is two — and until this pass not one
-                    of them selected it. The trainer read the figure and then
-                    went and found those rows by eye in a list of twenty-three,
-                    which is the work the figure was supposed to have done.
+              <div className="rsxband">
+                {/* What leaves the figures below wrong until it is answered: sessions run this week and not marked. */}
+                {unlogged != null && unlogged > 0 && (
+                  <NoticeBar
+                    tone="warn"
+                    className="rsx__ntc"
+                    icon={<Warn size={14} />}
+                    action={(
+                      /* On a phone the label is clipped (still its name) and the button stretches over the whole bar,
+                         with a chevron: the reference's tappable banner. */
+                      <Button href="/today" variant="secondary" size="sm" className="rsx__ntc-go">
+                        <span className="rsx__ntc-l">Log sessions first</span>
+                        <Chevron size={16} />
+                      </Button>
+                    )}
+                  >
+                    <b>
+                      {unlogged} {unlogged === 1 ? 'session' : 'sessions'}
+                      <span className="rsx__ntc-d"> from this week</span> {unlogged === 1 ? 'isn’t' : 'aren’t'} logged
+                      <span className="rsx__ntc-d">.</span>
+                    </b>
+                    <span className="rsx__ntc-d">
+                      {' '}
+                      {tally.quiet > 0
+                        ? 'Several “no session logged” flags below will clear once they are.'
+                        : 'Pack balances update once they are.'}
+                    </span>
+                    <span className="rsx__ntc-p">
+                      {tally.quiet > 0 ? ', so some “no session logged” flags may be wrong.' : ', so pack balances may be behind.'}
+                    </span>
+                  </NoticeBar>
+                )}
 
-                    So each tile applies the filter it describes, and pressing
-                    it again puts the roster back. `matchesFocus` in `roster.ts`
-                    is written against the SAME expressions `buildRoster`
-                    tallies with, because a tile that says 2 and then selects
-                    three rows is worse than a tile that does nothing.
-
-                    ALL SIX ARE ALWAYS DRAWN, greyed and inert at zero. They
-                    were conditional — `{tally.quiet > 0 && …}` — so the strip
-                    was a different shape on every roster and, worse, on the
-                    same roster after a filter: press *Pack ending*, and the
-                    three tiles left of it stayed while the two right of it
-                    vanished and the whole strip re-laid itself under the
-                    pointer that had just pressed it. Six tiles, one order, is a
-                    position a trainer learns once. */}
-                <div className="strip strip--pick">
+                <div className="clst">
                   {focusTiles.map(t => (
                     <button
                       key={t.key}
                       type="button"
-                      className={t.tone}
+                      className={['clst__b', t.tone].filter(Boolean).join(' ')}
                       disabled={t.count === 0}
                       aria-pressed={filters.focus === t.key}
                       onClick={() => pickFocus(t.key)}
                     >
+                      <span className="clst__k">{t.label}</span>
                       <b>{t.value}</b>
-                      <i>{t.label}</i>
+                      <i>{t.sub}</i>
                     </button>
                   ))}
                 </div>
 
-                <div style={{ height: 12 }} />
-
-                {/* Tools row */}
-                <div className="tools" style={{ marginBottom: 12 }}>
-                  <SearchBox
-                    value={query}
-                    onChange={setQuery}
-                    /* `.search` is flex:1 min-width:150 by default, which would
-                       eat the whole tools row and push the count off the end. */
-                    style={{ flex: '0 1 260px', maxWidth: 260 }}
-                  />
-
-                  {/* Sort chip — anchors the dropdown */}
-                  <div ref={sortWrapRef} style={{ position: 'relative' }}>
-                    <SortButton
-                      sort={sort}
-                      open={sortMenuOpen}
-                      onToggle={() => {
-                        setFilterPanelOpen(false);
+                <div className="rsx__card rst-desk">
+                  <div className="rsx__tools">
+                    <SearchBox value={query} onChange={setQuery} />
+                    <div ref={sortWrapRef} className="rsx__sortw">
+                      <SortButton
+                        sort={sort}
+                        open={sortMenuOpen}
+                        onToggle={() => {
+                          setFilterPanelOpen(false);
+                          setOpenRowId(null);
+                          setSortMenuOpen(o => !o);
+                        }}
+                      />
+                      {sortMenuOpen && !phoneView && (
+                        <SortMenu
+                          sort={sort}
+                          onSort={setSort}
+                          onClose={() => setSortMenuOpen(false)}
+                        />
+                      )}
+                    </div>
+                    <FilterButton
+                      fc={fc}
+                      onClick={() => {
+                        setSortMenuOpen(false);
                         setOpenRowId(null);
-                        setSortMenuOpen(o => !o);
+                        setFilterPanelOpen(o => !o);
                       }}
                     />
-                    {sortMenuOpen && !phoneView && (
-                      <SortMenu
-                        sort={sort}
-                        onSort={setSort}
-                        onClose={() => setSortMenuOpen(false)}
-                      />
-                    )}
+                    {activeFilterChips.map(chip => (
+                      <Chip
+                        key={chip.label}
+                        onClick={chip.remove}
+                        aria-label={`Remove the filter: ${chip.label}`}
+                      >
+                        {chip.label}
+                        <svg
+                          width="10" height="10" viewBox="0 0 24 24"
+                          fill="none" stroke="currentColor" strokeWidth={2.5}
+                          strokeLinecap="round" aria-hidden="true"
+                          style={{ marginLeft: 2 }}
+                        >
+                          <path d="M18 6L6 18M6 6l12 12" />
+                        </svg>
+                      </Chip>
+                    ))}
+                    <span className="rsx__count">
+                      {visible.length} of {roster.rows.length}
+                    </span>
                   </div>
 
-                  {/* Filter chip */}
-                  <FilterButton
-                    fc={fc}
-                    onClick={() => {
-                      setSortMenuOpen(false);
-                      setOpenRowId(null);
-                      setFilterPanelOpen(o => !o);
-                    }}
-                  />
+                  <div className="rsx__segs">{segs}</div>
 
-                  {/* Active filter chips — removable */}
-                  {activeFilterChips.map(chip => (
-                    <Chip
-                      key={chip.label}
-                      onClick={chip.remove}
-                      aria-label={`Remove the filter: ${chip.label}`}
+                  <div className="rsx__t">
+                    <Table
+                      className="rsx"
+                      caption={`${visible.length} of ${roster.rows.length} clients, sorted by ${SORTS.find(x => x.key === sort)?.label ?? sort}`}
+                      columns={ROSTER_COLUMNS}
+                      sort={{ key: SORT_COLUMN[sort], direction: sort === 'name' ? 'ascending' : 'descending' }}
                     >
-                      {chip.label}
-                      <svg
-                        width="10" height="10" viewBox="0 0 24 24"
-                        fill="none" stroke="currentColor" strokeWidth={2.5}
-                        strokeLinecap="round" aria-hidden="true"
-                        style={{ marginLeft: 2 }}
-                      >
-                        <path d="M18 6L6 18M6 6l12 12" />
-                      </svg>
-                    </Chip>
-                  ))}
-
-                  <span className="tools__sp" style={{ flex: 1 }} />
-                  <span className="small mono">
-                    {visible.length} of {roster.rows.length}
-                  </span>
+                      {/* Bands only in the default order over everybody: under another sort the order IS the answer,
+                          and a band would cut it into pieces. A band row carries one real cell per hideable column, so
+                          a narrow pane that hides one never meets a span wider than the columns that exist. */}
+                      {groups.flatMap(g => [
+                          banded ? (
+                            <tr key={`band-${g.key}`} className="rsx__band">
+                              <th colSpan={2} scope="colgroup">
+                                {g.label} <span>{g.rows.length}</span>
+                              </th>
+                              <td className="rsx__c-left" />
+                              <td className="rsx__c-last" />
+                              <td className="rsx__c-act" />
+                              <td className="rsx__c-kb" />
+                            </tr>
+                          ) : null,
+                          ...g.rows.map(row => (
+                            <ClientRow
+                              key={row.id}
+                              row={row}
+                              now={now}
+                              openRowId={openRowId}
+                              setOpenRowId={setOpenRowId}
+                            />
+                          )),
+                        ])}
+                      {visible.length === 0 && (
+                        <tr>
+                          <td colSpan={2} className="rsx__empty">
+                            {emptyCopy(searching, query, segment, fc)}
+                          </td>
+                          <td className="rsx__c-left" />
+                          <td className="rsx__c-last" />
+                          <td className="rsx__c-act" />
+                          <td className="rsx__c-kb" />
+                        </tr>
+                      )}
+                    </Table>
+                  </div>
                 </div>
 
-                {/* ── THE ROSTER, DRAWN BY `ui/Table` ──────────────────────
-                    It was a hand-written `<table className="tbl rst">`, which
-                    is the drift the catalogue exists to stop — and here it had
-                    cost four things, all of them invisible to a sighted reader
-                    and all of them free from the component:
-
-                    · NO `<caption>`. The busiest table in the product announced
-                      itself as *table, 8 columns, 24 rows*, of nothing.
-                    · NO `scope` on any header. A roster read cell by cell could
-                      not say which column a figure belonged to, so *₹6,400* was
-                      a number with no name eight cells into a row.
-                    · NO `aria-sort`, on a table that is ALWAYS sorted and whose
-                      default order — attention first — is the single most
-                      important thing about how it reads.
-                    · NO `<th scope="row">`. The client is what names every
-                      other cell on the line, and without it the Pending column
-                      read out as a column of bare amounts.
-
-                    `sort` is mapped rather than passed through: `SortKey` is
-                    this screen's vocabulary and `aria-sort` takes ascending or
-                    descending, so the map is where the two meet. *Needs
-                    attention first* is descending — worst at the top — and
-                    *Name A–Z* is the one that climbs. */}
-                <div className="rstband__t">
-                <Table
-                  className="rst"
-                  caption={`${visible.length} of ${roster.rows.length} clients, sorted by ${SORTS.find(x => x.key === sort)?.label ?? sort}`}
-                  columns={ROSTER_COLUMNS}
-                  sort={{ key: sort === 'attention' ? 'up' : SORT_COLUMN[sort], direction: sort === 'name' ? 'ascending' : 'descending' }}
-                >
-                  {showGroup && (
-                    /* ── THE GROUP HEADER IS SEVEN CELLS, NOT ONE SPANNING 8 ──
-                       It was `<th colSpan={8}>`, on the reasonable assumption
-                       that a browser clamps a span to the columns that exist.
-                       IT DOES NOT. Three of these columns are `display:none` at
-                       a narrow band, so the span claimed eight columns against
-                       a table that had five — and Chrome created the missing
-                       three, out of the table's width. MEASURED at an 813px
-                       band: the columns summed to **692**, the action track
-                       came out at 40px against the 161 it is owed, and *Check
-                       in* was drawn over the Pack column. Deleting this one row
-                       from the DOM restored every width exactly.
-
-                       So the row carries a real cell per hideable column,
-                       wearing the SAME `rst__c-*` class the header does — which
-                       means the row's cell count and the header's can never
-                       disagree, because one stylesheet rule hides both. Only
-                       the first cell has anything in it; `.grph th` paints all
-                       of them, so the band is still unbroken across the row. */
-                    <tr className="grph">
-                      <th colSpan={2}>
-                        Needs attention{' '}
-                        <span className="ink3">
-                          <b>{attentionVisible}</b>
-                        </span>
-                        <em>at risk, then expiring, then pending</em>
-                      </th>
-                      <th className="rst__c-tag" />
-                      <th className="rst__c-left" />
-                      <th className="rst__c-last" />
-                      <th className="act" />
-                      <th className="kb" />
-                    </tr>
+                {/* ── The phone (≤900px), to the owner's reference (28 Nov 2026): the notice and the figures above are
+                    shared; then search with Filter (the bottom sheet, sort included), the chips scrolling sideways, and
+                    the same bands as the desk, each a card of rows. */}
+                <div className="rst-phone pcl">
+                  <div className="pcl__tools">
+                    <SearchBox value={query} onChange={setQuery} />
+                    <Chip
+                      className="pcl__filter"
+                      aria-label={fc > 0 ? `Filter and sort clients, ${fc} filters on` : 'Filter and sort clients'}
+                      onClick={() => { closeAll(); setFilterPanelOpen(true); }}
+                    >
+                      <FilterIcon size={15} />
+                      Filter
+                      {fc > 0 && <span className="rail__n rail__n--acc">{fc}</span>}
+                    </Chip>
+                  </div>
+                  {activeFilterChips.length > 0 && (
+                    <div className="pcl__on">
+                      {activeFilterChips.map(chip => (
+                        <Chip key={chip.label} onClick={chip.remove} aria-label={`Remove the filter: ${chip.label}`}>
+                          {chip.label} ×
+                        </Chip>
+                      ))}
+                    </div>
                   )}
-                  {visible.map(row => (
-                    <ClientRow
-                      key={row.id}
-                      row={row}
-                      now={now}
-                      openRowId={openRowId}
-                      setOpenRowId={setOpenRowId}
-                    />
+                  <div className="pcl__segs">{segs}</div>
+
+                  {groups.map(g => (
+                    <section key={g.key} className="pcl__grp" aria-label={g.label || 'Clients'}>
+                      {banded && (
+                        <h2 className="pcl__h">
+                          {g.label} <span>{g.rows.length}</span>
+                        </h2>
+                      )}
+                      <div className="pcl__list">
+                        {g.rows.map(row => <PhoneRow key={row.id} row={row} now={now} />)}
+                      </div>
+                    </section>
                   ))}
                   {visible.length === 0 && (
-                    /* Same shape as the group header above, and for the same
-                       reason: a span wider than the columns that exist invents
-                       the difference. `.rst tbody td{height:var(--rst-row)}` is
-                       cancelled here — an empty state is not a row. */
-                    <tr>
-                      <td
-                        colSpan={2}
-                        style={{
-                          textAlign: 'center',
-                          padding: '32px 0',
-                          height: 'auto',
-                          color: 'var(--tx-ink-3)',
-                          whiteSpace: 'normal',
-                        }}
-                      >
-                        {emptyCopy(searching, query, segment, fc)}
-                      </td>
-                      <td className="act" />
-                      <td className="rst__c-tag" />
-                      <td className="rst__c-left" />
-                      <td className="rst__c-last" />
-                      <td className="kb" />
-                    </tr>
+                    <p className="pcl__empty">{emptyCopy(searching, query, segment, fc)}</p>
                   )}
-                </Table>
                 </div>
-              </div>
-
-              {/* ── Phone card list (≤900px) — inclineyou-clients.html frame 1a ──
-                  THE SEARCH FIELD IS NOT HERE ANY MORE. It sat at the top of
-                  this scroller, which put it THIRD on the screen — under the
-                  icon row and under the segment chips — and made it scroll away
-                  with the cards. Both are wrong for this control: it is the
-                  fastest path to a named client on the screen whose whole job is
-                  finding one, and `TopBar` argues the same point about its own
-                  field ("twenty-two clients are four taps deep through the
-                  roster and one search away"). It is the header's first row
-                  now, where `.ph` pins it. */}
-              <div className="rst-phone">
-                {showGroup ? (
-                  <>
-                    <div className="crd-stick crd-stick--alert">
-                      <span>Needs attention</span>
-                      <em>{attentionVisible}</em>
-                    </div>
-                    <div className="crd-list">
-                      {visible
-                        .filter(r => !!r.attention)
-                        .map(row => (
-                          <PhoneRow key={row.id} row={row} now={now} />
-                        ))}
-                    </div>
-                    {calmVisible > 0 && (
-                      <>
-                        <div className="crd-stick">
-                          <span>Everyone else</span>
-                          <em>{calmVisible}</em>
-                        </div>
-                        <div className="crd-list">
-                          {visible
-                            .filter(r => !r.attention)
-                            .map(row => (
-                              <PhoneRow key={row.id} row={row} now={now} />
-                            ))}
-                        </div>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <div className="crd-list">
-                    {visible.map(row => (
-                      <PhoneRow key={row.id} row={row} now={now} />
-                    ))}
-                    {visible.length === 0 && (
-                      <p
-                        style={{
-                          padding: '32px 16px',
-                          textAlign: 'center',
-                          color: 'var(--tx-ink-3)',
-                        }}
-                      >
-                        {emptyCopy(searching, query, segment, fc)}
-                      </p>
-                    )}
-                  </div>
-                )}
               </div>
             </>
           )}

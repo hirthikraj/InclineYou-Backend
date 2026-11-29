@@ -17,6 +17,11 @@ export const ChevronLeft = ({ size }: IconProps) => (
   <Glyph size={size} d="M15 6l-6 6 6 6" />
 );
 
+/** A bulleted list — the day's *Agenda* layout. */
+export const AgendaList = ({ size }: IconProps) => (
+  <Glyph size={size} d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+);
+
 /** `I_REMOTE` — a screen with a stand. The delivery axis's second value. */
 export const Remote = ({ size }: IconProps) => (
   <Glyph size={size}>

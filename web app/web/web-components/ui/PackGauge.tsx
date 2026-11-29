@@ -45,6 +45,7 @@ export function PackGauge({
   ended = false,
   daysLeft = null,
   inline = false,
+  of = false,
   className,
 }: {
   remaining: number;
@@ -59,6 +60,8 @@ export function PackGauge({
   daysLeft?: number | null;
   /** One line, "6 of 12 left", for a card's text column — the phone roster, where no column header names the figure. */
   inline?: boolean;
+  /** `6 of 12` over the bar — the roster's desk table (28 Nov 2026). The slash form read as a date at a glance. */
+  of?: boolean;
   className?: string;
 }) {
   const dateNear = daysLeft != null && daysLeft <= PACK_EXPIRING_DAYS;
@@ -84,6 +87,11 @@ export function PackGauge({
         <b>
           {remaining}
           {total != null && <i> of {total}</i>} left
+        </b>
+      ) : of ? (
+        <b>
+          {remaining}
+          {total != null && <i> of {total}</i>}
         </b>
       ) : (
         <b>

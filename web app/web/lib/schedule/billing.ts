@@ -69,7 +69,7 @@ export interface ClientBilling {
   /** The service a booking with no delivery mode of its own is charged as. */
   defaultService: Service;
   /** Live session packs (status active), one entry each. `start` / `end` are the pack's term, `YYYY-MM-DD` or null. */
-  packs: { service: string; left: number; paused: boolean; start: string | null; end: string | null }[];
+  packs: { service: string; left: number; paused: boolean; start: string | null; end: string | null; name?: string | null }[];
   /** The latest end date of any session pack on the wire, live or closed — "Pack ended 19 Nov". Null when none. */
   lastEnd: string | null;
   /** Pack-billed sessions still to be marked, per service. */
@@ -79,6 +79,8 @@ export interface ClientBilling {
 /** The slice of `CurrentPackage` this needs. */
 export interface BillingPackWire {
   clientId: string;
+  /** The pack's own name ("12 sessions · Strength") — the booking panel's Pack row. Optional on older readers. */
+  name?: string | null;
   service: string;
   basis: 'sessions' | 'period';
   status: string;
@@ -122,6 +124,7 @@ export function billingByClient(
         paused: p.pausedAt !== null,
         start: p.startDate ?? null,
         end,
+        name: p.name ?? null,
       });
     }
   }

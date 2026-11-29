@@ -23682,6 +23682,10 @@ button.pchk__r:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2
    strip is *In Person* and *Online*, which fit the row without scrolling. */
 @media (max-width:900px){
   .sch__gaps,.sch__hours--mobile{display:none}
+  /* 27 Nov 2026: and no In Person / Online either, on Day, Week and Month —
+     the owner's phone reference draws none. That leaves the strip empty, so
+     it goes; `Schedule.tsx` turns both modes back on at this width. */
+  .sch__filters{display:none}
 }
 
 
@@ -27906,4 +27910,1970 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
 }
 @media (max-width:640px) and (prefers-reduced-motion:reduce){
   .pal{transition:none}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   §T · THE SCHEDULE'S MONTH, REVAMPED (27 Nov 2026)
+
+   From the owner's month reference, keeping ours where it is stronger: a
+   title and a sentence, three figures (Sessions · Hours booked · Pattern), the
+   toolbar as the head of one white card, days SHADED by how much of the
+   working hours are booked (the 6px floor/online bar went, approved — the
+   words say the split), the count as the figure, *Today* as a lime tag, *Day
+   off* in words, the week rail with a bar, and the key at the grid's foot.
+   Kept from ours: the clash marker by the date, the overbooked tone, the
+   filters with counts, click-a-day-to-open-it.
+
+   Scoped to `.sch--mo`, which `Schedule` puts on `<main>` for the month only:
+   Day and Week are untouched until their turn.
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (min-width:901px){
+  /* The title comes back on the month: `.sch__ph .ph__t` clipped it to give the
+     hour grid its height, and the month is a page that scrolls, not a track
+     that scales. */
+  .sch--mo .sch__ph{padding:28px 24px 20px;border-bottom:0}
+  .sch--mo .sch__ph .ph__t{
+    position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none;
+    font-size:30px;line-height:1.15;letter-spacing:-.03em;
+  }
+  .sch--mo .sch__ph .ph__sub{margin-top:6px;font-size:14px;color:var(--tx-ink-2)}
+  .sch--mo .sch__ph .ph__acts .btn{height:44px;padding:0 18px;font-size:14px;border-radius:10px;gap:8px}
+
+  /* The whole month scrolls as a page; the grid is no longer its own scroller. */
+  .sch--mo .sch__body{overflow-y:auto;padding:0 24px 32px}
+  .sch--mo .cw__scroll--mo{flex:none;overflow:visible;padding:0}
+
+  /* The three figures — a white card, as on Today. */
+  .mostats{
+    margin-bottom:16px;background:var(--tx-surface);border:1px solid var(--tx-line);
+    border-radius:var(--tx-r3);box-shadow:var(--tx-e1);overflow:hidden;
+  }
+  .mostats .figs{border-top:0}
+  .mostats .figs__i{padding:16px 20px}
+  .mostats .figs__i:first-child{padding-left:20px}
+  .mostats .figs__k{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-ink-2)}
+  .mostats .figs__v{font-size:28px;margin-top:6px}
+  .mostats .figs__i:nth-child(3) .figs__v{font-size:17px;font-weight:650;letter-spacing:-.01em;line-height:1.3;margin-top:10px}
+  .mostats .figs__h{font-size:12px;color:var(--tx-ink-3);margin-top:4px}
+
+  /* The toolbar is the card's head: ‹ › This month, then the range, then the
+     filters ranged right. The date label stands down — the title says it. */
+  .sch--mo .sch__tools{
+    background:var(--tx-surface);border:1px solid var(--tx-line);
+    border-radius:var(--tx-r3) var(--tx-r3) 0 0;padding:14px 16px;
+  }
+  .sch--mo .sch__nav{order:-1}
+  .sch--mo .sch__label{
+    position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  .sch--mo .sch__nav .btn{height:36px;border-radius:10px}
+  .sch--mo .sch__cur:disabled{opacity:1;color:var(--tx-ink-3);cursor:default}
+
+  /* The grid is the card's body. */
+  .sch--mo .cw__scroll--mo{
+    background:var(--tx-surface);border:1px solid var(--tx-line);border-top:0;
+    border-radius:0 0 var(--tx-r3) var(--tx-r3);box-shadow:var(--tx-e1);overflow:hidden;
+  }
+  .sch--mo .mo{border-left:0}
+  .sch--mo .mo__hd{
+    background:var(--tx-surface);font-family:var(--tx-font);font-size:11.5px;font-weight:700;
+    letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-2);padding:10px 12px;
+    border-bottom:1px solid var(--tx-line);
+  }
+  .sch--mo .mo__c{padding:10px 12px 12px;gap:2px;min-height:96px}
+  .sch--mo .mo__d{font-family:var(--tx-font);font-size:13px;font-weight:500;color:var(--tx-ink-2)}
+  .sch--mo .mo__top{align-items:center;margin-bottom:auto}
+  .sch--mo .mo__cnt{display:flex;align-items:baseline;gap:5px;font-size:12px;color:var(--tx-ink-2);margin-top:8px}
+  .sch--mo .mo__cnt b{font-size:24px;line-height:1;font-weight:700;letter-spacing:-.03em;color:var(--tx-ink);font-variant-numeric:tabular-nums}
+  .sch--mo .mo__cnt--full b{color:var(--tx-warn)}
+  .sch--mo .mo__u{font-family:var(--tx-font);font-size:11.5px;color:var(--tx-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sch--mo .mo__u--over{color:var(--tx-warn);font-weight:650}
+
+  /* The shades. Washes of the accent — a FILL, which is the one thing §01
+     lets lime be — from white to the reference's darkest green; over the
+     trainer's own hours is amber; a day off is the plain grey of a rest day,
+     not §16's hatch (which read as "unavailable", and a day off is a choice). */
+  .sch--mo .mo__c--b0{background-color:var(--tx-surface)}
+  .sch--mo .mo__c--b1{background-color:color-mix(in srgb,var(--tx-accent-soft) 55%,var(--tx-surface))}
+  .sch--mo .mo__c--b2{background-color:var(--tx-accent-soft)}
+  .sch--mo .mo__c--b3{background-color:color-mix(in srgb,var(--tx-accent) 38%,var(--tx-surface))}
+  .sch--mo .mo__c--over{background-color:var(--tx-warn-soft)}
+  .sch--mo .mo__c--off{background:var(--tx-surface-2)}
+  .sch--mo .mo__c--off .mo__u{color:var(--tx-ink-3)}
+  /* Hover darkens WHATEVER shade is there, rather than replacing it. */
+  .sch--mo .mo__c:hover{background-image:linear-gradient(var(--w-hover),var(--w-hover))}
+  /* Days of the next and last month: present, quieter. */
+  .sch--mo .mo__c--out > *{opacity:.5}
+  /* Today: an ink frame and a lime tag — the tag is a fill with ink on it. */
+  .sch--mo .mo__c--today{box-shadow:inset 0 0 0 2px var(--tx-ink)}
+  .mo__tday{
+    display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:var(--tx-rfull);
+    background:var(--tx-accent);color:var(--tx-accent-ink);font-size:10.5px;font-weight:700;
+  }
+  .sch--mo .mo__cl{display:inline-flex;color:var(--tx-warn);margin-left:auto}
+
+  /* The week rail. */
+  .sch--mo .mo__wk{background:var(--tx-canvas);padding:12px 14px;gap:6px;justify-content:center}
+  .sch--mo .mo__wk b{font-size:13.5px;font-weight:700}
+  .sch--mo .mo__wk span{font-family:var(--tx-font);font-size:11.5px;color:var(--tx-ink-2)}
+  .mo__wkb{display:block;height:5px;border-radius:3px;background:var(--tx-surface-3);overflow:hidden}
+  .mo__wkb > i{display:block;height:100%;border-radius:3px;background:var(--tx-accent-text)}
+  .mo__wkb--over > i{background:var(--tx-warn)}
+  .sch--mo .mo__hd--rail{text-align:left}
+
+  /* The key, at the foot. */
+  .mo__foot{
+    display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;
+    border-top:1px solid var(--tx-line);font-size:12px;color:var(--tx-ink-2);background:var(--tx-surface);
+  }
+  .mo__sw{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .mo__sw > i{width:14px;height:14px;border-radius:3px;border:1px solid var(--tx-line)}
+  .mo__sw > svg{color:var(--tx-warn)}
+  .mo__sw--b0{background:var(--tx-surface)}
+  .mo__sw--b1{background:color-mix(in srgb,var(--tx-accent-soft) 55%,var(--tx-surface))}
+  .mo__sw--b2{background:var(--tx-accent-soft)}
+  .mo__sw--b3{background:color-mix(in srgb,var(--tx-accent) 38%,var(--tx-surface))}
+  .mo__sw--over{background:var(--tx-warn-soft)}
+  .mo__foot-h{margin-left:auto;color:var(--tx-ink-3)}
+}
+/* The month's foot and figures are a desk's; the phone keeps its strip. */
+@media (max-width:900px){
+  .mostats,.mo__foot{display:none}
+}
+@media (min-width:901px){
+  /* `.mo{min-height:100%}` filled the month's own scroller. The scroller now
+     sizes to its content (the page scrolls), so the percentage is circular:
+     MEASURED, the box came out the grid's height exactly (657px) and clipped
+     the key underneath it (698px of content). */
+  .sch--mo .mo{min-height:0}
+}
+
+/* ── §T on a tablet and a phone ──────────────────────────────────────────────
+   MEASURED in real-width frames: at 390 every one of 36 cells clipped its
+   *N sessions* line, the Today tag spilled out of its 52px cell, and the cells
+   were still the old mono with no shade. Under 900px the month keeps the shade,
+   the face and the frame; under 620 a cell is the date and the COUNT only —
+   the shade already says how full, which is the point of drawing it. */
+@media (max-width:900px){
+  .sch--mo .mo__c--b0{background-color:var(--tx-surface)}
+  .sch--mo .mo__c--b1{background-color:color-mix(in srgb,var(--tx-accent-soft) 55%,var(--tx-surface))}
+  .sch--mo .mo__c--b2{background-color:var(--tx-accent-soft)}
+  .sch--mo .mo__c--b3{background-color:color-mix(in srgb,var(--tx-accent) 38%,var(--tx-surface))}
+  .sch--mo .mo__c--over{background-color:var(--tx-warn-soft)}
+  .sch--mo .mo__c--off{background:var(--tx-surface-2)}
+  .sch--mo .mo__c--out > *{opacity:.5}
+  .sch--mo .mo__c--today{box-shadow:inset 0 0 0 2px var(--tx-ink)}
+  .sch--mo .mo__d,.sch--mo .mo__u,.sch--mo .mo__wk span{font-family:var(--tx-font)}
+  .sch--mo .mo__d{font-size:12px;font-weight:500;color:var(--tx-ink-2)}
+  .sch--mo .mo__cnt{display:flex;align-items:baseline;gap:4px;font-size:11.5px;color:var(--tx-ink-2);min-width:0}
+  .sch--mo .mo__cnt b{font-size:19px;line-height:1;font-weight:700;color:var(--tx-ink);font-variant-numeric:tabular-nums}
+  .sch--mo .mo__cnt--full b{color:var(--tx-warn)}
+  .sch--mo .mo__u{font-size:11px;color:var(--tx-ink-2)}
+  .sch--mo .mo__cl{display:inline-flex;color:var(--tx-warn);margin-left:auto}
+  .sch--mo .mo__wkb{margin:2px 0}
+  .mo__wkb > i{display:block;height:100%;border-radius:3px;background:var(--tx-accent-text)}
+  .mo__wkb{display:block;height:4px;border-radius:3px;background:var(--tx-surface-3);overflow:hidden}
+  .mo__tday{display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:var(--tx-rfull);background:var(--tx-accent);color:var(--tx-accent-ink);font-size:10px;font-weight:700}
+}
+@media (max-width:620px){
+  /* The date and the count: the word, the line and the tag stand down. The
+     cell's accessible name still says all of it. */
+  .sch--mo .mo__c{padding:6px 5px 8px;gap:4px}
+  .sch--mo .mo__cnt > :not(b){display:none}
+  .sch--mo .mo__cnt{font-size:0}
+  .sch--mo .mo__cnt b{font-size:17px}
+  .sch--mo .mo__u{display:none}
+  .sch--mo .mo__tday{display:none}
+  .sch--mo .mo__c--today .mo__d{color:var(--tx-ink);font-weight:800}
+}
+
+/* ── Day · Week · Month as a segmented control on the desk (27 Nov 2026) ──────
+   The reference draws the range switch as a TRACK with the chosen view raised
+   on it — the phone's own `.sch__views` already was one (the block above under
+   900px). The desk kept §04's bordered button group, so one control was two
+   shapes across a breakpoint. Every view, not only the month: a switch that
+   changes shape when you press it is a switch you have to find again. */
+@media (min-width:901px){
+  .sch__views{
+    gap:2px;padding:3px;border:0;border-radius:11px;
+    background:var(--tx-surface-2);box-shadow:inset 0 0 0 1px var(--tx-line);
+  }
+  .sch__views .btn{
+    height:30px;padding:0 14px;border:0;border-left:0;border-radius:8px;
+    background-color:transparent;color:var(--tx-ink-2);font-size:13.5px;font-weight:600;
+  }
+  .sch__views .btn:hover{background-color:var(--w-hover);color:var(--tx-ink)}
+  .sch__views .btn[aria-pressed="true"]{
+    background-color:var(--tx-surface);color:var(--tx-ink);font-weight:700;
+    box-shadow:0 0 0 1px var(--tx-line),var(--tx-e1);
+  }
+}
+
+/* ── In person · Online as the reference draws them (27 Nov 2026) ────────────
+   An outlined pill with a CHECKBOX swatch before the word — the swatch is the
+   mode's own colour, so the filter is also the key for which blocks it hides,
+   and *on* is a filled, ticked square rather than §20's grey plate (which read
+   like a disabled button beside a white toolbar). Off is an empty square and a
+   quiet label. Desk, every view — the phone keeps its strip of chips. */
+@media (min-width:901px){
+  .sch__filters .sch__f{
+    height:34px;padding:0 12px 0 10px;gap:8px;
+    background-color:var(--tx-surface);border:1px solid var(--tx-line-strong);
+    color:var(--tx-ink-3);font-weight:600;
+  }
+  .sch__filters .sch__f:hover{background-color:var(--tx-surface-2);color:var(--tx-ink)}
+  .sch__filters .sch__f[aria-pressed="true"]{
+    background-color:var(--tx-surface);border-color:var(--tx-ink-2);color:var(--tx-ink);font-weight:650;
+  }
+  /* The swatch: an empty square when off… */
+  .sch__filters .sch__f::before,
+  .sch__filters .sch__f[aria-pressed="true"]::before{
+    content:'';width:14px;height:14px;margin-left:0;flex:0 0 auto;border-radius:4px;
+    box-sizing:border-box;border:1.5px solid var(--tx-line-strong);
+    -webkit-mask:none;mask:none;background:transparent;
+  }
+  /* …the mode's colour with a tick when on. */
+  .sch__filters .sch__f--floor[aria-pressed="true"]::before{
+    border-color:var(--tx-floor);
+    background:var(--tx-floor-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B5FA8' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/10px no-repeat;
+  }
+  .sch__filters .sch__f--remote[aria-pressed="true"]::before{
+    border-color:var(--tx-remote);
+    background:var(--tx-remote-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B3FC4' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/10px no-repeat;
+  }
+  .sch__filters .sch__f .seg__n{color:var(--tx-ink-3);font-weight:600}
+  .sch__filters .sch__f[aria-pressed="true"] .seg__n{color:var(--tx-ink-2)}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   §U · THE SCHEDULE'S WEEK, REVAMPED (27 Nov 2026)
+
+   From the owner's week reference, keeping ours where it is stronger. Taken:
+   the title and a sentence in hours, the amber *not logged yet* bar, the
+   toolbar as a card head (This week · the range · checkbox pills incl. Free
+   slots), day heads as a figure with a count and a *Today* tag, today's column
+   tinted, calm neutral blocks with the online ones tinted, the unlogged state
+   as a ring in the corner, the quiet band as a sentence and a *Show* button,
+   and the key at the foot. Kept: Hours/Clients, the clash ring, the done tick,
+   No pack / Trial, next-up, AM/PM on block times, the now line, booking on an
+   empty slot, select-then-place, the keyboard walk, the phone's WeekPips.
+
+   Scoped to `.sch--wk` — the week's HOURS layout only (`Schedule` sets it).
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* The warn notice bar, for any screen (NoticeBar `tone="warn"`). */
+.ntc--warn{
+  background:var(--tx-warn-soft);color:var(--tx-ink);
+  border:1px solid color-mix(in srgb,var(--tx-warn) 28%,transparent);
+}
+.sch__ring{
+  width:10px;height:10px;border-radius:50%;flex:0 0 auto;
+  border:2px solid var(--tx-warn);box-sizing:border-box;
+}
+
+@media (min-width:901px){
+  /* The title and its sentence (the week keeps one line; no figures strip —
+     the hour grid scales to the height it is given). */
+  .sch--wk .sch__ph{padding:24px 24px 16px;border-bottom:0}
+  .sch--wk .sch__ph .ph__t{
+    position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none;
+    font-size:28px;line-height:1.15;letter-spacing:-.03em;
+  }
+  .sch--wk .sch__ph .ph__sub{margin-top:6px;font-size:14px;color:var(--tx-ink-2)}
+  .sch--wk .sch__ph .ph__acts .btn{height:44px;padding:0 18px;font-size:14px;border-radius:10px;gap:8px}
+
+  .sch--wk .sch__body{padding:0 24px 20px}
+  .sch--wk .sch__unlogged{margin:0 0 14px;border-radius:var(--tx-r3);padding:12px 16px}
+  .sch--wk .sch__unlogged .btn{height:36px;border-radius:10px;padding:0 14px}
+
+  /* The card: toolbar head, grid body, key foot. */
+  .sch--wk .sch__tools{
+    background:var(--tx-surface);border:1px solid var(--tx-line);
+    border-radius:var(--tx-r3) var(--tx-r3) 0 0;padding:12px 16px;
+  }
+  .sch--wk .sch__nav{order:-1}
+  .sch--wk .sch__label{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .sch--wk .sch__nav .btn{height:36px;border-radius:10px}
+  .sch--wk .sch__cur:disabled{opacity:1;color:var(--tx-ink-3);cursor:default}
+  .sch--wk .sch__tg{background:var(--tx-surface);border-left:1px solid var(--tx-line);border-right:1px solid var(--tx-line)}
+  .sch__keyfoot{
+    flex:0 0 auto;background:var(--tx-surface);border:1px solid var(--tx-line);
+    border-radius:0 0 var(--tx-r3) var(--tx-r3);padding:10px 16px;box-shadow:var(--tx-e1);
+  }
+  .sch__keyfoot .sch__key{display:flex;margin:0;flex:none;font-size:12px}
+
+  /* Hours · Clients wears the range switch's track. */
+  .sch--wk .sch__layout{
+    gap:2px;padding:3px;border:0;border-radius:11px;
+    background:var(--tx-surface-2);box-shadow:inset 0 0 0 1px var(--tx-line);
+  }
+  .sch--wk .sch__layout .btn{height:30px;padding:0 12px;border:0;border-left:0;border-radius:8px;background-color:transparent;color:var(--tx-ink-2);font-weight:600}
+  .sch--wk .sch__layout .btn[aria-pressed="true"]{background-color:var(--tx-surface);color:var(--tx-ink);font-weight:700;box-shadow:0 0 0 1px var(--tx-line),var(--tx-e1)}
+
+  /* Free slots as the third checkbox pill — its swatch is the gaps' own
+     hatch colour, the accent wash. */
+  .sch__filters .sch__f--gaps[aria-pressed="true"]::before{
+    border-color:var(--tx-accent-text);
+    background:var(--tx-accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234F6B0A' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/10px no-repeat;
+  }
+
+  /* Day heads: the weekday, then the date as a figure with its count beside. */
+  .sch--wk .cal__hd{
+    background:var(--tx-surface);text-align:left;padding:8px 10px 9px;
+    display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;column-gap:8px;row-gap:2px;
+  }
+  .sch--wk .cal__hd > .cal__d:not(.cw__hdn){
+    grid-column:1 / -1;display:flex;align-items:center;gap:6px;
+    font-family:var(--tx-font);font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--tx-ink-2);
+  }
+  .sch--wk .cal__n{grid-column:1;margin:0;font-family:var(--tx-font);font-size:22px;font-weight:700;letter-spacing:-.03em;line-height:1}
+  .sch--wk .cw__hdn{
+    grid-column:2;margin:0;font-family:var(--tx-font);font-size:12px;letter-spacing:0;text-transform:none;
+    color:var(--tx-info);
+  }
+  .sch--wk .cw__hdu{display:inline;letter-spacing:0;margin-left:3px}
+  .sch--wk .cw__hdo{color:var(--tx-ink-3)}
+  .sch--wk .cal__hd--today{background-color:color-mix(in srgb,var(--tx-accent-soft) 60%,var(--tx-surface));box-shadow:none}
+  .sch--wk .cal__hd--today .cal__d,.sch--wk .cal__hd--today .cal__n{color:var(--tx-ink)}
+  .sch--wk .cal__hd--today.cal__hd--clash{box-shadow:inset 0 -2px 0 var(--tx-danger)}
+  .cw__tday{
+    display:inline-flex;align-items:center;height:17px;padding:0 7px;border-radius:var(--tx-rfull);
+    background:var(--tx-accent);color:var(--tx-accent-ink);font-size:10.5px;font-weight:700;letter-spacing:0;
+  }
+  .sch--wk .cw__seg--today{background-color:color-mix(in srgb,var(--tx-accent-soft) 35%,transparent)}
+
+  /* Blocks: a neutral card, online tinted. Status keeps its channels —
+     the clash ring, the done tick, next-up's top edge — and NOT MARKED moves
+     from an amber outline round the whole block to a ring in its corner, so a
+     week of unmarked sessions is a column of dots and not a wall of amber. */
+  .sch--wk .ev{
+    --ev-hue:var(--tx-ink-3);--ev-fill:var(--tx-surface-2);
+    background-color:var(--ev-fill);border:1px solid var(--tx-line);border-left:1px solid var(--tx-line);
+    border-radius:6px;padding:4px 8px;
+  }
+  .sch--wk .ev--remote{
+    --ev-hue:var(--tx-remote);--ev-fill:var(--tx-remote-soft);
+    border-color:color-mix(in srgb,var(--tx-remote) 28%,transparent);
+  }
+  .sch--wk .ev--noshow{--ev-fill:var(--tx-danger-soft)}
+  .sch--wk .ev--done{border-left-color:var(--tx-line)}
+  .sch--wk .ev--done .ev__n{color:var(--tx-ink-2)}
+  .sch--wk .ev .ev__n{color:var(--tx-ink);font-weight:650}
+  .sch--wk .ev.ev--late .ev__t{color:var(--tx-ink-3)}
+  .sch--wk .ev--late,.sch--wk button.ev--late{box-shadow:none;border-left-color:var(--tx-line)}
+  .sch--wk .ev--late::after{
+    content:'';position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;
+    border:2px solid var(--tx-warn);box-sizing:border-box;background:var(--tx-surface);
+  }
+  .sch--wk .ev--next.ev--late{box-shadow:inset 0 3px 0 var(--tx-accent-text)}
+  .sch--wk .ev--conflict{border-color:var(--tx-danger)}
+
+  /* The quiet band: a sentence and a real *Show*. */
+  .sch--wk .cw__band{background-color:var(--tx-surface-2)}
+  .sch--wk .cw__band em{
+    margin-left:12px;padding:2px 10px;border:1px solid var(--tx-line-strong);border-radius:8px;
+    background:var(--tx-surface);color:var(--tx-ink);font-weight:600;font-size:11.5px;
+    text-transform:none;letter-spacing:0;font-family:var(--tx-font);
+  }
+  .sch--wk .cw__band b{font-family:var(--tx-font);font-weight:650;color:var(--tx-ink-2)}
+}
+@media (min-width:901px){
+  /* The not-logged bar sits ABOVE the card, as the reference draws it — it is
+     about the week, not a row of the toolbar. */
+  .sch--wk .sch__unlogged{order:-1}
+  .cw__tday{text-transform:none}
+  /* The foot's key in the week's new language: one row, and the swatches are
+     the new blocks — a neutral card, an online tint, a corner ring for not
+     marked — so the key never describes a grid that is no longer drawn. */
+  .sch__keyfoot .sch__key{flex-wrap:wrap;gap:6px 18px;align-items:center}
+  .sch__keyfoot .sch__key__sep{display:none}
+  .sch__keyfoot .kysw--floor{background:var(--tx-surface-2);border:1px solid var(--tx-line);border-left-width:1px}
+  .sch__keyfoot .kysw--remote{background:var(--tx-remote-soft);border:1px solid color-mix(in srgb,var(--tx-remote) 28%,transparent);border-left-width:1px}
+  .sch__keyfoot .kysw--late{
+    width:10px;height:10px;border-radius:50%;background:var(--tx-surface);
+    border:2px solid var(--tx-warn);box-shadow:none;box-sizing:border-box;
+  }
+}
+
+/* ── §U, closer to the reference (27 Nov 2026) ──────────────────────────────── */
+/* The time row: the time, then any tags, on one line, at every width. */
+.ev__tr{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden}
+.ev__tr > .ev__t{flex:0 0 auto}
+/* *Online* is a tag on the week only; elsewhere the glyph says it. */
+.ev__tag--on{display:none}
+
+@media (min-width:901px){
+  /* The sentence under the title is the reference's: plain grey, figures
+     included. A finding keeps its tone. */
+  .sch--wk .sch__sub b{font-weight:500;color:inherit}
+  .sch--wk .sch__sub [data-tone] b{font-weight:700}
+
+  /* Compact type, so an hour holds three lines (time · name · plan) — the
+     45-rung's plan line comes back. A half-hour keeps its one row. */
+  .sch--wk .ev{padding:4px 8px 3px;line-height:1.25}
+  .sch--wk .ev__t{font-size:10px;font-weight:500;color:var(--tx-ink-2)}
+  .sch--wk .ev .ev__n{font-size:11.5px;line-height:1.25;margin-top:1px}
+  .sch--wk .ev .ev__p{font-size:10.5px;line-height:1.25;color:var(--tx-ink-3)}
+  .sch--wk .ev--m45 .ev__p{display:block}
+  .sch--wk .ev:has(.ev__g) .ev__p{padding-right:0}
+
+  /* Tags as soft pills on the time row, in sentence case. */
+  .sch--wk .ev__tag{
+    display:inline-flex;align-items:center;height:15px;padding:0 5px;border-radius:4px;
+    font-family:var(--tx-font);font-size:9.5px;font-weight:650;font-style:normal;
+    letter-spacing:0;text-transform:none;margin:0;
+    background:var(--tx-accent-soft);color:var(--tx-accent-text);
+  }
+  .sch--wk .ev__tag--warn{background:var(--tx-warn-soft);color:var(--tx-warn)}
+  .sch--wk .ev__tag--on{display:inline-flex;background:var(--tx-info-soft);color:var(--tx-info)}
+  /* The online glyph steps back where the word is drawn. */
+  .sch--wk .ev__g__m{display:none}
+  /* Keep the corner ring clear of the tags. */
+  .sch--wk .ev--late .ev__tr{padding-right:12px}
+
+  /* A day off, said as a sentence rather than a label. */
+  .sch--wk .cw__hdo{font-family:var(--tx-font);text-transform:none;letter-spacing:0;font-size:12px;font-style:normal}
+
+  /* The key's two new terms. */
+  .ky__pack{
+    display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:4px;
+    background:var(--tx-warn-soft);color:var(--tx-warn);font-size:10px;font-weight:650;
+  }
+  .sch__keyfoot .kysw--bare{background:none;border:0;width:auto}
+  .sch__keyfoot .kysw--now{width:16px;height:0;border:0;border-top:2px solid var(--tx-ink);background:none;border-radius:0}
+}
+@media (min-width:901px){
+  /* Online is purple everywhere it is said — the block's tint, the filter's
+     swatch — so the tag is too, a step darker than the block it sits on. */
+  .sch--wk .ev__tag--on{background:color-mix(in srgb,var(--tx-remote) 16%,var(--tx-surface));color:var(--tx-remote)}
+}
+
+/* ── §U, the reference's colours, sampled (27 Nov 2026) ───────────────────────
+   MEASURED off the owner's reference against ours: the time gutter is white
+   there and was §01's warm surface-2 (#F1EFE9) here; a block is a cool sage
+   grey (#F3F5EE) on a cool hairline there and the same warm beige here; a day
+   off is a flat pale grey (#F7F8F6) there and §16's hatch here. The warm paper
+   greys were the old palette showing through the new cool canvas. Light theme
+   only — dark keeps its own surfaces. */
+@media (min-width:901px){
+  [data-theme="light"] .sch--wk{
+    --wk-block:#F3F5EE;
+    --wk-block-line:#E3E7DD;
+    --wk-off:#F7F8F6;
+  }
+  [data-theme="light"] .sch--wk .cw__seg--gut,
+  [data-theme="light"] .sch--wk .cw__corner{background-color:var(--tx-surface)}
+  [data-theme="light"] .sch--wk .ev{--ev-fill:var(--wk-block);border-color:var(--wk-block-line)}
+  [data-theme="light"] .sch--wk .ev--remote{--ev-fill:var(--tx-remote-soft);border-color:color-mix(in srgb,var(--tx-remote) 28%,transparent)}
+  [data-theme="light"] .sch--wk .ev--conflict{border-color:var(--tx-danger)}
+  [data-theme="light"] .sch--wk .cw__off{background:var(--wk-off)}
+  [data-theme="light"] .sch--wk .cw__band{background-color:var(--wk-off)}
+  .sch--wk .ev__t{color:var(--tx-ink-3)}
+}
+@media (min-width:901px){
+  [data-theme="light"] .sch--wk .sch__keyfoot .kysw--floor{background:var(--wk-block);border-color:var(--wk-block-line)}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   §V · THE SCHEDULE'S DAY, REVAMPED (27 Nov 2026)
+
+   The owner's day reference: an agenda grouped by working window, every row
+   carrying its state and its verb, free time as rows that book, and a side
+   column (Today at a glance · Heads up). `DayBoard.tsx` has the argument. The
+   hour grid stays one press away (*List · Hours*); `.sch--dy` styles the
+   chrome for both, `.sch--dy-list` the agenda. Desk only — the phone keeps
+   `DayAgenda`.
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (min-width:901px){
+  .sch--dy .sch__ph{padding:24px 24px 16px;border-bottom:0}
+  .sch--dy .sch__ph .ph__t{
+    position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none;
+    font-size:28px;line-height:1.15;letter-spacing:-.03em;display:flex;align-items:center;gap:10px;
+  }
+  .sch--dy .sch__ph .ph__sub{margin-top:6px;font-size:14px;color:var(--tx-ink-2)}
+  .sch--dy .sch__sub b{font-weight:500;color:inherit}
+  .sch--dy .sch__sub [data-tone] b{font-weight:700}
+  .sch--dy .sch__ph .ph__acts .btn{height:44px;padding:0 18px;font-size:14px;border-radius:10px;gap:8px}
+  .sch__tday{
+    display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:var(--tx-rfull);
+    background:var(--tx-accent);color:var(--tx-accent-ink);font-family:var(--tx-font);
+    font-size:12px;font-weight:700;letter-spacing:0;
+  }
+
+  .sch--dy .sch__body{padding:0 24px 20px}
+  .sch--dy .sch__tools{
+    background:var(--tx-surface);border:1px solid var(--tx-line);
+    border-radius:var(--tx-r3) var(--tx-r3) 0 0;padding:12px 16px;
+  }
+  .sch--dy .sch__nav{order:-1}
+  .sch--dy .sch__label{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .sch--dy .sch__nav .btn{height:36px;border-radius:10px}
+  .sch--dy .sch__cur:disabled{opacity:1;color:var(--tx-ink-3);cursor:default}
+  .sch--dy .sch__layout{
+    gap:2px;padding:3px;border:0;border-radius:11px;
+    background:var(--tx-surface-2);box-shadow:inset 0 0 0 1px var(--tx-line);
+  }
+  .sch--dy .sch__layout .btn{height:30px;padding:0 12px;border:0;border-left:0;border-radius:8px;background-color:transparent;color:var(--tx-ink-2);font-weight:600}
+  .sch--dy .sch__layout .btn[aria-pressed="true"]{background-color:var(--tx-surface);color:var(--tx-ink);font-weight:700;box-shadow:0 0 0 1px var(--tx-line),var(--tx-e1)}
+
+  /* Both layouts: the toolbar is its own card, the day (agenda or hour track)
+     and the side column below it, scrolling together. */
+  .sch--dy .sch__tools{border-radius:var(--tx-r3);margin-bottom:16px;box-shadow:var(--tx-e1)}
+  .sch--dy .sch__tg{overflow-y:auto;background:transparent;border:0}
+  .dayb{
+    display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start;
+    padding-bottom:8px;container-type:inline-size;
+  }
+  .dayb__main,.dayb__card{
+    background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:var(--tx-r3);box-shadow:var(--tx-e1);
+  }
+  .dayb__main{padding:6px 16px 14px;min-width:0;overflow:hidden}
+  .dayb__side{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .dayb__card{padding:16px}
+
+  .dayb__gh{
+    display:flex;align-items:baseline;gap:8px;margin:12px 0 10px;
+    font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-ink-2);
+  }
+  .dayb__gh span{font-weight:500;letter-spacing:0;text-transform:none;color:var(--tx-ink-3);font-size:12px}
+  .dayb__r{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;align-items:center;margin-bottom:8px}
+  .dayb__t{
+    font-family:var(--tx-mono);font-size:12px;font-weight:600;color:var(--tx-ink);
+    font-variant-numeric:tabular-nums;line-height:1.3;
+  }
+  .dayb__t small{display:block;font-size:10.5px;font-weight:500;color:var(--tx-ink-3)}
+
+  .dayb__s{
+    position:relative;display:flex;align-items:center;gap:12px;min-width:0;
+    padding:10px 12px;border:1px solid var(--tx-line);border-radius:10px;background:var(--tx-surface);
+  }
+  .dayb__s--now{background:var(--tx-accent-soft);border-color:var(--tx-accent-line)}
+  .dayb__s--past .dayb__who b{color:var(--tx-ink-2)}
+  .dayb__s--clash{border-color:var(--tx-danger)}
+  .dayb__who{
+    flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left;
+    background:none;border:0;padding:0;font:inherit;cursor:pointer;color:inherit;
+  }
+  .dayb__who:focus-visible{outline:2px solid var(--tx-focus);outline-offset:3px;border-radius:4px}
+  .dayb__who b{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:650;color:var(--tx-ink);min-width:0}
+  .dayb__who:hover b{text-decoration:underline;text-underline-offset:3px}
+  .dayb__who > span{font-size:12px;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dayb__tag{
+    display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:4px;
+    font-size:10.5px;font-weight:650;font-style:normal;
+  }
+  .dayb__tag--warn{background:var(--tx-warn-soft);color:var(--tx-warn)}
+  .dayb__tag--on{background:color-mix(in srgb,var(--tx-remote) 16%,var(--tx-surface));color:var(--tx-remote)}
+  .dayb__cl{display:inline-flex;color:var(--tx-danger)}
+  .dayb__st{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}
+  .dayb__st .btn{height:34px;border-radius:9px;padding:0 12px}
+  .dayb__st .mka .btn{height:34px}
+  .dayb__sl{font-size:12px;font-weight:600;color:var(--tx-ink-2);white-space:nowrap}
+  .dayb__sl--now{color:var(--tx-accent-text)}
+  .dayb__nowtag{
+    position:absolute;top:-9px;left:8px;padding:1px 6px;border-radius:4px;
+    background:var(--tx-ink);color:var(--tx-surface);font-family:var(--tx-mono);font-size:10px;font-weight:700;
+    text-transform:uppercase;
+  }
+
+  .dayb__gap{
+    width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:10px 12px;border:1px dashed var(--tx-line-strong);border-radius:10px;background:transparent;
+    font:inherit;font-size:12.5px;color:var(--tx-ink-2);cursor:pointer;text-align:left;
+  }
+  .dayb__gap:hover{background:var(--tx-accent-soft);border-color:var(--tx-accent-line)}
+  .dayb__gap em{display:inline-flex;align-items:center;gap:4px;font-style:normal;font-weight:650;color:var(--tx-accent-text)}
+
+  .dayb__quiet{
+    margin:12px -16px 0;padding:10px 16px;background:var(--wk-off,var(--tx-surface-2));
+    border-top:1px solid var(--tx-line);border-bottom:1px solid var(--tx-line);
+    font-size:12px;color:var(--tx-ink-3);
+  }
+  .dayb__quiet b{font-weight:650;color:var(--tx-ink-2)}
+  .dayb__empty{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px 4px;color:var(--tx-ink-2)}
+
+  /* The side column. */
+  .dayb__ch{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-ink-2);margin-bottom:12px}
+  .dayb__figs{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+  .dayb__figs b{display:block;font-size:20px;font-weight:700;letter-spacing:-.02em;color:var(--tx-ink);font-variant-numeric:tabular-nums}
+  .dayb__figs span{display:block;font-size:11.5px;color:var(--tx-ink-3);line-height:1.35;margin-top:2px}
+  .dayb__tl{margin-top:16px;display:flex;flex-direction:column;gap:6px}
+  .dayb__tlr{display:grid;grid-template-columns:66px minmax(0,1fr);align-items:center;gap:8px}
+  .dayb__tlr > span{font-family:var(--tx-mono);font-size:10.5px;color:var(--tx-ink-3);white-space:nowrap}
+  .dayb__tlb{position:relative;height:10px;border-radius:3px;background:var(--tx-surface-2)}
+  .dayb__seg{position:absolute;top:0;bottom:0;border-radius:2px}
+  .dayb__seg--past{background:color-mix(in srgb,var(--tx-ink-3) 35%,var(--tx-surface))}
+  .dayb__seg--now{background:var(--tx-accent)}
+  .dayb__seg--up{background:var(--tx-ink-2)}
+  .dayb__tlb > s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--tx-ink)}
+  .dayb__tlk{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:11px;color:var(--tx-ink-3)}
+  .dayb__tlk span{display:inline-flex;align-items:center;gap:5px}
+  .dayb__tlk i{width:10px;height:6px;border-radius:2px;display:inline-block}
+  .dayb__note{margin-top:12px;font-size:11.5px;line-height:1.45;color:var(--tx-ink-3)}
+  .dayb__hu{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+  .dayb__h{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 0 10px 16px;border-top:1px solid var(--tx-line)}
+  .dayb__h:first-child{border-top:0;padding-top:0}
+  .dayb__h::before{content:'';position:absolute;left:2px;top:15px;width:6px;height:6px;border-radius:50%;background:var(--tx-ink-3)}
+  .dayb__h:first-child::before{top:5px}
+  .dayb__h--warn::before{background:var(--tx-warn)}
+  .dayb__h b{font-size:12.5px;font-weight:650;color:var(--tx-ink)}
+  .dayb__h span{font-size:12px;line-height:1.45;color:var(--tx-ink-2)}
+  .dayb__h .btn{margin-top:6px;height:30px}
+
+  /* The hour track (`HourTrack`): 80px an hour, a 64px gutter of hour labels,
+     half-hours as a fainter rule. The cards are the agenda's `.dayb__s`,
+     placed absolutely. */
+  .sch__split{margin:0;font-size:13px;color:var(--tx-ink-2);white-space:nowrap}
+  .dayb__main--hrs{padding-bottom:18px}
+  .dayh__gh{margin-top:14px}
+  .dayh__quiet{margin-top:16px}
+  .dayh__seg{position:relative;margin:4px 0 0}
+  .dayh__h{
+    position:absolute;left:0;width:56px;transform:translateY(-50%);
+    font-family:var(--tx-mono);font-size:11px;font-weight:600;color:var(--tx-ink-3);
+    text-align:right;white-space:nowrap;line-height:1;background:var(--tx-surface);
+  }
+  .dayh__ln{position:absolute;left:64px;right:0;height:1px;background:var(--tx-line)}
+  .dayh__ln--half{background:none;border-top:1px dashed color-mix(in srgb,var(--tx-line) 70%,transparent)}
+  .dayh__tk{position:absolute;top:0;bottom:0;left:72px;right:0}
+  .dayh__s{position:absolute;z-index:1;padding:8px 12px;align-items:center;box-shadow:var(--tx-e1)}
+  .dayh__s--short{padding:3px 6px 3px 12px}
+  .dayh__s--short .dayb__who b{font-size:13px}
+  .dayh__s--split{padding:6px 10px}
+  .dayh__name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dayh__when{font-family:var(--tx-mono);font-size:11.5px;font-weight:500;color:var(--tx-ink-2)}
+  .dayb__who b .dayh__when{margin-left:4px;color:var(--tx-ink-3)}
+  .dayh__s--short .dayb__st .btn,.dayh__s--short .dayb__st .mka .btn{height:28px;padding:0 10px}
+  .dayb__st--compact .tag,.dayb__st--compact .dayb__sl{display:none}
+  .dayh__gap{
+    position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:0 12px;border:1px dashed var(--tx-line-strong);border-radius:10px;background:var(--tx-surface);
+    font:inherit;font-size:12.5px;color:var(--tx-ink-2);cursor:pointer;text-align:left;
+  }
+  .dayh__gap > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .dayh__gap:hover{background:var(--tx-accent-soft);border-color:var(--tx-accent-line)}
+  .dayh__gap:focus-visible{outline:2px solid var(--tx-focus);outline-offset:1px}
+  .dayh__gap em{display:inline-flex;align-items:center;gap:4px;font-style:normal;font-weight:650;color:var(--tx-accent-text);flex:0 0 auto}
+  .dayh__gap--thin{font-size:11.5px;border-radius:6px}
+  .dayh__gap--thin .dayh__dim{display:none}
+  .dayh__dim{color:var(--tx-ink-3)}
+  .dayh__now{position:absolute;left:-8px;right:0;height:2px;margin-top:-1px;background:var(--tx-ink);z-index:2;pointer-events:none}
+  .dayh__now s{
+    position:absolute;right:100%;top:50%;transform:translateY(-50%);margin-right:2px;
+    padding:2px 5px;border-radius:4px;background:var(--tx-ink);color:var(--tx-surface);
+    font-family:var(--tx-mono);font-size:10.5px;font-weight:700;text-decoration:none;white-space:nowrap;
+  }
+}
+@container (max-width:880px){
+  .dayb{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   §W · THE WEEK BY CLIENT, REVAMPED (27 Nov 2026)
+
+   The owner's by-client reference, in the week's new language (§U): the table
+   is the card's body, rows are people with a tag and a rhythm line, chips are
+   the time grid's calm cards (sage, online tinted, a corner ring for *not
+   logged*), sections head the booked and the empty, and an empty row is a
+   sentence with its verbs. Kept: the range on a wide column, click-an-empty-
+   day-to-book, the clash ring and the done tick, the move target.
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (min-width:901px){
+  .sch--cw .cwk__wrap{background:var(--tx-surface);border:1px solid var(--tx-line);border-top:0;border-radius:0 0 var(--tx-r3) var(--tx-r3);box-shadow:var(--tx-e1);display:flex;flex-direction:column}
+  .sch--cw .sch__tg{border:0;background:transparent}
+  .sch--cw .cwk{background:var(--tx-surface)}
+
+  /* Heads. */
+  .sch--cw .cwk__corner{
+    background:var(--tx-surface);text-align:left;font-family:var(--tx-font);font-size:11.5px;font-weight:700;
+    letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-2);
+  }
+  .sch--cw .cwk__corner span{color:var(--tx-ink-3)}
+  .sch--cw .cwk__dh{background:var(--tx-surface);text-align:left;padding:8px 10px}
+  .sch--cw .cwk__dh__t{justify-content:flex-start;gap:6px}
+  .sch--cw .cwk__dh__d{font-family:var(--tx-font);font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--tx-ink-2)}
+  .sch--cw .cwk__dh__n{font-family:var(--tx-font);font-weight:700;font-size:20px;letter-spacing:-.03em}
+  .sch--cw .cwk__dh__c{font-family:var(--tx-font);font-size:12px;color:var(--tx-ink-3);letter-spacing:0;text-transform:none;text-align:left}
+  .sch--cw .cwk__dh__c--off{text-transform:none;letter-spacing:0}
+  .sch--cw .cwk__dh--today{background-color:color-mix(in srgb,var(--tx-accent-soft) 60%,var(--tx-surface));box-shadow:none}
+  .sch--cw .cwk__dh--today .cwk__dh__d,.sch--cw .cwk__dh--today .cwk__dh__n{color:var(--tx-ink)}
+  .sch--cw .cwk__c--today{background-color:color-mix(in srgb,var(--tx-accent-soft) 35%,transparent)}
+  [data-theme="light"] .sch--cw .cwk__c--closed{background:#F7F8F6}
+
+  /* Sections. */
+  .sch--cw .cwk__grp th{
+    background:var(--wk-off,var(--tx-surface-2));font-family:var(--tx-font);font-size:12px;font-weight:700;
+    letter-spacing:0;text-transform:none;color:var(--tx-ink);padding:8px 12px;text-align:left;
+  }
+  .sch--cw .cwk__grp em{
+    display:inline-grid;place-items:center;min-width:20px;height:18px;padding:0 6px;margin-left:8px;
+    border-radius:var(--tx-rfull);background:var(--tx-surface-3);color:var(--tx-ink-2);font-size:11px;font-weight:700;
+  }
+
+  /* People. */
+  .sch--cw .cwk__who{background:var(--tx-surface)}
+  .sch--cw .cwk__who__t b{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:650;color:var(--tx-ink)}
+  .sch--cw .cwk__n,.sch--cw .cwk__tag{font-family:var(--tx-font);font-size:11.5px;letter-spacing:0;text-transform:none;color:var(--tx-ink-3)}
+  .sch--cw .cwk__n--warn{color:var(--tx-ink-3)}
+  .cwk__pill{
+    display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:4px;
+    font-size:10px;font-weight:650;font-style:normal;background:var(--tx-surface-3);color:var(--tx-ink-2);
+  }
+  .cwk__pill--warn{background:var(--tx-warn-soft);color:var(--tx-warn)}
+  .cwk__pill--acc{background:var(--tx-info-soft);color:var(--tx-info)}
+  .sch--cw .cwk__av{width:32px;height:32px;font-size:11.5px}
+
+  /* Chips — the time grid's card, in miniature. */
+  .sch--cw .cwk__s{
+    --cwk-hue:var(--tx-ink-3);--cwk-fill:var(--wk-block,var(--tx-surface-2));
+    position:relative;min-height:28px;padding:0 18px 0 8px;border:1px solid var(--wk-block-line,var(--tx-line));
+    border-left:1px solid var(--wk-block-line,var(--tx-line));border-radius:6px;
+  }
+  .sch--cw .cwk__s--remote{--cwk-fill:var(--tx-remote-soft);border-color:color-mix(in srgb,var(--tx-remote) 28%,transparent)}
+  .sch--cw .cwk__s--done{border-left-color:var(--wk-block-line,var(--tx-line))}
+  .sch--cw .cwk__s--clash{border-color:var(--tx-danger);box-shadow:none}
+  .sch--cw .cwk__s__t,.sch--cw .cwk__s__r{font-size:10.5px;font-weight:600;color:var(--tx-ink)}
+  .sch--cw .cwk__s--late .cwk__s__t,.sch--cw .cwk__s--late .cwk__s__r{color:var(--tx-ink)}
+  .sch--cw .cwk__s--late::after{
+    content:'';position:absolute;top:50%;right:6px;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;
+    border:2px solid var(--tx-warn);box-sizing:border-box;background:var(--tx-surface);
+  }
+  .sch--cw .cwk__s__m{display:none}
+  .cwk__s__on{
+    font-style:normal;font-size:9.5px;font-weight:650;padding:0 4px;border-radius:3px;
+    background:color-mix(in srgb,var(--tx-remote) 16%,var(--tx-surface));color:var(--tx-remote);
+  }
+  .sch--cw .cwk__s--late .cwk__s__g{margin-right:6px}
+
+  /* An empty row: a sentence and its verbs. */
+  .cwk__emp{padding:8px 12px}
+  .cwk__emp{display:table-cell}
+  .cwk__emp__t{font-size:12.5px;color:var(--tx-ink-2)}
+  .cwk__emp__a{float:right;display:inline-flex;gap:8px}
+  .cwk__emp__a .btn{height:32px;border-radius:9px}
+
+  /* The foot. */
+  .cwk__foot{
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:10px 16px;margin-top:auto;
+    border-top:1px solid var(--tx-line);font-size:12px;color:var(--tx-ink-2);background:var(--tx-surface);
+    position:sticky;left:0;
+  }
+  .cwk__foot span{display:inline-flex;align-items:center;gap:6px}
+  .cwk__k{display:inline-block;width:14px;height:10px;border-radius:3px}
+  .cwk__k--floor{background:var(--wk-block,var(--tx-surface-2));border:1px solid var(--wk-block-line,var(--tx-line))}
+  .cwk__k--remote{background:var(--tx-remote-soft);border:1px solid color-mix(in srgb,var(--tx-remote) 28%,transparent)}
+  .cwk__k--late{width:10px;height:10px;border-radius:50%;border:2px solid var(--tx-warn);box-sizing:border-box}
+  .cwk__foot-h{margin-left:auto;color:var(--tx-ink-3)}
+}
+@media (max-width:900px){ .cwk__foot{display:none} }
+@media (min-width:901px){
+  /* The hour labels carry their own fill to mask the hour line behind them —
+     §01's warm surface-2 — so on the white gutter the reference wants, every
+     *6 AM* sat in a beige box (reported). The mask takes the gutter's colour. */
+  [data-theme="light"] .sch--wk .cw__tl,
+  [data-theme="light"] .sch--dy .cw__tl{background-color:var(--tx-surface)}
+  /* The now marker never breaks *9:52 AM* across two lines in the 58px gutter. */
+  .sch--wk .cw__nt,.sch--dy .cw__nt{white-space:nowrap;font-size:9.5px;padding:1px 4px;right:3px}
+}
+
+/* ── §U, air around every block and a clean time column (27 Nov 2026) ──────────
+   Reported: blocks touched the column edges and each other, and the hour
+   lines ran through the gutter under *6 AM*. The reference has neither. Each
+   block is inset 6px from its column and 2px top and bottom (`--ev-gap`, read
+   by `SessionBlock`'s inline geometry, so a duration stays exact), and the
+   hour lines start at the columns — the gutter is labels only. */
+@media (min-width:901px){
+  .sch--wk,.sch--dy{--ev-gap:2px}
+  .sch--wk .ev:not([style*="width"]),.sch--dy .ev:not([style*="width"]){left:6px;right:6px}
+  .sch--wk .cw__seg--gut .cw__l,.sch--dy .cw__seg--gut .cw__l{display:none}
+}
+@media (min-width:901px){
+  /* A day off is a TINT over the column, not a sheet across it: the flat
+     #F7F8F6 that replaced §16's hatch was opaque and is drawn above the hour
+     lines, so Sunday lost its rows (reported). Translucent ink at 3% lands on
+     the same grey on white and lets the lines through. */
+  [data-theme="light"] .sch--wk .cw__off,
+  [data-theme="light"] .sch--dy .cw__off{background:color-mix(in srgb,var(--tx-ink) 3%,transparent)}
+}
+@media (min-width:901px){
+  /* LIGHT GREY RULES INSIDE THE CALENDAR (27 Nov 2026, the owner's call).
+     The grid drew its hour lines, its head's floor, the quiet band's edges
+     and the gutter's edge in §01's `--tx-line-strong` (#CDC7BC) — the colour
+     meant for a control's outline, which read as dark ink across a week. The
+     two line tokens are re-pointed INSIDE `.sch__tg` only, so every rule on
+     the calendar lightens at once and nothing outside it (the toolbar's
+     buttons, the filter pills) changes. Light theme only. */
+  [data-theme="light"] .sch--wk .sch__tg,
+  [data-theme="light"] .sch--dy .sch__tg{
+    --tx-line-strong:#E4E7E1;
+    --tx-line:#EDEFEA;
+  }
+  /* The key foot sits outside `.sch__tg`; its top edge is the card's own seam. */
+  [data-theme="light"] .sch--wk .sch__keyfoot{border-top-color:#EDEFEA}
+}
+
+/* ── the sliding thumb (27 Nov 2026) ─────────────────────────────────────────
+   Day · Week · Month, By time · By client, List · Hours: the white pill is one
+   element behind the buttons that TRAVELS to the pressed one (`useThumb`
+   places it). Once it is placed, the pressed button gives up its own plate —
+   until then the plate stays, so a first paint is never unmarked. */
+.sch__slide{position:relative;isolation:isolate}
+.sch__slide .btn{position:relative;z-index:1}
+.sch__thumb{
+  position:absolute;top:3px;bottom:3px;left:0;z-index:0;width:0;opacity:0;
+  border-radius:8px;background:var(--tx-surface);box-shadow:0 0 0 1px var(--tx-line),var(--tx-e1);
+  pointer-events:none;
+  transition:transform 220ms var(--tx-ease),width 220ms var(--tx-ease),opacity 120ms var(--tx-ease);
+}
+.sch__thumb[data-ready]{opacity:1}
+.sch__slide:has(.sch__thumb[data-ready]) .btn[aria-pressed="true"]{background-color:transparent;box-shadow:none}
+.sch__slide .btn{transition:color 220ms var(--tx-ease)}
+@media (prefers-reduced-motion:reduce){
+  .sch__thumb{transition:none}
+}
+/* Dark: the track's raised segment is surface-3, as §26's phone rule has it. */
+:root[data-theme="dark"] .sch__thumb{background:var(--tx-surface-3)}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   §T on a phone, second pass (27 Nov 2026). Reported from a 390px screen:
+     · the strip said *154 Booked · 92 Done* over a month that holds 107 — it
+       is `ScheduleStats`, which counts the padded weeks; the month's own three
+       figures (`MonthStats`, `summarizeMonth`) replace it here as on a desk;
+     · the shading had no key on a phone, so its five greens meant nothing;
+     · the filters were still §20's grey chips, not the desk's checkbox pills;
+     · the weekday heads were still mono capitals.
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (max-width:900px){
+  .sch--mo .schs{display:none}
+  .sch--mo .mostats{
+    display:block;margin:10px 12px 8px;background:var(--tx-surface);border:1px solid var(--tx-line);
+    border-radius:var(--tx-r3);overflow:hidden;
+  }
+  .sch--mo .mostats .figs{grid-template-columns:repeat(3,minmax(0,1fr));border-top:0}
+  .sch--mo .mostats .figs__i,
+  .sch--mo .mostats .figs__i:nth-child(3){grid-column:auto;border-left:1px solid var(--tx-line);padding:10px 10px 12px}
+  .sch--mo .mostats .figs__i:first-child{border-left:0;padding-left:12px}
+  .sch--mo .mostats .figs__k{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-3)}
+  .sch--mo .mostats .figs__v{font-size:20px;margin-top:3px}
+  .sch--mo .mostats .figs__i:nth-child(3) .figs__v{font-size:13px;font-weight:650;line-height:1.25;margin-top:5px}
+  .sch--mo .mostats .figs__h{display:none}
+
+  .sch--mo .mo__hd{font-family:var(--tx-font);font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--tx-ink-2)}
+
+  /* The key, compact: the five shades and the clash mark, under the grid. */
+  .sch--mo .mo__foot{
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 12px 14px;
+    font-size:11px;color:var(--tx-ink-2);background:transparent;border-top:0;
+  }
+  .sch--mo .mo__foot-k{flex:1 1 100%;font-size:11px;color:var(--tx-ink-3)}
+  .sch--mo .mo__foot-h{display:none}
+  .sch--mo .mo__sw{display:inline-flex;align-items:center;gap:5px}
+  .sch--mo .mo__sw > i{width:12px;height:12px;border-radius:3px;border:1px solid var(--tx-line)}
+  .sch--mo .mo__sw > svg{color:var(--tx-warn)}
+  .sch--mo .mo__sw--b0{background:var(--tx-surface)}
+  .sch--mo .mo__sw--b1{background:color-mix(in srgb,var(--tx-accent-soft) 55%,var(--tx-surface))}
+  .sch--mo .mo__sw--b2{background:var(--tx-accent-soft)}
+  .sch--mo .mo__sw--b3{background:color-mix(in srgb,var(--tx-accent) 38%,var(--tx-surface))}
+  .sch--mo .mo__sw--over{background:var(--tx-warn-soft)}
+
+  /* The filters as the desk draws them — on every Schedule view. */
+  .sch__filters .sch__f{
+    background-color:var(--tx-surface);border:1px solid var(--tx-line-strong);color:var(--tx-ink-3);
+    font-weight:600;gap:7px;padding:0 12px 0 10px;
+  }
+  .sch__filters .sch__f[aria-pressed="true"]{background-color:var(--tx-surface);border-color:var(--tx-ink-2);color:var(--tx-ink)}
+  .sch__filters .sch__f::before,
+  .sch__filters .sch__f[aria-pressed="true"]::before{
+    content:'';width:14px;height:14px;margin-left:0;flex:0 0 auto;border-radius:4px;box-sizing:border-box;
+    border:1.5px solid var(--tx-line-strong);-webkit-mask:none;mask:none;background:transparent;
+  }
+  .sch__filters .sch__f--floor[aria-pressed="true"]::before{
+    border-color:var(--tx-floor);
+    background:var(--tx-floor-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B5FA8' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/10px no-repeat;
+  }
+  .sch__filters .sch__f--remote[aria-pressed="true"]::before{
+    border-color:var(--tx-remote);
+    background:var(--tx-remote-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B3FC4' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/10px no-repeat;
+  }
+}
+@media (max-width:900px){
+  /* Controls first, then the readout — the phone's order (`ScheduleStats`
+     sat below the toolbar for that reason). */
+  .sch--mo .sch__tools{order:-1}
+}
+
+/* ── §T on a phone, third pass (27 Nov 2026) ─────────────────────────────────
+   Reported at 390: (1) *Pattern* sat in a box of its own, lower than its two
+   neighbours — §16's phone rule stacks the third figure under the other two
+   (`border-top`, `margin-top`, `padding-top:12px`) and only `grid-column` and
+   `border-left` had been taken back; (2) the grid had no card while the
+   figures above it did; (3) the month scrolled inside its own box with a
+   scrollbar of its own, under a page that also scrolls; (4) the grid's rules
+   were the dark ones Week has already shed; (5) *This month* was a disabled
+   plate taking a third of the row on the month it would return to. */
+@media (max-width:900px){
+  .sch--mo .mostats .figs__i:nth-child(3){border-top:0;margin-top:0;padding-top:10px}
+  .sch--mo .mostats .figs__i{display:flex;flex-direction:column}
+
+  /* One scroller: the page. */
+  .sch--mo .sch__body{overflow-y:auto}
+  .sch--mo .cw__scroll--mo{flex:none;overflow:visible;padding:0 12px 12px}
+  .sch--mo .mo{min-height:0}
+
+  /* The grid in a card, on the light rules. */
+  .sch--mo .mo{
+    background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:var(--tx-r3);overflow:hidden;
+    --tx-line:#EDEFEA;
+  }
+  [data-theme="dark"] .sch--mo .mo{--tx-line:var(--tx-line-strong)}
+  .sch--mo .mo__hd{background:var(--tx-surface);border-bottom:1px solid #E4E7E1}
+  .sch--mo .mo__r > :last-child.mo__c{border-right:0}
+
+  /* *This month* only when it would go somewhere — but its SLOT is kept.
+     `display:none` handed its width to the range switch, so stepping to last
+     month brought the button back and squeezed Day · Week · Month under the
+     thumb (reported). `visibility:hidden` keeps the row's geometry identical
+     on every month and takes the dead control out of the tab order and the
+     accessibility tree all the same. */
+  .sch--mo .sch__cur:disabled{visibility:hidden}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   §T on a phone — the tile month (27 Nov 2026), the owner's phone reference.
+   `MonthPhone` replaces the desk grid, the figures strip and the foot key
+   under 900px; above it, `.mph` is never drawn.
+   ══════════════════════════════════════════════════════════════════════════ */
+.mph{display:none}
+@media (max-width:900px){
+  .sch--mo .cw__scroll--mo,
+  .sch--mo .mostats,
+  .sch--mo .schs{display:none}
+  .sch--mo .mph{display:flex;flex-direction:column;gap:12px;padding:4px 12px 16px}
+
+  /* The toolbar on the month: the range switch full width, then the filters.
+     The month's own ‹ title › lives in the page below. */
+  .sch--mo .sch__tools{grid-template-columns:minmax(0,1fr);grid-template-areas:"views" "filters";border-bottom:0}
+  .sch--mo .sch__nav{display:none}
+  .sch--mo .sch__views{width:100%}
+
+  /* ‹ November 2026 › */
+  .mph__nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}
+  .mph__step{
+    width:44px;height:44px;display:grid;place-items:center;border:0;background:none;border-radius:10px;
+    color:var(--tx-ink);cursor:pointer;
+  }
+  .mph__step:active{background:var(--w-hover)}
+  .mph__step:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+  .mph__ttl{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
+  .mph__ttl b{font-size:19px;font-weight:700;letter-spacing:-.02em;color:var(--tx-ink)}
+  .mph__ttl span{font-size:12px;color:var(--tx-ink-3);margin-top:1px}
+
+  .mph__card{background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:var(--tx-r3);overflow:hidden}
+
+  /* The tile grid. */
+  .mph__hd,.mph__grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+  .mph__hd{padding:10px 8px 2px}
+  .mph__hd span{text-align:center;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--tx-ink-2)}
+  .mph__grid{gap:4px;padding:6px 8px 8px}
+  .mph__d{
+    position:relative;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    border:0;border-radius:9px;background:transparent;font:inherit;cursor:pointer;color:var(--tx-ink);padding:4px 0;
+  }
+  .mph__d:focus-visible{outline:2px solid var(--tx-focus);outline-offset:1px}
+  .mph__n{position:relative;font-size:12px;font-weight:500;color:var(--tx-ink-2);font-variant-numeric:tabular-nums}
+  .mph__d b{font-size:15px;font-weight:700;line-height:1.1;color:var(--tx-ink);font-variant-numeric:tabular-nums}
+  /* The shades, from 25% (a near-empty day is no tile). */
+  .mph__d--b1{background:color-mix(in srgb,var(--tx-accent-soft) 55%,var(--tx-surface))}
+  .mph__d--b2{background:var(--tx-accent-soft)}
+  .mph__d--b3{background:color-mix(in srgb,var(--tx-accent) 38%,var(--tx-surface))}
+  .mph__d--over{background:var(--tx-warn-soft)}
+  .mph__d--out{opacity:.5}
+  .mph__d--today{box-shadow:inset 0 0 0 2px var(--tx-ink)}
+  .mph__d--sel:not(.mph__d--today){box-shadow:inset 0 0 0 2px var(--tx-accent-text)}
+  .mph__dot{
+    position:absolute;top:1px;right:-6px;width:5px;height:5px;border-radius:50%;background:var(--tx-remote);
+  }
+  .mph__key{
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 12px 12px;margin:0;
+    border-top:1px solid var(--tx-line);font-size:11px;color:var(--tx-ink-3);
+  }
+  .mph__key span{display:inline-flex;align-items:center;gap:5px}
+  .mph__key-on{margin-left:auto}
+  .mph__key-on .mph__dot{position:static}
+  .mph__sw{width:12px;height:10px;border-radius:3px}
+  .mph__sw--b1{background:color-mix(in srgb,var(--tx-accent-soft) 55%,var(--tx-surface));border:1px solid var(--tx-line)}
+  .mph__sw--b2{background:var(--tx-accent-soft)}
+  .mph__sw--b3{background:color-mix(in srgb,var(--tx-accent) 38%,var(--tx-surface))}
+
+  /* The tapped day. */
+  .mph__dh{padding:14px 14px 12px;border-bottom:1px solid var(--tx-line)}
+  .mph__dh h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--tx-ink)}
+  .mph__dh p{margin-top:2px;font-size:12px;color:var(--tx-ink-3)}
+  .mph__today{
+    display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--tx-rfull);
+    background:var(--tx-accent);color:var(--tx-accent-ink);font-size:11px;font-weight:700;
+  }
+  .mph__list{list-style:none;margin:0;padding:0}
+  .mph__list li + li{border-top:1px solid var(--tx-line)}
+  .mph__s{
+    width:100%;display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:center;gap:8px;
+    min-height:60px;padding:10px 14px;border:0;background:none;font:inherit;text-align:left;cursor:pointer;color:var(--tx-ink-3);
+  }
+  .mph__s:active{background:var(--w-hover)}
+  .mph__s:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+  .mph__t{font-family:var(--tx-mono);font-size:12.5px;font-weight:600;color:var(--tx-ink)}
+  .mph__who{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .mph__who b{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:650;color:var(--tx-ink)}
+  .mph__who > span{font-size:12px;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mph__tag{display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:4px;font-size:10px;font-weight:650;font-style:normal}
+  .mph__tag--on{background:color-mix(in srgb,var(--tx-remote) 16%,var(--tx-surface));color:var(--tx-remote)}
+  .mph__tag--warn{background:var(--tx-warn-soft);color:var(--tx-warn)}
+  .mph__none{padding:14px;font-size:13px;color:var(--tx-ink-3)}
+  .mph__foot{padding:12px 14px 14px;border-top:1px solid var(--tx-line)}
+  .mph__foot .btn{height:44px;border-radius:10px;justify-content:center}
+
+  /* This month. */
+  .mph__pat{padding:14px}
+  .mph__pat h3{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-ink-3)}
+  .mph__pat b{display:block;margin-top:6px;font-size:15px;font-weight:700;color:var(--tx-ink)}
+  .mph__pat p{margin-top:3px;font-size:12.5px;line-height:1.45;color:var(--tx-ink-2)}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   §U on a phone — the day strip week (27 Nov 2026), the owner's phone
+   reference. `WeekPhone` replaces `WeekPips` under 900px; the header's
+   sentence, the amber bar and By time · By client move into it.
+   ══════════════════════════════════════════════════════════════════════════ */
+.wph{display:none}
+@media (max-width:900px){
+  .sch--wk .wkp,
+  .sch--wk .schs,
+  .sch--wk .sch__unlogged{display:none}
+  .sch--wk .wph{display:flex;flex-direction:column;gap:12px;padding:4px 12px 16px}
+  .sch--wk .sch__tools{grid-template-columns:minmax(0,1fr);grid-template-areas:"views" "filters";border-bottom:0}
+  .sch--wk .sch__nav{display:none}
+  .sch--wk .sch__views{width:100%}
+  /* The page scrolls; the week has no inner scroller here. */
+  .sch--wk .sch__body{overflow-y:auto}
+
+  .wph__lay{display:flex;width:100%}
+  .wph__lay .btn{flex:1 1 0;min-height:40px}
+
+  .wph__bar{
+    display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:var(--tx-r3);
+    background:var(--tx-warn-soft);border:1px solid color-mix(in srgb,var(--tx-warn) 28%,transparent);
+    color:var(--tx-ink);font-size:13px;text-decoration:none;
+  }
+  .wph__bar > span:nth-child(2){flex:1 1 auto}
+  .wph__bar b{font-weight:700}
+  .wph__bar > svg{color:var(--tx-ink-2)}
+  .wph__bar:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+
+  /* The seven days. */
+  .wph__strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+  .wph__d{
+    display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 0 8px;min-height:58px;
+    border:1px solid var(--tx-line);border-radius:10px;background:var(--tx-surface);font:inherit;cursor:pointer;
+  }
+  .wph__d span{font-size:10.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--tx-ink-2)}
+  .wph__d b{font-size:18px;font-weight:700;line-height:1.1;letter-spacing:-.02em;color:var(--tx-ink)}
+  .wph__d em{font-style:normal;font-size:11px;color:var(--tx-ink-3)}
+  .wph__d--off{background:var(--tx-surface-2)}
+  .wph__d--today:not(.wph__d--sel){border-color:var(--tx-accent-text)}
+  .wph__d--sel{background:var(--tx-ink);border-color:var(--tx-ink)}
+  .wph__d--sel span,.wph__d--sel b,.wph__d--sel em{color:var(--tx-surface)}
+  .wph__d:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+
+  /* The picked day. */
+  .wph__dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;border-bottom:1px solid var(--tx-line)}
+  .wph__dh h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:16px;font-weight:700;letter-spacing:-.01em;color:var(--tx-ink)}
+  .wph__dh p{margin-top:2px;font-size:12px;color:var(--tx-ink-3)}
+  .wph__free{
+    display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;height:36px;padding:0 12px;border-radius:var(--tx-rfull);
+    border:1px solid var(--tx-line-strong);background:var(--tx-surface);font:inherit;font-size:12.5px;font-weight:600;
+    color:var(--tx-ink-2);cursor:pointer;
+  }
+  .wph__free i{width:12px;height:12px;border-radius:50%;border:1.5px dashed var(--tx-ink-3)}
+  .wph__free[aria-pressed="true"]{border-color:var(--tx-ink-2);color:var(--tx-ink)}
+  .wph__free[aria-pressed="true"] i{border-style:solid;border-color:var(--tx-accent-text);background:var(--tx-accent-soft)}
+  .wph__rows{display:flex;flex-direction:column}
+  .wph__r{
+    display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:10px;
+    padding:12px 14px;border-top:1px solid var(--tx-line);
+  }
+  .wph__rows > :first-child{border-top:0}
+  .wph__s{width:100%;border-left:0;border-right:0;border-bottom:0;background:none;font:inherit;text-align:left;cursor:pointer;min-height:64px}
+  .wph__s:active{background:var(--w-hover)}
+  .wph__s:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+  .wph__s--on{background:color-mix(in srgb,var(--tx-remote) 6%,var(--tx-surface))}
+  .wph__s--now{background:var(--tx-accent-soft)}
+  .wph__s--past .wph__who b{color:var(--tx-ink-2)}
+  .wph__t{font-family:var(--tx-mono);font-size:12px;font-weight:600;color:var(--tx-ink);line-height:1.3}
+  .wph__t small{display:block;font-size:10.5px;font-weight:500;color:var(--tx-ink-3)}
+  .wph__who{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .wph__who b{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:650;color:var(--tx-ink)}
+  .wph__who > span{font-size:12px;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wph__st{display:inline-flex;align-items:center}
+  .wph__done{color:var(--tx-ok);font-weight:700}
+  .wph__ns{font-size:11px;font-weight:650;color:var(--tx-danger)}
+  .wph__gap{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;grid-column:2 / -1;
+    padding:10px 12px;border:1px dashed var(--tx-line-strong);border-radius:10px;background:transparent;
+    font:inherit;font-size:12.5px;color:var(--tx-ink-2);cursor:pointer;min-height:44px;
+  }
+  .wph__gap em{display:inline-flex;align-items:center;gap:4px;font-style:normal;font-weight:650;color:var(--tx-accent-text)}
+  .wph__quiet{
+    margin:0;padding:9px 14px;background:var(--tx-surface-2);border-top:1px solid var(--tx-line);
+    font-size:11.5px;color:var(--tx-ink-3);
+  }
+  [data-theme="light"] .wph__quiet{background:#F7F8F6}
+  .wph__quiet b{font-family:var(--tx-mono);font-weight:600;color:var(--tx-ink-2)}
+
+  /* By client. */
+  .wph__cl{display:flex;flex-direction:column;gap:8px}
+  /* The `.wph__ch span` rules that sat here matched the Avatar's own <span>
+     and knocked its initials off centre; the card's rules are below. */
+}
+
+/* ── §W on a phone — the week by client (27 Nov 2026), the owner's reference ── */
+@media (max-width:900px){
+  .wph__sec{
+    display:flex;align-items:center;gap:8px;margin:4px 2px 0;
+    font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-ink-2);
+  }
+  .wph__sec em{font-style:normal;letter-spacing:0;color:var(--tx-ink-3)}
+  .wph__cards{display:flex;flex-direction:column}
+  .wph__cards > .wph__c{padding:12px 14px;border-top:1px solid var(--tx-line)}
+  .wph__cards > .wph__c:first-child{border-top:0}
+  .wph__ch{display:flex;align-items:center;gap:10px}
+  .wph__cw{flex:1 1 auto;min-width:0}
+  .wph__cw b{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:650;color:var(--tx-ink)}
+  .wph__cw > span{display:block;font-size:12px;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wph__log{
+    flex:0 0 auto;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--tx-rfull);
+    background:var(--tx-warn-soft);color:var(--tx-warn);font-size:11.5px;font-weight:700;
+  }
+  .mph__tag--info{background:var(--tx-info-soft);color:var(--tx-info)}
+
+  /* The seven-cell week under each person. */
+  .wph__wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0 0 46px}
+  .wph__wd{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .wph__wl{font-size:10px;font-weight:600;color:var(--tx-ink-3)}
+  .wph__wl--today{color:var(--tx-ink);font-weight:800}
+  /* One height for every cell, booked or not, so the strip reads as a row.
+     Empty = a soft fill; a day off = outlined and blank; today = lime. */
+  .wph__wc{
+    width:100%;height:20px;display:grid;place-items:center;border-radius:5px;box-sizing:border-box;
+    background:var(--tx-surface-2);border:1px solid transparent;padding:0;font:inherit;
+  }
+  .wph__wc--off{background:var(--tx-surface);border-color:var(--tx-line)}
+  .wph__wc--ses{background:color-mix(in srgb,var(--tx-ink) 11%,var(--tx-surface-2));border-color:color-mix(in srgb,var(--tx-ink) 8%,transparent);cursor:pointer}
+  .wph__wc--on{background:var(--tx-remote-soft);border-color:color-mix(in srgb,var(--tx-remote) 30%,transparent);cursor:pointer}
+  .wph__wc--today{border-color:color-mix(in srgb,var(--tx-accent-text) 60%,transparent)}
+  .wph__wc--today:not(.wph__wc--ses):not(.wph__wc--on){background:var(--tx-accent-soft)}
+  .wph__wc .sch__ring{width:8px;height:8px;border-width:1.75px}
+  .wph__wc .wph__done{font-size:10px;line-height:1}
+  button.wph__wc{position:relative;height:20px;min-height:20px}
+  button.wph__wc::before{content:'';position:absolute;inset:-6px -2px}
+  button.wph__wc:focus-visible{outline:2px solid var(--tx-focus);outline-offset:1px}
+
+  /* Nothing booked: the verbs full width. */
+  .wph__acts{display:flex;gap:8px;margin-top:10px}
+  .wph__acts > *{flex:1 1 0;height:44px;justify-content:center;border-radius:10px}
+
+  .wph__key{display:flex;gap:16px;align-items:center;padding:2px 4px;margin:0;font-size:11.5px;color:var(--tx-ink-3)}
+  .wph__key span{display:inline-flex;align-items:center;gap:6px}
+  .wph__key .wph__wc{width:16px;height:12px}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   §V on a phone — the agenda day (27 Nov 2026), the owner's phone reference.
+   `DayPhone` is the head (‹ date ›, three figures, Agenda · Hours); the rows
+   are the desk's `DayBoard` in `.sch__tg`, which stays drawn on the day under
+   900px. The board's glance card stands down (the head carries its figures),
+   and so do the toolbar's nav, its List · Hours, the filters and the stats
+   strip — every one of them is said again, once, in the head.
+   ══════════════════════════════════════════════════════════════════════════ */
+.dph{display:none}
+.dayb__gt{display:none}
+@media (max-width:900px){
+  .sch--dy .schs,
+  .sch--dy .sch__unlogged,
+  .sch--dy .sch__nav,
+  .sch--dy .sch__layout,
+  .sch--dy .sch__key,
+  .sch--dy .sch__filters{display:none}
+  .sch--dy .sch__tools{grid-template-columns:minmax(0,1fr);grid-template-areas:"views";border-bottom:0}
+  .sch--dy .sch__views{width:100%}
+  .sch--dy .sch__body{overflow-y:auto}
+  .sch--dy .dph{display:flex;flex-direction:column;gap:12px;padding:4px 12px 12px;flex:none}
+  .sch--dy:not(.sch--dy-list) .dph{padding-bottom:20px}
+  /* The agenda is `DayBoard` in `.sch__tg`; Hours is `DayHours` inside `.dph`,
+     so the desk's grid stays hidden here. */
+  .sch--dy-list .sch__tg{display:flex;flex:none;overflow:visible;padding:0 12px 16px}
+
+  .dph__ttl{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+  .dph__figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .dph__figs > div{padding:10px 10px 12px;border-left:1px solid var(--tx-line);min-width:0}
+  .dph__figs > div:first-child{border-left:0;padding-left:12px}
+  .dph__figs b{display:block;font-size:19px;font-weight:700;letter-spacing:-.02em;color:var(--tx-ink);font-variant-numeric:tabular-nums}
+  .dph__figs span{display:block;margin-top:2px;font-size:11.5px;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dph__lay{display:flex;width:100%}
+  .dph__lay .btn{flex:1 1 0;min-height:40px}
+
+  /* The board, one column. */
+  .dayb{display:flex;flex-direction:column;gap:12px}
+  .dayb__main,.dayb__side{min-width:0}
+  .dayb__side{display:flex;flex-direction:column;gap:12px}
+  .dayb__side > .dayb__card:first-child{display:none}
+
+  .dayb__gh{
+    display:flex;align-items:baseline;gap:8px;margin:6px 2px 8px;
+    font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-2);
+  }
+  .dayb__gh span{font-weight:500;letter-spacing:0;text-transform:none;color:var(--tx-ink-3);font-size:12px}
+  .dayb__grp + .dayb__grp{margin-top:6px}
+
+  /* A session: the time and the person on top, its state and verb below.
+     The ROW is the card on a phone — `.dayb__s` dissolves (`contents`) so the
+     row's own time span sits inside the box; its state classes paint the row
+     through `:has()`. */
+  .dayb__r{margin-bottom:10px}
+  .dayb__r:not(.dayb__r--gap){
+    position:relative;display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;align-items:start;
+    padding:12px;border:1px solid var(--tx-line);border-radius:var(--tx-r3);background:var(--tx-surface);
+  }
+  .dayb__s{display:contents}
+  .dayb__s .av{display:none}
+  .dayb__t{font-family:var(--tx-mono);font-size:13px;font-weight:700;color:var(--tx-ink);font-variant-numeric:tabular-nums;line-height:1.3}
+  .dayb__t small{display:block;font-size:10.5px;font-weight:500;color:var(--tx-ink-3)}
+  .dayb__r:has(> .dayb__s--now){background:var(--tx-accent-soft);border-color:var(--tx-accent-line);margin-top:14px}
+  .dayb__r:has(> .dayb__s--clash){border-color:var(--tx-danger)}
+  .dayb__s--past .dayb__who b{color:var(--tx-ink-2)}
+  .dayb__nowtag{
+    position:absolute;top:-9px;left:10px;padding:1px 6px;border-radius:4px;
+    background:var(--tx-ink);color:var(--tx-surface);font-family:var(--tx-mono);font-size:10px;font-weight:700;
+    text-transform:uppercase;
+  }
+  .dayb__who{
+    grid-column:2;grid-row:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left;
+    background:none;border:0;padding:0;font:inherit;cursor:pointer;color:inherit;
+  }
+  .dayb__who:focus-visible{outline:2px solid var(--tx-focus);outline-offset:3px;border-radius:4px}
+  .dayb__who b{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14.5px;font-weight:650;color:var(--tx-ink)}
+  .dayb__who > span{font-size:12px;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dayb__tag{display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:4px;font-size:10.5px;font-weight:650;font-style:normal}
+  .dayb__tag--warn{background:var(--tx-warn-soft);color:var(--tx-warn)}
+  .dayb__tag--on{background:color-mix(in srgb,var(--tx-remote) 16%,var(--tx-surface));color:var(--tx-remote)}
+  .dayb__cl{display:inline-flex;color:var(--tx-danger)}
+  .dayb__st{grid-column:1 / -1;display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:36px}
+  .dayb__st > :last-child{margin-left:auto}
+  .dayb__st > :only-child.tag{margin-left:0}
+  .dayb__st .btn{height:36px;border-radius:9px;padding:0 14px;font-size:13px}
+  .dayb__st .mka{flex-wrap:nowrap}
+  .dayb__st .mka .btn--ghost{order:-1;border:1px solid var(--tx-line-strong);background-color:var(--tx-surface);color:var(--tx-ink)}
+  .dayb__st .mka .btn--secondary{background-color:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-surface)}
+  .dayb__st .mka .btn--secondary svg{display:none}
+  .dayb__sl{
+    display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:var(--tx-rfull);
+    background:var(--tx-surface-2);font-size:12px;font-weight:600;color:var(--tx-ink-2);white-space:nowrap;
+  }
+  .dayb__sl--now{background:color-mix(in srgb,var(--tx-accent) 30%,var(--tx-surface));color:var(--tx-accent-text)}
+
+  /* Free time: one dashed box with its time inside. */
+  .dayb__r--gap > .dayb__t{display:none}
+  .dayb__gt{display:inline;font-style:normal;font-family:var(--tx-mono);font-size:12px;font-weight:600;color:var(--tx-ink-2);margin-right:10px}
+  .dayb__until{display:none}
+  .dayb__gap{
+    width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;
+    padding:10px 12px;border:1px dashed var(--tx-line-strong);border-radius:var(--tx-r3);background:transparent;
+    font:inherit;font-size:13px;color:var(--tx-ink-2);cursor:pointer;text-align:left;
+  }
+  .dayb__gap:active{background:var(--tx-accent-soft)}
+  .dayb__gap em{display:inline-flex;align-items:center;gap:4px;font-style:normal;font-weight:650;color:var(--tx-accent-text);flex:0 0 auto}
+
+  .dayb__quiet{
+    margin:4px 0 12px;padding:10px 12px;border-radius:var(--tx-r2,8px);background:var(--tx-surface-2);
+    font-size:12px;color:var(--tx-ink-3);
+  }
+  .dayb__quiet b{font-family:var(--tx-mono);font-weight:600;color:var(--tx-ink-2)}
+  .dayb__empty{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px 4px;color:var(--tx-ink-2)}
+
+  /* Heads up. */
+  .dayb__card{background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:var(--tx-r3);overflow:hidden}
+  .dayb__ch{padding:14px;border-bottom:1px solid var(--tx-line);font-size:15px;font-weight:700;color:var(--tx-ink)}
+  .dayb__note{padding:12px 14px;font-size:12.5px;line-height:1.45;color:var(--tx-ink-3)}
+  .dayb__hu{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+  .dayb__h{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 14px 12px 30px;border-top:1px solid var(--tx-line)}
+  .dayb__h:first-child{border-top:0}
+  .dayb__h::before{content:'';position:absolute;left:14px;top:18px;width:7px;height:7px;border-radius:50%;background:var(--tx-ink-3)}
+  .dayb__h--warn::before{background:var(--tx-warn)}
+  .dayb__h b{font-size:14px;font-weight:650;color:var(--tx-ink)}
+  .dayb__h span{font-size:12.5px;line-height:1.45;color:var(--tx-ink-2)}
+  .dayb__h .btn{margin-top:8px;height:40px;border-radius:10px;padding:0 14px}
+}
+
+/* §V on a phone — the hour track (`DayHours`, 27 Nov 2026). 54px an hour,
+   positioned in TypeScript (the minute IS the geometry); everything else here. */
+@media (max-width:900px){
+  .dhr{padding:10px 10px 12px 0}
+  .dhr__none{padding:14px;font-size:13px;color:var(--tx-ink-3)}
+  .dhr__seg{position:relative;margin:8px 0}
+  .dhr__h{
+    position:absolute;left:0;width:46px;transform:translateY(-50%);text-align:right;
+    font-family:var(--tx-mono);font-size:10.5px;color:var(--tx-ink-3);white-space:nowrap;
+  }
+  .dhr__tk{position:absolute;top:0;bottom:0;left:54px;right:0;border-left:1px solid var(--tx-line)}
+  .dhr__ln{position:absolute;left:0;right:0;height:1px;background:var(--tx-line)}
+  .dhr__quiet{
+    margin:0 0 0 54px;padding:8px 10px;background:var(--tx-surface-2);
+    font-size:11.5px;color:var(--tx-ink-3);
+  }
+  .dhr__s,.dhr__gap{
+    position:absolute;box-sizing:border-box;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+    padding:8px 10px;border-radius:9px;font:inherit;text-align:left;cursor:pointer;overflow:hidden;
+  }
+  .dhr__gap{left:2px;right:2px;border:1px dashed var(--tx-line-strong);background:var(--tx-surface);font-size:12px;color:var(--tx-ink-2)}
+  .dhr__gap em{display:inline-flex;align-items:center;gap:3px;font-style:normal;font-weight:650;color:var(--tx-accent-text);flex:0 0 auto}
+  .dhr__gap:active{background:var(--tx-accent-soft)}
+  .dhr__s{z-index:1;border:1px solid var(--tx-line-strong);background:var(--tx-surface);box-shadow:var(--tx-e1);color:var(--tx-ink)}
+  .dhr__s:active{background:var(--w-hover)}
+  .dhr__s:focus-visible,.dhr__gap:focus-visible{outline:2px solid var(--tx-focus);outline-offset:1px}
+  .dhr__s--now{background:var(--tx-accent-soft);border-color:var(--tx-accent-line)}
+  .dhr__s--on{background:color-mix(in srgb,var(--tx-remote) 7%,var(--tx-surface))}
+  .dhr__s--past .dhr__who b{color:var(--tx-ink-2)}
+  .dhr__s--clash{border-color:var(--tx-danger)}
+  .dhr__s--short{padding-top:3px;padding-bottom:3px;align-items:center}
+  .dhr__who{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .dhr__who b{font-size:13px;line-height:16px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dhr__who span{font-family:var(--tx-mono);font-size:11px;line-height:13px;color:var(--tx-ink-3);white-space:nowrap}
+  .dhr__chip{
+    flex:0 0 auto;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:var(--tx-rfull);
+    font-size:10.5px;font-weight:700;font-style:normal;white-space:nowrap;
+  }
+  .dhr__chip--warn{background:var(--tx-warn-soft);color:var(--tx-warn)}
+  .dhr__chip--now{background:color-mix(in srgb,var(--tx-accent) 30%,var(--tx-surface));color:var(--tx-accent-text)}
+  .dhr__chip--mute{background:var(--tx-surface-2);color:var(--tx-ink-2)}
+  .dhr__chip--ok{background:var(--tx-ok-soft,var(--tx-surface-2));color:var(--tx-ok)}
+  .dhr__chip--danger{background:var(--tx-danger-soft,var(--tx-surface-2));color:var(--tx-danger)}
+  .dhr__now{position:absolute;left:-4px;right:0;height:2px;margin-top:-1px;background:var(--tx-ink);z-index:2;pointer-events:none}
+  .dhr__now::before{content:'';position:absolute;left:0;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--tx-ink)}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   A DAY OFF (27 Nov 2026, the owner's day-off reference) — `DayOff.tsx`.
+   One card that says it, the two ways out (book anyway · change the hours),
+   and the nearest working day either side. Replaces the agenda, the glance
+   column and the empty-range bar on a weekday with no hours and no bookings.
+   ══════════════════════════════════════════════════════════════════════════ */
+.doff{display:flex;flex-direction:column;gap:12px;width:100%;min-width:0}
+.doff__card{
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:0;
+  padding:48px 24px 52px;background:var(--tx-surface);border:1px solid var(--tx-line);
+  border-radius:var(--tx-r3);box-shadow:var(--tx-e1);
+}
+.doff__icon{
+  display:grid;place-items:center;width:64px;height:64px;margin-bottom:20px;border-radius:16px;
+  background:var(--tx-accent-soft);border:1px solid var(--tx-accent-line);color:var(--tx-accent-text);
+}
+.doff__t{font-size:20px;font-weight:700;letter-spacing:-.02em;color:var(--tx-ink);margin:0}
+.doff__p{margin:10px 0 0;max-width:46ch;font-size:13.5px;line-height:1.5;color:var(--tx-ink-2)}
+.doff__acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 16px;margin-top:22px}
+.doff__acts .btn{height:40px;padding:0 16px;border-radius:10px;gap:8px}
+.doff__link{
+  font-size:13.5px;font-weight:600;color:var(--tx-accent-text);
+  text-decoration:underline;text-underline-offset:3px;padding:6px 0;
+}
+.doff__link:hover{color:var(--tx-ink)}
+.doff__link:focus-visible{outline:2px solid var(--tx-focus);outline-offset:3px;border-radius:4px}
+
+.doff__side{margin-top:12px}
+.doff__sh{
+  margin:0 0 10px;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-ink-2);
+}
+.doff__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px}
+.doff__day{
+  display:flex;align-items:center;gap:14px;min-width:0;width:100%;padding:14px 16px;
+  background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:var(--tx-r3);box-shadow:var(--tx-e1);
+  font:inherit;color:var(--tx-ink-3);text-align:left;cursor:pointer;
+}
+.doff__day:hover{border-color:var(--tx-line-strong)}
+.doff__day:hover .doff__sum b{text-decoration:underline;text-underline-offset:3px}
+.doff__day:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+.doff__date{
+  flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:46px;height:46px;border-radius:10px;background:var(--tx-surface-2);color:var(--tx-ink);
+}
+.doff__date small{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--tx-ink-3);line-height:1}
+.doff__date b{font-size:17px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.doff__sum{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+.doff__sum b{font-size:13.5px;font-weight:650;color:var(--tx-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doff__sum span{font-size:12px;color:var(--tx-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doff__tip{margin:4px 0 0;font-size:12px;color:var(--tx-ink-3)}
+.doff__tip kbd{
+  display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;margin:0 2px;
+  border:1px solid var(--tx-line);border-radius:4px;background:var(--tx-surface);
+  font-family:var(--tx-mono);font-size:10.5px;font-weight:700;color:var(--tx-ink);
+}
+/* The phone (the owner's phone reference): the sentence runs on, the book
+   button takes the card's width with the link under it, and the two days are
+   rows of ONE card rather than two cards. */
+@media (max-width:900px){
+  .doff__card{padding:32px 20px 28px}
+  .doff__icon{width:60px;height:60px;margin-bottom:18px}
+  .doff__t{font-size:19px}
+  .doff__br{display:none}
+  .doff__acts{flex-direction:column;align-items:stretch;gap:10px;width:100%;margin-top:22px}
+  .doff__acts .btn{width:100%;height:44px;justify-content:center;font-size:14px}
+  .doff__link{align-self:center}
+  .doff__tip{display:none}
+  .doff__side{margin-top:8px}
+  .doff__grid{
+    gap:0;background:var(--tx-surface);border:1px solid var(--tx-line);
+    border-radius:var(--tx-r3);box-shadow:var(--tx-e1);overflow:hidden;
+  }
+  .doff__day{border:0;border-radius:0;box-shadow:none;background:transparent;padding:14px 14px 14px 12px;min-height:64px}
+  .doff__day + .doff__day{border-top:1px solid var(--tx-line)}
+  .doff__day:focus-visible{outline-offset:-2px}
+  .doff__sum b{font-size:14px}
+  .doff__sum b,.doff__sum span{white-space:normal}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   §R, the phone to the reference (28 Nov 2026)
+
+   The product owner's three phone frames of Today. What they change, all
+   under 900px (the desk is untouched):
+   · the bar says the FULL date under *Today*, and the day's state — *4
+     sessions today · none logged yet · 6 tomorrow* — is a strip of its own
+     under the bar (`.ph--today .ph__sub`, which the 900px rule had dropped);
+   · a row's two answers sit under the NAME, not across the row, No-show
+     first and Done last (the thumb's side), both outlined, Done in ink;
+   · today's rows lose the avatar — the time is the row's lead and the
+     reference draws no face beside it; last week's rows keep it;
+   · last week's card loses its day bands and its bulk verb — each row says
+     its own day (*Mon 23, 6:00 AM*), and marking 28 sessions unseen from a
+     phone is the press nobody can check;
+   · *Needs you today* (kept, at the owner's request) is drawn in the same
+     language: name and ⋯ on one line, the reason under it, the verb a full
+     plate under that — it was a verb squeezed beside the name and a reason
+     running into the card's right edge.
+   ══════════════════════════════════════════════════════════════════════════ */
+.agn__meta-day{display:none}
+@media (max-width:900px){
+  /* The bar: a heading, then the date. */
+  .top__title--sub .top__tt{font-size:19px;font-weight:700;letter-spacing:-.02em}
+  .top__title--sub .top__ts{font-size:12.5px;color:var(--tx-ink-2)}
+
+  /* The strip. (0,3,0) over the 900px rule's (0,2,0) — trap 1. */
+  .ph.ph--today{padding:0;border-bottom:1px solid var(--tx-line);background:var(--tx-surface)}
+  .ph.ph--today .ph__row{padding:11px 16px}
+  .ph.ph--today .ph__sub{
+    display:block;margin:0;font-size:13.5px;line-height:1.4;color:var(--tx-ink-2);
+    white-space:normal;
+  }
+}
+@media (max-width:620px){
+  /* ── today's rows: time | name, answers under the name ─────────────────── */
+  .ph--today ~ .body.tdy .tdy__day .agn__r:not(.agn__r--notime){
+    grid-template-columns:52px minmax(0,1fr);gap:4px 10px;padding:14px 16px;
+  }
+  .ph--today ~ .body.tdy .tdy__day .agn__r:not(.agn__r--notime) > .av{display:none}
+  .ph--today ~ .body.tdy .tdy__day .agn__r:not(.agn__r--notime) > .agn__w{
+    grid-row:1;align-self:start;padding-top:2px;font-size:13.5px;font-weight:700;
+  }
+  .ph--today ~ .body.tdy .tdy__day .agn__r:not(.agn__r--notime) > .agn__m{grid-column:2;grid-row:1}
+  .ph--today ~ .body.tdy .tdy__day .agn__r:not(.agn__r--notime) > .agn__s{grid-column:2;margin-top:8px}
+
+  /* ── last week's rows: avatar | name, answers under the name ───────────── */
+  .ph--today ~ .body.tdy .tdy__close .agn__day,
+  .ph--today ~ .body.tdy .tdy__close .slab__a{display:none}
+  .ph--today ~ .body.tdy .tdy__close .agn__meta-day{display:inline}
+  .ph--today ~ .body.tdy .tdy__close .agn__r{gap:4px 12px;padding:14px 16px}
+  .ph--today ~ .body.tdy .tdy__close .agn__r .agn__meta{
+    font-family:var(--tx-font);font-size:12.5px;color:var(--tx-ink-2);margin-top:-2px;
+  }
+  .ph--today ~ .body.tdy .tdy__close .agn__r .agn__s{grid-column:2;margin-top:8px}
+  .ph--today ~ .body.tdy .tdy__close .agn__r .agn__meta{margin-top:-6px}
+  /* The fold is a plate, as the reference draws it: a 44px target at the foot
+     of the card rather than a link-sized line of green text. */
+  .ph--today ~ .body.tdy .tdy__close .slab__more{
+    display:flex;align-items:center;justify-content:center;
+    width:calc(100% - 32px);height:44px;margin:0 16px 16px;padding:0;
+    border:1px solid var(--tx-line-strong);border-radius:10px;background-color:var(--tx-surface);
+    color:var(--tx-ink);font-size:14px;font-weight:600;
+  }
+  .ph--today ~ .body.tdy .tdy__close .agn{border-bottom:1px solid var(--tx-line);margin-bottom:14px}
+
+  /* ── the pair itself ───────────────────────────────────────────────────── */
+  .ph--today ~ .body.tdy .mka{gap:8px}
+  .ph--today ~ .body.tdy .mka .btn{height:44px;font-size:14px;font-weight:600}
+  .ph--today ~ .body.tdy .mka .btn--ghost{
+    order:-1;border:1px solid var(--tx-line-strong);background-color:var(--tx-surface);color:var(--tx-ink-2);
+  }
+  .ph--today ~ .body.tdy .mka .btn--secondary{border-color:var(--tx-ink);color:var(--tx-ink)}
+  .ph--today ~ .body.tdy .mka .btn--secondary svg{display:none}
+  .ph--today ~ .body.tdy .mka__err{flex-basis:100%;order:-2}
+  .ph--today ~ .body.tdy .mka:has(.mka__err){flex-wrap:wrap}
+
+  /* ── needs you today ──────────────────────────────────────────────────────
+     Two tracks: the person and the ⋯, then the reason and the verb each a
+     full line under the name. (0,5,1) over `.tbl--stack`'s placements. */
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody tr{
+    grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:4px 0 14px;
+  }
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody td.q__who{grid-column:1;grid-row:1;padding:10px 0 0 16px}
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody td.q__x{grid-column:2;grid-row:1;padding:10px 8px 0 0;align-self:start}
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody td.q__why{
+    grid-column:1 / -1;grid-row:2;padding:4px 16px 0 64px;
+    font-size:13px;line-height:1.45;white-space:normal;
+  }
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody td.q__act,
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody td.q__act[colspan]{
+    grid-column:1 / -1;grid-row:3;padding:12px 16px 0 64px;justify-content:stretch;
+  }
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody td.q__act > *{flex:1 1 auto}
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody td.q__act .btn{width:100%;height:44px;justify-content:center;font-size:14px}
+  /* The confirm strip (the hold's receipt) keeps the full row. */
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody td.q__why[colspan]{grid-row:2;padding:8px 16px 0}
+  /* The kind's pill leads the reason on its own line, so a long reason starts
+     at the margin rather than beside an 84px chip. */
+  .ph--today ~ .body.tdy .atn .q__why .q__k[class*="q__k--"]{margin:0 8px 2px 0}
+  /* *+2 more* rides at the end of the reason instead of taking a line of its
+     own — a row here was ~190px tall and six of them a screen and a half. */
+  .ph--today ~ .body.tdy .atn .q__why .q__grp{display:inline-flex;vertical-align:middle;margin:2px 0 0 6px}
+  /* The time and its meridiem on one line — *5:00 PM*, as the reference. */
+  .ph--today ~ .body.tdy .tdy__day .agn__r:not(.agn__r--notime){grid-template-columns:62px minmax(0,1fr)}
+  .ph--today ~ .body.tdy .tdy__day .agn__r:not(.agn__r--notime) > .agn__w{display:flex;flex-direction:row;align-items:baseline;gap:3px;white-space:nowrap}
+  .ph--today ~ .body.tdy .tdy__day .agn__r:not(.agn__r--notime) > .agn__w em{margin:0;font-size:10.5px}
+}
+
+/* ── Needs you today, the expanded group on a phone (28 Nov 2026) ───────────
+   REPORTED from a screenshot: *+3 more* opened three rows that each drew an
+   empty name line (the continuation's who-cell holds only a clipped name), a
+   desk guide line floating in it, and the tint painted cell by cell with a
+   hairline between every cell. A continuation is the same person's next
+   reason, so it is drawn as one: no name line, the reason and ⋯ on one line
+   indented to the name, the verb under it, the tint on the ROW, and one guide
+   line down from the parent's avatar so the group reads as a group. */
+@media (max-width:620px){
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody tr.q__cont{
+    position:relative;padding:10px 0 14px;border-top:1px solid var(--tx-line);
+    background-color:color-mix(in srgb,var(--tx-canvas) 70%,var(--tx-surface));
+  }
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody tr.q__cont::before{
+    content:'';position:absolute;left:33px;top:0;bottom:0;border-left:2px solid var(--tx-line);
+  }
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody tr.q__cont td{
+    background-color:transparent;border-top:0;
+  }
+  /* The name stays in the tree (it is the row's only name for a reader), clipped. */
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody tr.q__cont td.q__who{
+    position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);
+  }
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody tr.q__cont td.q__who::before{content:none}
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody tr.q__cont td.q__why{grid-column:1;grid-row:1;align-self:center;padding:0 0 0 64px}
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody tr.q__cont td.q__x{grid-column:2;grid-row:1;padding:0 8px 0 0;align-self:center}
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody tr.q__cont td.q__act,
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody tr.q__cont td.q__act[colspan]{grid-row:2;padding-top:10px}
+  .ph--today ~ .body.tdy .atn.tbl--stack tbody tr.q__cont td.q__why[colspan]{grid-column:1 / -1;padding:0 16px 0 64px}
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   §BK — NEW SESSION, TO THE OWNER'S FRAMES (28 Nov 2026)
+   `BookPanel` on the desk: a two-segment progress rule under the head, step 1 as
+   two titled lists (*Not booked this week* · *All clients A–Z*) whose rows go
+   straight on, step 2 as Where | Length side by side, a seven-day strip, times
+   grouped Morning / Afternoon / Evening, Paid by with its facts in a box, and a
+   foot that SAYS the booking beside the one lime button. Scoped to `.bk` so the
+   panel's bottom-sheet rules under 900px (`.sch__panel`) still apply as written.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* The segmented track `ButtonGroup fill` draws: equal cells, a grey ground, the
+   picked cell lifted onto the surface. Neutral, never lime — choosing is not the
+   action; *Book session* is (see `.slotp__day[aria-checked]`'s note). */
+.btngroup.btngroup--track{
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%;
+  padding:3px;gap:2px;border:0;border-radius:var(--tx-r2);background-color:var(--tx-surface-2);
+}
+.btngroup.btngroup--track .btn{
+  height:32px;min-width:0;padding:0 6px;border:0;border-radius:calc(var(--tx-r2) - 2px);
+  background-color:transparent;color:var(--tx-ink-2);font-weight:500;font-size:13px;
+}
+.btngroup.btngroup--track .btn:not([aria-pressed="true"]):hover{background-color:var(--w-hover);color:var(--tx-ink)}
+.btngroup.btngroup--track .btn[aria-pressed="true"]{
+  background-color:var(--tx-surface);color:var(--tx-ink);font-weight:650;
+  box-shadow:0 0 0 1px var(--tx-line),0 1px 2px rgba(0,0,0,.08);
+}
+@media (pointer:coarse){ .btngroup.btngroup--track .btn{height:40px} }
+
+/* the head: the rule under it is the progress, so the hairline goes */
+.bk .bk__hd{border-bottom:0}
+.bk__steps{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 18px 0}
+.bk__step{display:block;height:3px;border-radius:2px;background-color:var(--tx-line)}
+.bk__step--on{background-color:var(--tx-ink)}
+.bk .bk__body{display:flex;flex-direction:column;gap:18px;padding-top:16px}
+
+/* step 1 */
+.bk .bk__search{height:36px;border-radius:var(--tx-rfull)}
+.bk__none{padding:4px 2px}
+.bk__sec{display:flex;flex-direction:column;gap:2px}
+.bk__sech{
+  display:flex;align-items:baseline;gap:8px;margin:0 0 4px;
+  font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--tx-ink-2);
+}
+.bk__sech span{font-size:11.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--tx-ink-3)}
+.bk__list{display:flex;flex-direction:column;gap:2px;margin:0 -8px}
+.bk .bk__pick{padding:9px 8px;gap:12px}
+.bk .bk__pick > svg{flex:0 0 auto;color:var(--tx-ink-3)}
+.bk .bk__pick[aria-current="true"]{background-color:var(--w-selected)}
+.bk__name{display:flex;align-items:center;gap:6px;min-width:0}
+.bk__name b{min-width:0}
+.bk__name .tag{flex:0 0 auto}
+.bk .sch__pickt i{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* step 2 */
+.bk .bk__who{background-color:var(--tx-surface-2)}
+.bk .bk__change{color:var(--tx-accent-text);font-weight:600}
+.bk__pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px 14px}
+.bk__pair .fld{display:flex;flex-direction:column;gap:6px;margin:0}
+.bk__usual{grid-column:1 / -1;margin:-2px 0 0}
+/* the Day row: its label left and the window + zone right, on one line */
+.bk .slotp__ttl{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.bk .slotp__t{font-size:12.5px;font-weight:600;color:var(--tx-ink-2)}
+.bk .slotp__h{font-size:11.5px}
+.bk .slotp__cap{font-size:12.5px;margin-top:6px}
+.bk .bk-other{color:var(--tx-accent-text);font-weight:600}
+.bk .sch__other{margin-top:8px}
+.bk__paid{display:flex;flex-direction:column;gap:8px;padding-top:18px;border-top:1px solid var(--tx-line)}
+.bk__paid .fld__h{margin:0}
+.bk__kv{border:1px solid var(--tx-line);border-radius:var(--tx-r3);padding:2px 12px}
+.bk__kv .kv{padding:9px 0;border-bottom:1px solid var(--tx-line)}
+.bk__kv .kv:last-child{border-bottom:0}
+
+/* the foot says the booking, and the button stays on its right */
+.bk .bk__foot{justify-content:space-between;align-items:center;gap:12px;background-color:var(--tx-surface-2)}
+.bk__sum{display:flex;flex-direction:column;min-width:0;flex:1}
+.bk__sum b{font-size:13px;font-weight:650;color:var(--tx-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk__sum span{font-size:11.5px;color:var(--tx-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk__foot .btn{flex:0 0 auto}
+
+/* `SlotPicker`'s time-of-day groups and its day-off tile (28 Nov 2026). */
+.slotp__grp{display:flex;flex-direction:column;gap:10px}
+.slotp__gl{font-size:11.5px;color:var(--tx-ink-3);margin:0 0 6px}
+.slotp__day--off:not([aria-checked="true"]){background-color:var(--tx-surface-2);border-color:var(--tx-line)}
+.slotp__day--off:not([aria-checked="true"]) .slotp__dn,
+.slotp__day--off:not([aria-checked="true"]) .slotp__dl{color:var(--tx-ink-3)}
+
+/* §BK · THE PANEL'S OWN PALETTE, TO THE OWNER'S FRAMES (28 Nov 2026).
+   The frames are a SOLID white sheet in neutral greys; the shell's glass panel
+   (`[data-glass="on"] .panel`, 88% white + blur) read grey over the scrim, and
+   the warm `--tx-surface-2` beige read as a different product beside it. So the
+   panel names its own five surfaces, neutral on light and the theme's tokens on
+   dark. Specificity, not order (trap 1): `.panel.bk.bk` (0,3,0) beats the glass
+   rule's (0,2,0) wherever either sits. */
+.panel.bk.bk{
+  --bk-bg:var(--tx-surface); --bk-soft:var(--tx-surface-2); --bk-track:var(--tx-surface-3);
+  --bk-off:var(--tx-surface-2); --bk-line:var(--tx-line); --bk-line-2:var(--tx-line-strong);
+  --bk-field:var(--tx-ink-3); --bk-lime-edge:var(--tx-accent-press);
+  background:var(--bk-bg);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  border-left-color:var(--bk-line);
+}
+[data-theme="light"] .panel.bk.bk{
+  --bk-bg:#FFFFFF; --bk-soft:#F7F7F5; --bk-track:#EDEDEA; --bk-off:#F2F2EF;
+  --bk-line:#E6E6E2; --bk-line-2:#D8D8D4; --bk-field:#6E6E69; --bk-lime-edge:#9CC23A;
+}
+/* the page behind a solid sheet dims like the frames, not the glass panel's 26% */
+[data-theme="light"] .scrim--soft:has(+ .panel.bk){background-color:rgba(20,20,18,.34)}
+
+.panel.bk .bk__hd,.panel.bk .bk__foot{background-color:var(--bk-bg)}
+.panel.bk .bk__foot{border-top-color:var(--bk-line)}
+.panel.bk .bk__step{background-color:var(--bk-line)}
+.panel.bk .bk__step--on{background-color:var(--tx-ink)}
+
+.panel.bk .bk__search{background-color:var(--bk-bg);border-color:var(--bk-field)}
+.panel.bk .bk__who{background-color:var(--bk-soft);border-color:var(--bk-line)}
+
+.panel.bk .btngroup.btngroup--track{background-color:var(--bk-track)}
+.panel.bk .btngroup.btngroup--track .btn[aria-pressed="true"]{
+  background-color:var(--bk-bg);box-shadow:0 1px 2px rgba(0,0,0,.10)}
+
+.panel.bk .slotp__day,.panel.bk .slotp__time{border-radius:var(--tx-r2);border-color:var(--bk-line-2);background-color:var(--bk-bg)}
+.panel.bk .slotp__day:not([aria-checked="true"]):not(:disabled):hover,
+.panel.bk .slotp__time:not([aria-checked="true"]):hover{background-color:var(--bk-soft)}
+.panel.bk .slotp__day[aria-checked="true"],.panel.bk .slotp__time[aria-checked="true"]{
+  background-color:var(--tx-ink);border-color:var(--tx-ink)}
+.panel.bk .slotp__day--off:not([aria-checked="true"]){background-color:var(--bk-off);border-color:var(--bk-line)}
+
+.panel.bk .bk__paid{border-top-color:var(--bk-line)}
+.panel.bk .bk__kv{border-color:var(--bk-line);background-color:var(--bk-bg)}
+.panel.bk .bk__kv .kv{border-bottom-color:var(--bk-line)}
+.panel.bk .bk__kv .kv:last-child{border-bottom:0}
+
+/* Book session: lime with its own edge, as drawn; resting grey while no time is picked */
+.panel.bk .bk__foot .btn--primary{border:1px solid var(--bk-lime-edge)}
+.panel.bk .bk__foot .btn--primary:disabled{
+  background-color:var(--bk-track);border-color:var(--bk-line-2);color:var(--tx-ink-3);opacity:1}
+/* The roster's avatars in the frames are one neutral grey disc. Their fill is an
+   inline `var(--tx-av-N)` (`avatarToken`), which no selector outranks (trap 2), so
+   the panel redefines the twelve variables for everything inside it instead. */
+[data-theme="light"] .panel.bk.bk{
+  --tx-av-1:#EEEEEB; --tx-av-2:#EEEEEB; --tx-av-3:#EEEEEB; --tx-av-4:#EEEEEB;
+  --tx-av-5:#EEEEEB; --tx-av-6:#EEEEEB; --tx-av-7:#EEEEEB; --tx-av-8:#EEEEEB;
+  --tx-av-9:#EEEEEB; --tx-av-10:#EEEEEB; --tx-av-11:#EEEEEB; --tx-av-12:#EEEEEB;
+}
+[data-theme="light"] .panel.bk .av{color:#3A3A37}
+
+/* §BK on a phone (28 Nov 2026, owner's frame): Where and Length stop sharing a
+   row — four lengths in 60% of a 360px sheet is 50px a cell — and each takes the
+   full width under its own label, with taller cells for a thumb. The foot stacks
+   the same way: the booking's sentence, then a full-width *Book session*. A
+   viewport query is right here (trap 4 does not bite): under 900px the panel IS
+   the viewport's width, a bottom sheet. */
+@media (max-width:620px){
+  .bk__pair{grid-template-columns:minmax(0,1fr);gap:14px}
+  .bk__pair .fld{gap:8px}
+  .bk__usual{margin-top:-6px}
+  .panel.bk .btngroup.btngroup--track .btn{height:40px}
+  .panel.bk .bk__foot{flex-direction:column;align-items:stretch;gap:10px}
+  .panel.bk .bk__foot .btn{width:100%;height:44px;justify-content:center}
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   §X · THE CLIENTS ROSTER, REVAMPED (28 Nov 2026)
+
+   The desk view (> 900px) to the owner's reference, in Today's §R language:
+   the 30px title and 44px verbs, a warn bar for unlogged sessions, ONE card of
+   four figures, and ONE card holding the search, the sort, the chips and the
+   table — grouped into bands (Needs attention · Prospects · Active · Lapsed ·
+   Paused) under the default order. The phone (`.rst-phone`, `.crd-*`) is
+   untouched; its chip row (`.rst-phsegs`) stands down on a desk, where the
+   card's own row (`.rsx__segs`) replaces it.
+
+   A new family (`rsx`, `clst`) rather than a restyle of `.rst`: webapp.css
+   sizes `.rst`'s tracks in fixed pixels for the old seven-column table, and
+   every one of those widths would have had to be fought at equal specificity
+   (trap 1). The `.rst-desk` / `.rst-phone` swap is kept as it was.
+
+   The grey inside the card (the head, the bands, a pressed figure) is the
+   canvas, #F6F7F5 — the owner's grey — and NOT `--tx-surface-2`, which is
+   §01's warm paper (#F1EFE9) and read as beige against the cooled canvas.
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (min-width:901px){
+  .ph--clients{padding-top:28px}
+  .ph--clients .ph__row{max-width:1600px}
+  .ph--clients .ph__t{font-size:30px;line-height:1.15;letter-spacing:-.03em}
+  .ph--clients .ph__sub{margin-top:6px;font-size:14px;color:var(--tx-ink-2)}
+  .ph--clients .ph__acts .btn{height:44px;padding:0 18px;font-size:14px;border-radius:10px;gap:8px}
+  .ph--clients .ph__tabs.rst-phsegs{display:none}
+  .ph--clients ~ .body{padding-top:24px;padding-bottom:40px}
+  .ph--clients ~ .body > *{max-width:1600px}
+}
+
+.rsxband{display:flex;flex-direction:column;gap:16px;container-type:inline-size;container-name:rsx}
+.rsxband .rsx__ntc{border-radius:var(--tx-r3);padding:12px 16px;font-size:13px}
+.rsxband .rsx__ntc .btn{height:36px;border-radius:10px;padding:0 14px}
+.rsxband .rsx__ntc svg{color:var(--tx-warn)}
+
+/* ── the four figures: one card, four cells split by hairlines ────────────── */
+.clst{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  background:var(--tx-surface);border:1px solid var(--tx-line);
+  border-radius:var(--tx-r3);box-shadow:var(--tx-e1);overflow:hidden;
+}
+.clst__b{
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;
+  padding:16px 20px 18px;text-align:left;font:inherit;color:var(--tx-ink);
+  background:transparent;border:0;border-left:1px solid var(--tx-line);cursor:pointer;
+  transition:background-color var(--tx-t-instant) var(--tx-ease);
+}
+.clst__b:first-child{border-left:0}
+.clst__b:hover:not(:disabled){background-color:var(--w-hover)}
+.clst__b:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+.clst__b[aria-pressed="true"]{background-color:var(--tx-canvas);box-shadow:inset 0 -2px 0 var(--tx-ink)}
+.clst__b:disabled{cursor:default}
+.clst__k{font-family:var(--tx-font);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-2)}
+.clst__b b{font-size:26px;line-height:1.1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.clst__b i{font-style:normal;font-size:12.5px;line-height:1.35;color:var(--tx-ink-2);
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clst__b--danger:not(:disabled) b{color:var(--tx-danger)}
+.clst__b:disabled b{color:var(--tx-ink-3)}
+@container rsx (max-width:640px){
+  .clst{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .clst__b:nth-child(3){border-left:0}
+  .clst__b:nth-child(n+3){border-top:1px solid var(--tx-line)}
+}
+
+/* ── the roster card ──────────────────────────────────────────────────────── */
+.rsx__card{
+  background:var(--tx-surface);border:1px solid var(--tx-line);
+  border-radius:var(--tx-r3);box-shadow:var(--tx-e1);
+}
+.rsx__tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:16px 16px 0}
+.rsx__tools .search{flex:0 1 320px;min-width:200px;height:40px;border-radius:10px}
+.rsx__tools .chip{height:40px;border-radius:10px;padding:0 12px;background-color:var(--tx-surface);border:1px solid var(--tx-line-strong)}
+.rsx__tools .chip:hover{background-color:var(--w-hover)}
+.rsx__sortw{position:relative}
+.rsx__sort{gap:6px}
+.rsx__sort .rsx__sort-k{color:var(--tx-ink-3);font-weight:500}
+.rsx__sort b{font-weight:650;color:var(--tx-ink)}
+.rsx__count{margin-left:auto;font-family:var(--tx-mono);font-size:11.5px;color:var(--tx-ink-3)}
+.rsx__segs{padding:12px 16px 14px}
+.rsx__segs .seg__b[aria-checked="true"]{background-color:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-surface)}
+.rsx__segs .seg__b[aria-checked="true"] .seg__n{color:inherit;opacity:.75}
+
+/* ── the table ───────────────────────────────────────────────────────────── */
+.rsx__t{min-width:0}
+.tbl.rsx{width:100%;table-layout:auto;border-collapse:separate;border-spacing:0}
+.tbl.rsx thead th{
+  background:var(--tx-canvas);height:34px;padding:0 12px;
+  border-top:1px solid var(--tx-line);border-bottom:1px solid var(--tx-line);
+}
+.tbl.rsx thead th:first-child,.tbl.rsx tbody th:first-child{padding-left:20px}
+.tbl.rsx thead th:last-child,.tbl.rsx tbody td:last-child{padding-right:12px}
+.tbl.rsx thead th[aria-sort]::after{content:none}
+.tbl.rsx tbody td,.tbl.rsx tbody th{height:auto;padding:11px 12px;border-bottom:1px solid var(--tx-line);vertical-align:middle}
+.tbl.rsx tbody tr[role="link"]{cursor:pointer}
+.tbl.rsx tbody tr[role="link"]:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+.tbl.rsx tbody tr:last-child td,.tbl.rsx tbody tr:last-child th{border-bottom:0}
+
+/* The band: a grey rule with the group's name and its count. */
+.tbl.rsx tbody tr.rsx__band th,.tbl.rsx tbody tr.rsx__band td{
+  background:var(--tx-canvas);height:auto;padding:9px 12px;
+  font-size:12.5px;font-weight:650;color:var(--tx-ink);text-align:left;
+}
+.tbl.rsx tbody tr.rsx__band th:first-child{padding-left:20px}
+.tbl.rsx tbody tr.rsx__band th span{margin-left:6px;font-weight:500;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.tbl.rsx tbody tr.rsx__band:hover th,.tbl.rsx tbody tr.rsx__band:hover td{background:var(--tx-canvas)}
+
+/* Client: avatar, then the name with its tag, then the number. */
+.rsx__c-who{width:28%}
+.rsx__who{display:flex;align-items:center;gap:12px;min-width:0}
+.rsx__id{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rsx__nm{display:flex;align-items:center;gap:8px;min-width:0}
+.rsx__nm b{font-size:14px;font-weight:600;color:var(--tx-ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsx__nm .tag{flex:0 0 auto;font-size:10.5px;height:18px;padding:0 6px}
+.rsx__id > i{font-style:normal;font-family:var(--tx-mono);font-size:11.5px;color:var(--tx-ink-3);white-space:nowrap}
+
+/* What's happening: the sentence, and a quieter line under it. */
+.rsx__c-up{width:32%}
+.rsx__up{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:44ch}
+.rsx__up b{font-size:13.5px;font-weight:500;color:var(--tx-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsx__up--calm b{color:var(--tx-ink-2);font-weight:400}
+.rsx__up i{font-style:normal;font-size:11.5px;color:var(--tx-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Pack: `6 of 12` over a thin bar. */
+.rsx__c-left{width:120px}
+.tbl.rsx .pk{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%}
+.tbl.rsx .pk b{font-size:13px;font-weight:700;font-family:var(--tx-font);font-variant-numeric:tabular-nums}
+.tbl.rsx .pk b i{font-size:12px;font-weight:500;color:var(--tx-ink-3)}
+.tbl.rsx .pk__bar{width:100%;max-width:84px;height:4px}
+.tbl.rsx .pk[data-low="ended"] b{font-weight:500;color:var(--tx-ink-3)}
+.tbl.rsx .pk__note{display:none}
+.rsx__none{font-size:13px;color:var(--tx-ink-3)}
+
+.rsx__c-last{width:110px;font-size:13px;color:var(--tx-ink-2)}
+.rsx__c-act{width:auto;text-align:right}
+.rsx__c-act .ndg{display:inline-flex;align-items:center;gap:8px}
+.rsx__c-act .btn{height:34px;padding:0 12px;font-size:13px;border-radius:9px;font-weight:600}
+/* The WhatsApp glyph stays off the desk row's button: the reference's verb is a word. */
+.rsx__c-act .ndg .btn svg{display:none}
+.rsx__c-kb{width:44px;position:relative;text-align:right}
+.tbl.rsx tbody td.rsx__empty{text-align:center;padding:32px 0;color:var(--tx-ink-3);white-space:normal}
+
+/* The pane narrows with the sidebar, so the columns answer the CARD's width (trap 4). */
+@container rsx (max-width:860px){
+  .rsx__c-last{display:none}
+}
+@container rsx (max-width:700px){
+  .rsx__c-left{display:none}
+  .rsx__c-who{width:auto}
+}
+
+/* ── §X: the notice's two sentences and its button, per width ─────────────── */
+.rsx__ntc-p{display:none}
+.rsx__ntc-go svg{display:none}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   §X on a phone (28 Nov 2026), the owner's two reference frames.
+
+   Inside the roster only — the top bar and the tab strip are the shell's and
+   stay as they are. Scrolling: the warn bar as
+   one tappable sentence with a chevron, the figures 2 × 2 (the container rung
+   above), search + Filter (the bottom sheet, which also sorts), the chips
+   scrolling sideways, and the bands — an uppercase label over a white card of
+   rows. The old phone header rows (`.crd-phtools`, the chips in `.ph`) are gone.
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (max-width:900px){
+  .ph--clients ~ .body{padding:14px 12px 28px}
+
+  .rsxband{gap:14px}
+
+  /* The notice: one sentence, a chevron, the whole bar the link. */
+  .rsxband .rsx__ntc{position:relative;flex-wrap:nowrap;align-items:flex-start;padding:12px 14px;gap:10px;font-size:13px;line-height:1.45}
+  .rsxband .rsx__ntc > svg{margin-top:3px}
+  .rsx__ntc-d{display:none}
+  .rsx__ntc-p{display:inline}
+  .rsxband .rsx__ntc .rsx__ntc-go{
+    margin-left:auto;align-self:center;flex:0 0 auto;width:28px;height:28px;padding:0;justify-content:center;
+    background:transparent;border:0;box-shadow:none;color:var(--tx-ink-2);
+  }
+  .rsx__ntc-go::after{content:'';position:absolute;inset:0;border-radius:inherit}
+  .rsx__ntc-go svg{display:block}
+  .rsx__ntc-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+  /* The figures: the 2 × 2 is the container rung; the sentences may wrap here. */
+  .clst__b{padding:14px 14px 16px;gap:4px}
+  .clst__b b{font-size:22px}
+  .clst__b i{white-space:normal;font-size:12px}
+
+  /* Search and Filter, one row. */
+  .pcl{display:flex;flex-direction:column;gap:12px}
+  .pcl__tools{display:flex;gap:8px;align-items:center}
+  .pcl__tools .search{flex:1 1 auto;min-width:0;height:46px;border-radius:12px;background:var(--tx-surface);font-size:15px}
+  .pcl__tools .search input{font-size:15px}
+  .pcl__filter.chip{flex:0 0 auto;height:46px;padding:0 14px;border-radius:12px;gap:6px;
+    background-color:var(--tx-surface);border:1px solid var(--tx-line-strong);font-size:14px;font-weight:600;color:var(--tx-ink)}
+  .pcl__on{display:flex;flex-wrap:wrap;gap:6px}
+
+  /* The chips: one row, scrolling, the chosen one ink. */
+  .pcl__segs{margin-inline:-12px}
+  .pcl__segs .seg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 12px;gap:8px}
+  .pcl__segs .seg::-webkit-scrollbar{display:none}
+  .pcl__segs .seg__b{flex:0 0 auto;height:40px;padding:0 16px;font-size:14px;background:var(--tx-surface)}
+  .pcl__segs .seg__b[aria-checked="true"]{background-color:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-surface)}
+  .pcl__segs .seg__b[aria-checked="true"] .seg__n{color:inherit;opacity:.75}
+
+  /* The bands. */
+  .pcl__grp{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+  .pcl__h{margin:0;padding:0 4px;font-family:var(--tx-font);font-size:12.5px;font-weight:700;
+    letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-2)}
+  .pcl__h span{margin-left:4px;font-weight:500;color:var(--tx-ink-3)}
+  .pcl__list{background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:14px;box-shadow:var(--tx-e1);overflow:hidden}
+  .pcl__empty{padding:32px 16px;text-align:center;color:var(--tx-ink-3)}
+
+  /* The row. */
+  .pcr{display:flex;align-items:flex-start;gap:10px;padding:14px 14px 14px 12px;border-top:1px solid var(--tx-line)}
+  .pcr:first-child{border-top:0}
+  .pcr__open{flex:1 1 auto;min-width:0;display:flex;align-items:flex-start;gap:12px;
+    background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+  .pcr__open:focus-visible{outline:2px solid var(--tx-focus);outline-offset:4px;border-radius:8px}
+  .pcr__open .av{flex:0 0 auto}
+  .pcr__text{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .pcr__top{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+  .pcr__top b{font-size:15.5px;font-weight:650;color:var(--tx-ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pcr__top .tag{font-size:10.5px;height:18px;padding:0 6px}
+  .pcr__line{font-size:13.5px;line-height:1.4;color:var(--tx-ink)}
+  .pcr__note:empty{display:none}
+  .pcr__note i{font-style:normal;font-size:12.5px;color:var(--tx-ink-2)}
+  .pcr__meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin-top:6px;font-size:12.5px;color:var(--tx-ink-3)}
+  .pcr__meta .pk{display:inline-flex;flex-direction:row-reverse;align-items:center;gap:8px;width:auto}
+  .pcr__meta .pk b{font-size:12.5px;font-weight:500;color:var(--tx-ink-2);font-family:var(--tx-font)}
+  .pcr__meta .pk b i{font-size:12.5px;font-weight:500;color:var(--tx-ink-2)}
+  .pcr__meta .pk__bar{width:34px;height:4px}
+  .pcr__side{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+  .pcr__side .btn{height:40px;padding:0 14px;font-size:14px;font-weight:600;border-radius:10px;
+    border:1.5px solid var(--tx-ink);background:var(--tx-surface);color:var(--tx-ink)}
+  .pcr__side .ndg .btn svg{display:none}
 }

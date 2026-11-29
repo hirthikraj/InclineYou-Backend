@@ -2,24 +2,26 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 
-import { dayLong, formatMinute, formatMinuteRange, rupees } from '@/lib/today/time';
+import { dayLong, formatMinute, formatMinuteRange, isoWeekday, rupees, WEEKDAYS_LONG } from '@/lib/today/time';
 import type { RateSource } from '@/lib/today/day';
 import type { BookSession, ScheduleClient } from '@/lib/schedule/session';
 import { bookSession, undoBooking } from '@/lib/schedule/actions';
 import { useToast } from '@/lib/toast/store';
 import { lengthChoices, SNAP_MINUTES } from '@/lib/schedule/result';
 import { TimeField } from '@/components/shell/TimeField';
-import { collisionsAt, insideHours, suggestClients } from '@/lib/schedule/book';
-import { Check, ChevronLeft, Search } from '@/components/shell/Icons';
+import {
+  collisionsAt, insideHours, pickRows, slotLine, suggestClients, type RosterPick,
+} from '@/lib/schedule/book';
+import { Chevron, ChevronLeft, Search } from '@/components/shell/Icons';
 import { SlotPicker } from '@/web-components/ui/SlotPicker';
-import { openTimes, weekDays, weekTitle, windowsOn, zoneLabel } from '@/lib/schedule/slots';
+import { openTimes, windowsOn, zoneLabel } from '@/lib/schedule/slots';
 import type { WorkWindow } from '@/lib/today/day';
 import { DAY_MS, MONTHS_LONG, startOfDay, startOfWeek } from '@/lib/today/time';
-import { Cross, Remote, WarnTriangle } from './Icons';
+import { Cross, WarnTriangle } from './Icons';
 import { useDismiss } from '@/lib/ui/dismiss';
 import { Button } from '@/web-components/ui/Button';
+import { ButtonGroup } from '@/web-components/ui/ButtonGroup';
 import { Tag } from '@/web-components/ui/Tag';
-import { Chip } from '@/web-components/ui/Chip';
 import { KeyValueRow } from '@/web-components/ui/KeyValue';
 import { TextField } from '@/web-components/ui/Field';
 import {
@@ -114,16 +116,24 @@ interface BookPanelProps {
 export function BookPanel({
   dayAt, minute, clients, clientId: asked = null, sessions, windows, hours, loadWeek, now, exact = false, rates, onClose, onBooked,
 }: BookPanelProps) {
-  /* TWO STEPS (23 Nov 2026). Step 1 asks WHO and nothing else; step 2 asks
-     everything that follows from the answer — length, delivery, when, paid by —
-     with Back to change the client. Opened from the week-by-client pivot the
-     client is already named, so it opens on step 2. */
+  /* TWO STEPS (23 Nov 2026; redrawn to the owner's frames 28 Nov 2026). Step 1
+     asks WHO and nothing else — two lists, *not booked this week* over the whole
+     roster A–Z — and a row goes straight to step 2, which asks everything that
+     follows from the answer: where, how long, which day, what time, paid by.
+     Opened from the week-by-client pivot the client is already named, so it
+     opens on step 2. */
   const [step, setStep] = useState<1 | 2>(asked ? 2 : 1);
-  const [day, setDay] = useState(startOfDay(dayAt));
-  const [weekAt, setWeekAt] = useState(startOfWeek(dayAt));
-  const [otherOpen, setOtherOpen] = useState(false);
-  // A day picked before its week's diary arrived: snapped once the rows land.
-  const [snapOn, setSnapOn] = useState<number | null>(null);
+  const today = startOfDay(now);
+  const opened = startOfDay(dayAt);
+  const [day, setDay] = useState(opened);
+  /* THE STRIP IS THE NEXT SEVEN DAYS, not a Monday-first week: on a Saturday the
+     week has one day left in it, and the question a trainer is answering is
+     *when next*. A day the grid was clicked on outside that window starts the
+     strip on itself instead, so the clicked day is always on it. */
+  const [stripAt, setStripAt] = useState(opened >= today && opened < today + 7 * DAY_MS ? today : opened);
+  // The time was CLICKED on the grid, so it is an answer; otherwise nothing is picked until the trainer picks.
+  const [timePicked, setTimePicked] = useState(exact);
+  const [customOpen, setCustomOpen] = useState(false);
   const [weeks, setWeeks] = useState<ReadonlyMap<number, BookSession[]>>(() => new Map());
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -138,48 +148,17 @@ export function BookPanel({
   const [billingPicked, setBilling] = useState<Billing | null>(null);
   const [priceText, setPriceText] = useState<string | null>(null);
   const [startMinute, setStartMinute] = useState(minute);
-  // Whether the start is still the guess `exact` describes; cleared once snapped.
-  const guessed = useRef(!exact && !asked);
 
   const returnTo = useRef<Element | null>(null);
 
-  /* ── CLOSING IS TWO STEPS, AND THE PANEL OWNS THE FIRST ────────────────────
-   *
-   * The same split `SessionPanel` takes, for the same reason and out of the same
-   * hook: `onClose` unmounts this box, so calling it directly gave the panel a
-   * 240ms arrival and no departure. `dismiss` applies webapp.css's closed state,
-   * waits for the transition it starts, and then unmounts. It also retires the
-   * `closeRef` below, because `dismiss` is stable and the mount effect can now
-   * name its dependency honestly — `lib/ui/dismiss.ts` keeps that same guard one
-   * level down, where the inline arrow from `Schedule` actually lands. */
+  /* Closing is two steps and the panel owns the first — `useDismiss` applies the
+     closed state, waits for its transition, then unmounts (see `SessionPanel`). */
   const { closing, dismiss, dismissThen, ref: panelRef } = useDismiss<HTMLElement>(onClose);
 
-  /*
-   * ── THE PANEL USED TO STEAL FOCUS EVERY THIRTY SECONDS ────────────────────
-   *
-   * This effect mounts the panel: it remembers what was focused, focuses the
-   * panel, and binds Escape. All three are once-per-open things, and it was
-   * keyed `[onClose]` — a prop `Schedule` passes as an inline arrow, so a NEW
-   * FUNCTION on every render of the parent.
-   *
-   * `Schedule` calls `useNow`, which `setNow`s on a 30-second interval. So
-   * every thirty seconds the parent re-rendered, `onClose` changed identity,
-   * this effect tore down and re-ran — and its cleanup calls
-   * `returnTo.current?.focus()`, which throws focus back to the control that
-   * opened the panel before the body focuses the panel again. Mid-sentence, in
-   * whatever field the trainer was typing into.
-   *
-   * FOUND BY TYPING INTO THE NEW TIME FIELD and watching `focusin
-   * INPUT.tfld__n` be followed immediately by `focusin ASIDE.panel` with no
-   * keystroke in between. It is not a new bug and not that field's: the roster
-   * search box here and the notes textarea in the sibling panel have been
-   * losing focus to it too. A segmented field only made it impossible to miss,
-   * because it takes four keystrokes where a text box takes one.
-   *
-   * The handler goes in a ref so the effect can key on `[]` and mean it.
-   * Escape still calls the LATEST `onClose` — the ref is kept current by its
-   * own effect above — which is the whole reason the dependency was there.
-   */
+  /* Mounts once: remember focus, focus the panel, bind Escape. Keyed on stable
+     values only — an inline `onClose` from a parent that ticks every thirty
+     seconds used to tear this down and throw focus out of the field being typed
+     into (found by typing into the time field). */
   useEffect(() => {
     returnTo.current = document.activeElement;
     panelRef.current?.focus();
@@ -196,19 +175,26 @@ export function BookPanel({
     };
   }, [dismiss, panelRef]);
 
-  /* Each week the strip shows is fetched once (`loadWeek`) so its counts are
-     against that week's real bookings. setState lands in the promise, never
-     synchronously in the effect. */
+  /* Every Monday-first week the strip touches is fetched once (`loadWeek`) so its
+     counts are against that week's real bookings — seven rolling days span two.
+     setState lands in the promise, never synchronously in the effect. */
+  const needWeeks = useMemo(
+    () => [...new Set([startOfWeek(stripAt), startOfWeek(stripAt + 6 * DAY_MS + DAY_MS / 2)])],
+    [stripAt],
+  );
   useEffect(() => {
-    if (!loadWeek || weeks.has(weekAt)) return;
+    if (!loadWeek) return;
     let live = true;
-    void loadWeek(weekAt).then((rows) => {
-      if (live && rows) setWeeks((m) => new Map(m).set(weekAt, rows));
-    });
+    for (const w of needWeeks) {
+      if (weeks.has(w)) continue;
+      void loadWeek(w).then((rows) => {
+        if (live && rows) setWeeks((m) => (m.has(w) ? m : new Map(m).set(w, rows)));
+      });
+    }
     return () => {
       live = false;
     };
-  }, [loadWeek, weekAt, weeks]);
+  }, [loadWeek, needWeeks, weeks]);
 
   const known = useMemo(() => {
     const byId = new Map<string, BookSession>();
@@ -218,77 +204,92 @@ export function BookPanel({
   }, [sessions, weeks]);
 
   const windowsFor = (d: number) =>
-    hours ? windowsOn(hours, d) : d === startOfDay(dayAt) ? windows : [];
+    hours ? windowsOn(hours, d) : d === opened ? windows : [];
   const dayWindows = windowsFor(day);
+  const loaded = (d: number) => !loadWeek || weeks.has(startOfWeek(d));
 
   const at = day + startMinute * 60_000;
   const client = clients.find((c) => c.id === clientId) ?? null;
+  const first = client ? client.name.split(' ')[0] || client.name : '';
 
   // The length is the CLIENT's until the trainer says otherwise. `minutes` stays
-  // null while it is theirs, so picking a second client re-reads their length
-  // rather than keeping the first one's — which is the bug a `useState(60)`
-  // seeded from the first pick would produce and never show.
+  // null while it is theirs, so picking a second client re-reads their length.
   const length = minutes ?? client?.minutes ?? 60;
   const delivery = mode ?? client?.mode ?? 'floor';
 
-  const suggestions = useMemo(
-    () => suggestClients(clients, sessions, at),
-    [clients, sessions, at],
+  /* ── step 1: the two lists ─────────────────────────────────────────────── */
+  const rows = useMemo(
+    () => pickRows(clients, known, now, formatMinute, today),
+    [clients, known, now, today],
   );
+  /* From a click on the grid the hour is known, so the people who train at it
+     lead — `suggestClients`' band 1, the reason this form once ranked at all. */
+  const atThisHour = useMemo(
+    () => (exact ? suggestClients(clients, known, at).filter((s) => s.band === 1).map((s) => s.client.id) : []),
+    // `at` is the clicked slot only while step 1 is showing; it is not re-ranked as times change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exact, clients, known],
+  );
+  const q = query.trim().toLowerCase();
+  const byId = new Map([...rows.notBooked, ...rows.all].map((r) => [r.client.id, r]));
+  const hourRows = atThisHour.map((id) => byId.get(id)).filter((r): r is RosterPick => !!r);
+  const listed = new Set(hourRows.map((r) => r.client.id));
+  const sections: { title: string; aside: string; rows: RosterPick[] }[] = q
+    ? [{
+      title: 'Matches',
+      aside: '',
+      rows: [...rows.notBooked, ...rows.all]
+        .filter((r) => r.client.name.toLowerCase().includes(q))
+        .sort((a, b) => a.client.name.localeCompare(b.client.name)),
+    }]
+    : [
+      { title: `Usually here at ${formatMinute(minute)}`, aside: 'Same day and hour', rows: hourRows },
+      { title: 'Not booked this week', aside: 'Good people to book', rows: rows.notBooked.filter((r) => !listed.has(r.client.id)) },
+      { title: 'All clients', aside: 'A–Z', rows: rows.all.filter((r) => !listed.has(r.client.id)) },
+    ];
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return suggestions;
-    return suggestions.filter((s) => s.client.name.toLowerCase().includes(q));
-  }, [suggestions, query]);
-
+  /* ── step 2: when ─────────────────────────────────────────────────────── */
   const collisions = collisionsAt(known, at, length);
   const outside = !insideHours(dayWindows, at, length);
 
-  /* ── WHEN: the week strip and the open times ─────────────────────────── */
-  const today = startOfDay(now);
-  const weekLoaded = !loadWeek || weeks.has(weekAt);
-  const stripDays = weekDays(weekAt).map((d) => {
+  const stripDays = Array.from({ length: 7 }, (_, i) => startOfDay(stripAt + i * DAY_MS + DAY_MS / 2)).map((d) => {
     const date = new Date(d);
+    const off = hours !== undefined && hours.length > 0 && windowsFor(d).length === 0;
     return {
       at: d,
-      label: d === today ? 'Today' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()],
+      label: d === today ? 'Today' : SHORT_DAYS[isoWeekday(d)],
       date: date.getDate(),
-      open: weekLoaded ? openTimes(windowsFor(d), known, d, length, now).length : null,
+      open: loaded(d) ? openTimes(windowsFor(d), known, d, length, now).length : null,
+      note: d < today ? 'Past' : off ? 'Off' : undefined,
+      muted: off || d < today,
     };
   });
   const times = openTimes(dayWindows, known, day, length, now);
   const offered = times.includes(startMinute);
-  const showOther = otherOpen || !offered;
-  // Adjust-during-render (trap 21): the week has landed, so the day's first
-  // open time is now known against its real bookings.
-  if (snapOn !== null && weekLoaded && snapOn === day) {
-    setSnapOn(null);
-    if (!offered && times[0] !== undefined) setStartMinute(times[0]);
-  }
-  const dayDate = new Date(day);
-  const caption = `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dayDate.getDay()]} ${dayDate.getDate()} ${MONTHS_LONG[dayDate.getMonth()].slice(0, 3)} · ${
-    times.length === 1 ? '1 open time' : `${times.length} open times`}`;
+  const shownMinute = timePicked && offered && !customOpen ? startMinute : null;
+  const showCustom = customOpen || (timePicked && !offered);
+  const dayName = WEEKDAYS_LONG[isoWeekday(day)];
   const emptyLine = day < today
-    ? 'This day has passed. Type a time below to back-date a session.'
+    ? 'This day has passed. Use a custom time to back-date a session.'
     : hours && hours.length === 0
-      ? 'No working hours set, so nothing is offered. Type a time below.'
+      ? 'No working hours set, so nothing is offered. Use a custom time.'
       : dayWindows.length === 0
-        ? 'You do not work this day. You can still book — type a time below.'
-        : 'Nothing open at this length. Type a time below to book anyway.';
+        ? 'You do not work this day. You can still book — use a custom time.'
+        : 'Nothing open at this length. Use a custom time to book anyway.';
+  const stripTitle = stripAt === today
+    ? 'Next 7 days'
+    : `${shortDate(stripAt)} – ${shortDate(stripAt + 6 * DAY_MS + DAY_MS / 2)}`;
 
   const pickDay = (d: number) => {
-    guessed.current = false;
     setDay(d);
-    // Land on the day's first open time; with none, the typed field takes over.
-    const first = openTimes(windowsFor(d), known, d, length, now)[0];
-    if (first !== undefined) setStartMinute(first);
-    if (loadWeek && !weeks.has(startOfWeek(d))) setSnapOn(d);
+    // A picked time does not carry to another day: what is open there is different.
+    setTimePicked(false);
+    setCustomOpen(false);
   };
-  const moveWeek = (by: number) => {
-    const next = startOfWeek(weekAt + by * 7 * DAY_MS + DAY_MS / 2);
-    setWeekAt(next);
-    pickDay(next === startOfWeek(today) ? today : next);
+  const moveStrip = (by: number) => {
+    const next = startOfDay(stripAt + by * 7 * DAY_MS + DAY_MS / 2);
+    setStripAt(next);
+    pickDay(next);
   };
   const goStep = (n: 1 | 2) => {
     setStep(n);
@@ -297,13 +298,10 @@ export function BookPanel({
   const rate = client ? rates.perSession.get(client.id) ?? null : null;
 
   /*
-   * THE MONEY LINE (V32). It used to read the newest package's count alone, so
-   * "6 of 12 left" said nothing about the six sessions already booked against
-   * it, a floor pack answered for an online booking, and a paused pack looked
-   * live. `coverage` asks the server's question instead — which live, unpaused
-   * pack of THIS service will pay when it is marked done — and subtracts what is
-   * already booked. It never blocks: a booking the pack does not cover is still
-   * a booking, and the sentence says what will happen when it is delivered.
+   * THE MONEY (V32). `coverage` asks the server's question — which live,
+   * unpaused pack of THIS service will pay when it is marked done — and
+   * subtracts what is already booked. It never blocks: a booking the pack does
+   * not cover is still a booking, and the panel says what will happen.
    */
   const gymClient = client?.billing?.gymClient ?? false;
   // Picking a gym client after choosing Single falls back to the pack: Single is not theirs to have.
@@ -312,17 +310,22 @@ export function BookPanel({
   const service = serviceOf(mode, client?.billing ?? null);
   const covered = client ? coverage(client.billing, service, at) : null;
   const moneyLine = client && covered && billing === 'pack' ? coverageLine(covered, client.name, service) : null;
+  const paying = client?.billing?.packs.find((p) => p.service === service && !p.paused
+    && (p.start === null || p.start <= isoDay(at)) && (p.end === null || p.end >= isoDay(at))) ?? null;
+  const packName = paying?.name?.trim()
+    || (client?.packTotal != null ? `${client.packTotal} sessions` : null);
+  const leftAfter = covered?.kind === 'covered' ? `${covered.after} left` : covered?.kind === 'last' ? '0 left' : '—';
   // A single session is priced at the client's per-session rate until the trainer types another.
   const priceShown = priceText ?? (rate ? String(rate) : '');
   const price = billing === 'single' ? readPrice(priceShown) : null;
   const priceMissing = billing === 'single' && price === null;
+  const programLine = client ? planLine(client, now) : null;
+  const usual = client ? slotLine(client.slots, formatMinute) : null;
 
   /*
    * One id per booking attempt (1.1 Conventions · Ids & retries). Pressing
-   * Book again after a failure with the same client, time, length and mode is
-   * a retry of the same booking and reuses it, so a first try that landed but
-   * never answered replays instead of double-booking. Changing any of those
-   * makes it a different booking, with a new id.
+   * Book again after a failure with the same answers is a retry of the same
+   * booking and reuses it; changing any of them makes it a different booking.
    */
   const attempt = useRef<{ key: string; id: string } | null>(null);
   const attemptFor = (key: string): string => {
@@ -331,7 +334,7 @@ export function BookPanel({
   };
 
   const book = () => {
-    if (!clientId) return;
+    if (!clientId || !timePicked) return;
     setError(null);
     if (priceMissing) {
       setError('A single session needs a price.');
@@ -357,17 +360,9 @@ export function BookPanel({
         return;
       }
       attempt.current = null;
-      /* A RECEIPT, NOT A NOTICE, and the difference is the deadline.
-         The panel closes over the grid it just wrote to, and on the day and
-         week views the new block is usually below the fold or behind the
-         scroller — so there is no row on screen for the write to land on. What
-         makes it the other motion is `sessionId`: `undoBooking` (DELETE, R12) is
-         a real inverse, so this confirm can carry an Undo, and an Undo is only honest
-         while the card is up. Five seconds, then it is a booking like any
-         other and the way back is the block's own panel.
-
-         The trainer is not messaged either way, so
-         undoing inside the window costs nobody an explanation. */
+      /* A RECEIPT with an Undo: `undoBooking` (DELETE, R12) is a real inverse,
+         and the new block is usually off screen behind the panel. Nobody is
+         messaged either way, so undoing inside the window costs nobody anything. */
       const id = res.sessionId;
       show({
         tone: 'ok',
@@ -377,7 +372,7 @@ export function BookPanel({
           <>
             {client?.name ?? 'Session'} &middot; {dayLong(day)} at {formatMinute(startMinute)}
             {/* 10 Nov 2026: a single session is sold when it is booked — owed, due on its day. */}
-            {billing === 'single' && price ? <> &mdash; {client?.name.split(' ')[0] ?? 'They'} owes {rupees(Number(price))}, due that day.</> : null}
+            {billing === 'single' && price ? <> &mdash; {first || 'They'} owes {rupees(Number(price))}, due that day.</> : null}
           </>
         ),
         /* A single session's sale goes with the booking, so its receipt stays up as
@@ -390,32 +385,28 @@ export function BookPanel({
           }),
         } : undefined,
       });
-      /* A booking that lands leaves the same way a cancelled one does. `onBooked`
-         unmounts this panel AND refreshes the grid behind it, so calling it
-         straight made the successful path the only one that snapped shut — the
-         reward and the retreat with their motion the wrong way round. */
+      // Leaves the way a cancel does: `dismissThen` animates out, then refreshes.
       dismissThen(onBooked);
     });
   };
 
   const pickClient = (id: string) => {
-    if (guessed.current) {
-      guessed.current = false;
-      const len = clients.find((c) => c.id === id)?.minutes ?? 60;
-      const first = openTimes(windowsFor(day), known, day, len, now)[0];
-      if (first !== undefined) setStartMinute(first);
-    }
     if (id !== clientId) {
       setClientId(id);
-      // Their length and their mode come back with them. Explicit
-      // rather than left as the previous pick's — see `length`.
+      // Their length and their mode come back with them — see `length`.
       setMinutes(null);
       setMode(null);
       setBilling(null);
       setPriceText(null);
+      // A different length can make the picked time no longer open; ask again.
+      if (!exact) setTimePicked(false);
     }
     goStep(2);
   };
+
+  const deliveryWord = delivery === 'remote' ? 'Online' : 'In person';
+  const billingWord = billing === 'pack' ? 'Pack session' : billing === 'trial' ? 'Trial' : billing === 'complimentary' ? 'Free' : 'Single session';
+  const worth = billing === 'single' ? (price ? Number(price) : null) : billing === 'pack' ? rate : null;
 
   return (
     <>
@@ -428,13 +419,13 @@ export function BookPanel({
       <aside
         ref={panelRef}
         tabIndex={-1}
-        className={`panel sch__panel${closing ? ' panel--out' : ''}`}
+        className={`panel sch__panel bk${closing ? ' panel--out' : ''}`}
         role="region"
         aria-label={step === 1
           ? 'New session, choose a client'
-          : `New session, ${dayLong(day)} at ${formatMinute(startMinute)}`}
+          : `New session for ${client?.name ?? 'a client'}, choose when`}
       >
-        <div className="panel__hd">
+        <div className="panel__hd bk__hd">
           {step === 2 && (
             <Button
               variant="ghost"
@@ -446,11 +437,7 @@ export function BookPanel({
           )}
           <div style={{ minWidth: 0 }}>
             <p className="panel__t">New session</p>
-            <p className="small">
-              {step === 1
-                ? 'Step 1 of 2 · Who is it for?'
-                : `${dayLong(day)} · ${formatMinuteRange(startMinute, startMinute + length)}`}
-            </p>
+            <p className="small">{step === 1 ? 'Step 1 of 2 · Who is it for?' : 'Step 2 of 2 · When?'}</p>
           </div>
           <Button
             variant="ghost"
@@ -462,144 +449,145 @@ export function BookPanel({
             icon={<Cross size={16} />}
           />
         </div>
+        <div className="bk__steps" aria-hidden="true">
+          <i className="bk__step bk__step--on" />
+          <i className={step === 2 ? 'bk__step bk__step--on' : 'bk__step'} />
+        </div>
 
-        <div className="panel__body">
+        <div className="panel__body bk__body">
           {step === 1 && (
-            <div className="fld">
-              <span className="fld__l">Who</span>
-              <div className="search">
+            <>
+              <div className="search bk__search">
                 <Search size={15} />
                 <input
                   type="search"
                   value={query}
-                  placeholder="Search the roster"
-                  aria-label="Search the roster"
+                  placeholder="Search by name"
+                  aria-label="Search clients by name"
                   onChange={(e) => setQuery(e.target.value)}
                 />
               </div>
 
-              <div className="sch__list sch__list--tall" role="listbox" aria-label="Clients">
-                {filtered.length === 0 && (
-                  <p className="small" style={{ padding: '10px 2px' }}>
-                    Nobody on the roster matches “{query.trim()}”.
-                  </p>
-                )}
-                {filtered.slice(0, 40).map(({ client: c, band, because }) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    role="option"
-                    aria-selected={c.id === clientId}
-                    className="rowpick sch__pick"
-                    onClick={() => pickClient(c.id)}
-                  >
-                    <Avatar name={c.name} id={c.id} size="sm" />
-                    <span className="sch__pickt">
-                      <b>{c.name}</b>
-                      {because && <i>{because}</i>}
-                    </span>
-                    {band === 1 && <Tag tone="acc">This hour</Tag>}
-                    {c.id === clientId && <Check size={15} />}
-                  </button>
-                ))}
-              </div>
-            </div>
+              {q && sections[0].rows.length === 0 && (
+                <p className="small bk__none">Nobody on the roster matches “{query.trim()}”.</p>
+              )}
+              {sections.filter((s) => s.rows.length > 0).map((s) => (
+                <section key={s.title} className="bk__sec" aria-label={s.title}>
+                  <h3 className="bk__sech">
+                    {s.title}
+                    {s.aside && <span>{s.aside}</span>}
+                  </h3>
+                  <ul className="bk__list">
+                    {s.rows.map(({ client: c, line, tags }) => (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          className="rowpick sch__pick bk__pick"
+                          aria-current={c.id === clientId ? 'true' : undefined}
+                          onClick={() => pickClient(c.id)}
+                        >
+                          <Avatar name={c.name} id={c.id} size="sm" />
+                          <span className="sch__pickt">
+                            <span className="bk__name">
+                              <b>{c.name}</b>
+                              {tags.map((t) => <Tag key={t.label} tone={t.tone}>{t.label}</Tag>)}
+                            </span>
+                            <i>{line}</i>
+                          </span>
+                          <Chevron size={15} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </>
           )}
 
           {step === 2 && client && (
             <>
-              <div className="sch__who">
+              <div className="sch__who bk__who">
                 <Avatar name={client.name} id={client.id} size="sm" />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <b>{client.name}</b>
-                  <i>{client.programName ?? 'No live plan'}</i>
+                  <i>{programLine ?? 'No live plan'}</i>
                 </span>
-                <Button variant="ghost" size="sm" onClick={() => goStep(1)}>
+                <Button variant="ghost" size="sm" className="bk__change" onClick={() => goStep(1)}>
                   Change
                 </Button>
               </div>
 
-              <div className="sect fld">
-                <span className="fld__l">Delivery</span>
-                <div className="row gap2">
-                  <Chip pressed={delivery === 'floor'} onClick={() => setMode('floor')}>
-                    In Person
-                  </Chip>
-                  <Chip pressed={delivery === 'remote'} onClick={() => setMode('remote')}>
-                    <Remote size={13} />
-                    Online
-                  </Chip>
+              <div className="bk__pair">
+                <div className="fld">
+                  <span className="fld__l" id="bk-where">Where</span>
+                  <ButtonGroup
+                    fill
+                    label="Where"
+                    value={delivery}
+                    onChange={(v) => setMode(v)}
+                    options={[{ value: 'floor', label: 'In person' }, { value: 'remote', label: 'Online' }]}
+                  />
                 </div>
-              </div>
-
-              <div className="sect fld">
-                <span className="fld__l">Length</span>
-                <div className="row gap2 sch__wrap">
-                  {lengthChoices(length).map((m) => (
-                    <Chip pressed={length === m} key={m} onClick={() => setMinutes(m)}>
-                      {m} min
-                    </Chip>
-                  ))}
+                <div className="fld">
+                  <span className="fld__l">Length</span>
+                  <ButtonGroup
+                    fill
+                    label="Length"
+                    value={String(length)}
+                    onChange={(v) => setMinutes(Number(v))}
+                    options={lengthChoices(length).map((m) => ({ value: String(m), label: `${m} min` }))}
+                  />
                 </div>
-                <p className="fld__h">
-                  {minutes === null
-                    ? `${client.name}’s sessions are ${client.minutes} minutes.`
-                    : `${client.name}’s sessions are usually ${client.minutes} minutes.`}
+                <p className="fld__h bk__usual">
+                  {first}’s usual: {client.minutes} min{usual ? `, ${usual}` : ''}.
                 </p>
               </div>
 
               {/* WHEN. The open times are an OFFER — working hours minus what is
-                  booked — and *Another time* is always there, because those hours
+                  booked — and a custom time is always there, because those hours
                   limit what a client can self-book and never limit the trainer. */}
-              <div className="sect fld">
+              <div className="fld bk__when">
                 <SlotPicker
-                  title={weekTitle(weekAt, now)}
-                  hint={`Times in ${zoneLabel(now)}`}
+                  title="Day"
+                  hint={<>{stripTitle} &middot; {zoneWord(now)}</>}
                   days={stripDays}
                   dayAt={day}
                   onDay={pickDay}
-                  onPrevWeek={() => moveWeek(-1)}
-                  onNextWeek={() => moveWeek(1)}
-                  caption={caption}
-                  times={times.map((m) => ({ minute: m, label: formatMinute(m) }))}
-                  minute={offered && !otherOpen ? startMinute : null}
+                  onPrevWeek={stripAt > Math.min(today, opened) ? () => moveStrip(-1) : undefined}
+                  onNextWeek={() => moveStrip(1)}
+                  stepLabels={['Previous 7 days', 'Next 7 days']}
+                  caption={<>Time &middot; {times.length === 0 ? 'nothing' : times.length} open on {dayName}</>}
+                  times={times.map((m) => ({ minute: m, label: formatMinute(m), group: partOf(m) }))}
+                  minute={shownMinute}
                   onTime={(m) => {
                     setStartMinute(m);
-                    setOtherOpen(false);
+                    setTimePicked(true);
+                    setCustomOpen(false);
                   }}
                   empty={emptyLine}
                 />
                 <div className="sch__other">
-                  {showOther ? (
+                  {showCustom ? (
                     <>
-                      <span className="fld__l" id="bk-time-l">Another time</span>
+                      <span className="fld__l" id="bk-time-l">Custom time</span>
                       <TimeField
                         labelledBy="bk-time-l"
                         label="Starts"
                         value={startMinute}
                         onChange={(m) => {
                           setStartMinute(m);
-                          setOtherOpen(true);
+                          setTimePicked(true);
+                          setCustomOpen(true);
                         }}
                         step={SNAP_MINUTES}
                       />
                     </>
                   ) : (
-                    <Button variant="ghost" size="sm" className="bk-other" onClick={() => setOtherOpen(true)}>
-                      Another time
+                    <Button variant="ghost" size="sm" className="bk-other" onClick={() => setCustomOpen(true)}>
+                      Use a custom time
                     </Button>
                   )}
                 </div>
-              </div>
-
-              <div className="sect">
-                <KeyValueRow k="Plan">{client.programName ?? 'No live plan'}</KeyValueRow>
-                <KeyValueRow k="Package">
-                  {client.packLeft != null && client.packTotal != null
-                    ? `${client.packLeft} of ${client.packTotal} left`
-                    : '—'}
-                </KeyValueRow>
-                <KeyValueRow k="Worth">{rate ? rupees(rate) : 'No per-session rate'}</KeyValueRow>
               </div>
 
               {/* PAID BY (V32). Four answers to one question, and the default is
@@ -607,129 +595,179 @@ export function BookPanel({
                   free on purpose, so they never turn up later as money to chase;
                   Single is sold on its own when it is booked. A gym client buys
                   only the gym's packs, so Single is not offered to one. */}
-              <div className="sect fld">
+              <div className="fld bk__paid">
                 <span className="fld__l">Paid by</span>
-                <div className="row gap2 sch__wrap">
-                  {BILLING_CHOICES.filter((b) => b.id !== 'single' || !gymClient).map((b) => (
-                    <Chip key={b.id} pressed={billing === b.id} onClick={() => setBilling(b.id)}>
-                      {b.label}
-                    </Chip>
-                  ))}
-                </div>
-                {billing === 'single' && (
-                  <div style={{ marginTop: 8 }}>
-                    <TextField
-                      label="Price (₹)"
-                      numeric
-                      inputMode="decimal"
-                      width={140}
-                      value={priceShown}
-                      onChange={(e) => setPriceText(e.target.value)}
-                      error={priceMissing && priceShown !== '' ? 'A price above 0, like 800' : undefined}
-                    />
-                  </div>
-                )}
+                <ButtonGroup
+                  fill
+                  label="Paid by"
+                  value={billing}
+                  onChange={(v) => setBilling(v)}
+                  options={BILLING_CHOICES.filter((b) => b.id !== 'single' || !gymClient).map((b) => ({ value: b.id, label: b.label }))}
+                />
                 <p className="fld__h">
-                  {billing === 'pack' && 'Taken off their pack when you mark it done.'}
+                  {billing === 'pack' && (covered?.kind === 'covered' || covered?.kind === 'last'
+                    ? `Uses 1 session from ${first}’s pack.`
+                    : 'Taken off their pack when you mark it done.')}
                   {billing === 'trial' && (isProspect(client) && billingPicked === null
-                    ? `${client.name.split(' ')[0]} hasn’t bought anything yet, so this is booked as a trial — delivered free, never charged.`
+                    ? `${first} hasn’t bought anything yet, so this is booked as a trial — delivered free, never charged.`
                     : 'A trial before they buy — delivered free, never charged.')}
                   {billing === 'complimentary' && 'Free — delivered, never charged.'}
                   {billing === 'single' && 'Sold on its own when you book it: owed from the session’s day until it’s paid. Their pack is not touched.'}
                 </p>
+                {billing === 'single' && (
+                  <TextField
+                    label="Price (₹)"
+                    numeric
+                    inputMode="decimal"
+                    width={140}
+                    value={priceShown}
+                    onChange={(e) => setPriceText(e.target.value)}
+                    error={priceMissing && priceShown !== '' ? 'A price above 0, like 800' : undefined}
+                  />
+                )}
+                <div className="bk__kv">
+                  <KeyValueRow k="Program">{programLine ?? 'No live plan'}</KeyValueRow>
+                  {billing === 'pack' && <KeyValueRow k="Pack">{packName ?? '—'}</KeyValueRow>}
+                  {billing === 'pack' && <KeyValueRow k="Left after this">{leftAfter}</KeyValueRow>}
+                  {(billing === 'pack' || billing === 'single') && (
+                    <KeyValueRow k={billing === 'single' ? 'Price' : 'Worth'}>{worth ? rupees(worth) : '—'}</KeyValueRow>
+                  )}
+                </div>
               </div>
 
               {/*
                 THE VERDICTS. Every one of them names a fact, and none of them blocks.
-                Three separate notes rather than one combined sentence: a clash is a
-                decision, out-of-hours is a shrug, and an empty pack is a conversation.
+                A clash is a decision, out-of-hours is a shrug, and an empty pack is a
+                conversation — so three notes, not one sentence.
               */}
-              <div className="sect col gap2">
-                {collisions.length > 0 && (
-                  <p className="sch__note sch__note--danger">
-                    <WarnTriangle size={14} />
-                    <span>
-                      {collisions.map((c) => c.clientName).join(', ')}{' '}
-                      {collisions.length === 1 ? 'is' : 'are'} already booked across this slot.{' '}
-                      Booking here draws all {collisions.length + 1} side by side.
-                    </span>
-                  </p>
-                )}
-                {outside && (
-                  <p className="sch__note sch__note--warn">
-                    <WarnTriangle size={14} />
-                    <span>
-                      This falls outside your working hours. That is allowed — your hours only
-                      limit what a client can book themselves.
-                    </span>
-                  </p>
-                )}
-                {/* NO PACK (25 Nov 2026, review §5 P0). A client who has bought
-                    before and has no pack for this day is the leak: say it, and
-                    put the two ways to make it paid beside the sentence. A
-                    prospect is already defaulted to Trial, so keeps the plain line. */}
-                {moneyLine && covered?.kind === 'none' && client && !isProspect(client) ? (
-                  <div className="sch__note sch__note--warn">
-                    <WarnTriangle size={14} />
-                    <span>
-                      <Tag tone="warn">No pack</Tag>{' '}
-                      {noPackLine({ at }, client.billing, client.name.split(' ')[0] || client.name)}
-                      <span className="row gap2 sch__wrap" style={{ marginTop: 8 }}>
-                        <Button href={`/clients/${client.id}/payments?renew=1`} variant="secondary" size="sm">
-                          Renew
-                        </Button>
-                        {!gymClient && (
-                          <Button variant="secondary" size="sm" onClick={() => setBilling('single')}>
-                            Make it single{rate ? <> &middot; {rupees(rate)}</> : null}
-                          </Button>
-                        )}
+              {(collisions.length > 0 || outside || (moneyLine && covered?.kind !== 'covered') || error) && (
+                <div className="col gap2">
+                  {timePicked && collisions.length > 0 && (
+                    <p className="sch__note sch__note--danger">
+                      <WarnTriangle size={14} />
+                      <span>
+                        {collisions.map((c) => c.clientName).join(', ')}{' '}
+                        {collisions.length === 1 ? 'is' : 'are'} already booked across this slot.{' '}
+                        Booking here draws all {collisions.length + 1} side by side.
                       </span>
-                    </span>
-                  </div>
-                ) : moneyLine && (
-                  <p className={moneyLine.warn ? 'sch__note sch__note--warn' : 'sch__note'}>
-                    {moneyLine.warn ? <WarnTriangle size={14} /> : <Check size={14} />}
-                    <span>{moneyLine.text}</span>
-                  </p>
-                )}
-                {error && (
-                  <p className="sch__err" role="alert">
-                    <WarnTriangle size={14} />
-                    {error}
-                  </p>
-                )}
-              </div>
+                    </p>
+                  )}
+                  {timePicked && outside && (
+                    <p className="sch__note sch__note--warn">
+                      <WarnTriangle size={14} />
+                      <span>
+                        This falls outside your working hours. That is allowed — your hours only
+                        limit what a client can book themselves.
+                      </span>
+                    </p>
+                  )}
+                  {/* NO PACK (25 Nov 2026, review §5 P0): say it, and put the two ways
+                      to make it paid beside the sentence. A prospect is already a trial. */}
+                  {moneyLine && covered?.kind === 'none' && !isProspect(client) ? (
+                    <div className="sch__note sch__note--warn">
+                      <WarnTriangle size={14} />
+                      <span>
+                        <Tag tone="warn">No pack</Tag>{' '}
+                        {noPackLine({ at }, client.billing, first)}
+                        <span className="row gap2 sch__wrap" style={{ marginTop: 8 }}>
+                          <Button href={`/clients/${client.id}/payments?renew=1`} variant="secondary" size="sm">
+                            Renew
+                          </Button>
+                          {!gymClient && (
+                            <Button variant="secondary" size="sm" onClick={() => setBilling('single')}>
+                              Make it single{rate ? <> &middot; {rupees(rate)}</> : null}
+                            </Button>
+                          )}
+                        </span>
+                      </span>
+                    </div>
+                  ) : moneyLine && moneyLine.warn && (
+                    <p className="sch__note sch__note--warn">
+                      <WarnTriangle size={14} />
+                      <span>{moneyLine.text}</span>
+                    </p>
+                  )}
+                  {error && (
+                    <p className="sch__err" role="alert">
+                      <WarnTriangle size={14} />
+                      {error}
+                    </p>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>
 
-        <div className="panel__foot">
-          {step === 1 ? (
-            <>
-              <Button variant="ghost" onClick={dismiss}>
-                Cancel
-              </Button>
-              <Button variant="primary" disabled={!clientId} onClick={() => goStep(2)}>
-                Next
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="ghost" onClick={() => goStep(1)}>
-                Back
-              </Button>
-              <button
-                className={collisions.length ? 'btn btn--secondary' : 'btn btn--primary'}
-                type="button"
-                disabled={!clientId || pending}
-                onClick={book}
-              >
-                {pending ? 'Booking…' : collisions.length ? 'Book anyway' : 'Book session'}
-              </button>
-            </>
-          )}
-        </div>
+        {step === 2 && (
+          <div className="panel__foot bk__foot">
+            <div className="bk__sum" aria-live="polite">
+              {timePicked ? (
+                <>
+                  <b>{dayName} {shortDate(day)}, {formatMinuteRange(startMinute, startMinute + length)}</b>
+                  <span>
+                    {deliveryWord} &middot; {length} min &middot; {billingWord}
+                    {worth ? <> &middot; worth {rupees(worth)}</> : null}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <b>Pick a time</b>
+                  <span>{first} &middot; {length} min &middot; {deliveryWord}</span>
+                </>
+              )}
+            </div>
+            <button
+              className={timePicked && collisions.length ? 'btn btn--secondary' : 'btn btn--primary'}
+              type="button"
+              disabled={!clientId || !timePicked || pending}
+              onClick={book}
+            >
+              {pending ? 'Booking…' : timePicked && collisions.length ? 'Book anyway' : 'Book session'}
+            </button>
+          </div>
+        )}
       </aside>
     </>
   );
+}
+
+const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** "28 Nov". */
+function shortDate(at: number): string {
+  const d = new Date(at);
+  return `${d.getDate()} ${MONTHS_LONG[d.getMonth()].slice(0, 3)}`;
+}
+
+/** `2026-11-28`, this device's zone — a pack's term is compared as a day. */
+function isoDay(at: number): string {
+  const d = new Date(at);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** The time grid's three headings. */
+function partOf(minute: number): string {
+  return minute < 12 * 60 ? 'Morning' : minute < 17 * 60 ? 'Afternoon' : 'Evening';
+}
+
+/** "India time" in IST, the GMT offset anywhere else. */
+function zoneWord(at: number): string {
+  const label = zoneLabel(at);
+  return label.startsWith('India') ? 'India time' : label;
+}
+
+/**
+ * "Conditioning · Week 8 of 12" — the week only when the plan has a real start
+ * date and length; a made-up week number is worse than none (`deck.ts`).
+ */
+function planLine(c: ScheduleClient, now: number): string | null {
+  if (!c.programName) return null;
+  if (!c.programStart || !c.programWeeks) return c.programName;
+  const [y, m, d] = c.programStart.split('-').map(Number);
+  if (!y || !m || !d) return c.programName;
+  const week = Math.floor((startOfDay(now) - new Date(y, m - 1, d).getTime()) / (7 * DAY_MS)) + 1;
+  if (week < 1) return `${c.programName} · starts ${d} ${MONTHS_LONG[m - 1].slice(0, 3)}`;
+  return `${c.programName} · Week ${Math.min(week, c.programWeeks)} of ${c.programWeeks}`;
 }

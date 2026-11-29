@@ -2,6 +2,7 @@
 
 import { dayLong } from '@/lib/today/time';
 import type { MonthModel, MonthWeek } from '@/lib/schedule/month';
+import { onlineOn, shadeFor } from '@/lib/schedule/month';
 import { WarnTriangle } from './Icons';
 
 /**
@@ -58,7 +59,8 @@ export function MonthGrid({ month, onOpenDay, onOpenWeek }: MonthGridProps) {
           <div className="mo__r" key={week.index}>
             {week.cells.map((cell) => {
               const { day } = cell;
-              const classes = ['mo__c'];
+              const classes = ['mo__c', `mo__c--${shadeFor(cell)}`];
+              const online = onlineOn(cell);
               if (day.isToday) classes.push('mo__c--today');
               if (!cell.inMonth) classes.push('mo__c--out');
 
@@ -87,65 +89,39 @@ export function MonthGrid({ month, onOpenDay, onOpenWeek }: MonthGridProps) {
                   aria-current={day.isToday ? 'date' : undefined}
                   onClick={() => onOpenDay(day.at)}
                 >
+                  {/*
+                    THE REVAMP'S CELL (27 Nov 2026), from the owner's reference:
+                    the day's number, the COUNT as the figure, and one line under
+                    it — how booked and how many online. The 6px floor/online bar
+                    is gone (approved): the cell's shade now carries *how full*
+                    and the words carry the split, one signal per fact.
+                  */}
                   <span className="mo__top">
                     <span className="mo__d">{day.dayOfMonth}</span>
-                    {/* THE MARKER SITS WITH THE DATE, NOT WITH THE COUNT.
-
-                        Same defect the week's day head had, found the same way:
-                        `<triangle/>{count}` inside one span rendered as "⚠ 26",
-                        which reads as twenty-six warnings and not as *26
-                        sessions, one of which overlaps*. A clash is a fact about
-                        the DAY, so it is drawn beside the day's number; the
-                        session count keeps the right-hand slot and its own tone
-                        in every state. */}
+                    {day.isToday && <span className="mo__tday">Today</span>}
+                    {/* The clash marker stays with the DATE, never the count:
+                        `⚠ 6` reads as six warnings. */}
                     {day.hasClash && (
                       <span className="mo__cl" title="Two or more sessions overlap on this day">
                         <WarnTriangle size={11} />
                       </span>
                     )}
-                    {/* `full` and `clash` mark the FIGURE, never the bar: a count
-                        is a count fact and the bar is a time fact, and letting a
-                        tone cross between them is how an axis starts meaning two
-                        things. */}
-                    <span
-                      className={cell.full ? 'mo__n mo__n--full' : 'mo__n'}
-                      aria-hidden="true"
-                    >
-                      {day.count || ''}
-                    </span>
                   </span>
-
-                  {/* Length is utilisation, fill is floor against remote. The
-                      track is drawn even at zero, because an empty track at a
-                      day's foot says "nothing booked" where no track at all says
-                      "nothing here" — and on a Sunday those differ.
-
-                      WHICH IS EXACTLY WHY A DAY WITH NO HOURS ANSWERED GETS NO
-                      TRACK. Those two states were both drawing the same empty
-                      track, so a Wednesday this trainer does not work looked
-                      identical to a Friday they work and sold nothing on — and
-                      only one of those is a day with something to fix. */}
-                  {cell.utilisation !== null && (
-                    <span
-                      className={cell.over ? 'mo__bar mo__bar--over' : 'mo__bar'}
-                      aria-hidden="true"
-                    >
-                      <i style={{ width: `${cell.floorPct}%` }} />
-                      <s style={{ width: `${cell.remotePct}%` }} />
+                  {day.count > 0 && (
+                    <span className={cell.full ? 'mo__cnt mo__cnt--full' : 'mo__cnt'} aria-hidden="true">
+                      <b>{day.count}</b> <span>{day.count === 1 ? 'session' : 'sessions'}</span>
                     </span>
                   )}
-                  {/* A day with no hours answered prints NOTHING rather than a
-                      bare middot. The middot was meant to read as "no answer" and
-                      rendered as a speck of dust — and on a month where the
-                      trainer does not work Wednesdays it appeared five times in a
-                      column, which looks like five rendering faults. The absence
-                      is already carried by the empty track above it, and the
-                      cell's accessible name says it in words. */}
-                  <span
-                    className={cell.over ? 'mo__u mo__u--over' : 'mo__u'}
-                    aria-hidden="true"
-                  >
-                    {cell.utilisation ? `${cell.utilisation}%` : ''}
+                  {/* *Day off* where no hours are answered for that weekday —
+                      a rest day, not an empty one, and it says so in words. A
+                      worked day with nothing on it says *nothing booked* rather
+                      than *0% booked*, which reads as a figure that failed. */}
+                  <span className={cell.over ? 'mo__u mo__u--over' : 'mo__u'} aria-hidden="true">
+                    {cell.utilisation === null
+                      ? 'Day off'
+                      : day.count === 0
+                        ? 'Nothing booked'
+                        : `${cell.utilisation}% booked${online ? ` · ${online} online` : ''}`}
                   </span>
                 </button>
               );
@@ -154,6 +130,19 @@ export function MonthGrid({ month, onOpenDay, onOpenWeek }: MonthGridProps) {
             <WeekRail week={week} onOpen={onOpenWeek} />
           </div>
         ))}
+      </div>
+      {/* THE KEY, AT THE FOOT OF THE GRID IT EXPLAINS (the reference's
+          placement). On the month it is not in the toolbar any more: a legend
+          is read once and looked up after, and the toolbar is controls. */}
+      <div className="mo__foot">
+        <span className="mo__foot-k">Day shading shows how much of your working hours are booked:</span>
+        <span className="mo__sw"><i className="mo__sw--b0" />under 25%</span>
+        <span className="mo__sw"><i className="mo__sw--b1" />25–45%</span>
+        <span className="mo__sw"><i className="mo__sw--b2" />45–60%</span>
+        <span className="mo__sw"><i className="mo__sw--b3" />over 60%</span>
+        <span className="mo__sw"><i className="mo__sw--over" />over your hours</span>
+        <span className="mo__sw"><WarnTriangle size={11} />two at once</span>
+        <span className="mo__foot-h">Click a day to open it, a week to see it whole</span>
       </div>
     </div>
   );
@@ -190,12 +179,19 @@ function WeekRail({ week, onOpen }: { week: MonthWeek; onOpen: (at: number) => v
       <b>
         {week.sessions} {week.sessions === 1 ? 'session' : 'sessions'}
       </b>
+      {/* The week's fill as a bar — the one bar left in the month, because a
+          week has no shade of its own to carry it. */}
+      {week.utilisation !== null && week.sessions > 0 && (
+        <span className={`mo__wkb${week.over ? ' mo__wkb--over' : ''}`} aria-hidden="true">
+          <i style={{ width: `${Math.min(100, week.utilisation)}%` }} />
+        </span>
+      )}
       {/* A week with nothing in it says so once, in the line above. Printing
           "0%" beside "0 sessions" is the same fact twice, and a month opened on
           a future date is five of those stacked down the rail. */}
       {week.sessions > 0 && (
         <span className={week.over ? 'mo__wku--over' : undefined}>
-          {week.utilisation !== null ? `${week.utilisation}%` : 'no hours set'}
+          {week.utilisation !== null ? `${week.utilisation}% booked` : 'no hours set'}
         </span>
       )}
     </button>

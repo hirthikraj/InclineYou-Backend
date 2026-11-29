@@ -97,12 +97,15 @@ interface ClientWire {
   membershipStatus: string;
   clientType: string;
   schedule: { sessionsPerWeek: number | null; sessionDurationMinutes: number | null; deliveryMode: string | null } | null;
-  program: { id: string; name: string; weeks: number } | null;
+  /** Standing weekly slots — weekday 1 = Monday. The booking panel's roster line. */
+  slots?: { weekday: number; start: string }[] | null;
+  program: { id: string; name: string; weeks: number; startDate?: string | null } | null;
 }
 
 /** L5 · `PackageReadService.CurrentPackage`. Money is a decimal string. */
 interface PackageWire {
   clientId: string;
+  name?: string | null;
   service: string;
   status: string;
   pausedAt: number | null;
@@ -240,10 +243,14 @@ export const getSchedule = cache(
       metadata: null,
       sessionDurationMinutes: c.schedule?.sessionDurationMinutes ?? null,
       sessionsPerWeek: c.schedule?.sessionsPerWeek ?? null,
+      slots: c.slots ?? [],
     }));
     const programs = clients
       .filter((c) => c.program !== null)
-      .map((c) => ({ id: c.program!.id, clientId: c.id, name: c.program!.name, status: 'active' }));
+      .map((c) => ({
+        id: c.program!.id, clientId: c.id, name: c.program!.name, status: 'active',
+        weeks: c.program!.weeks, startDate: c.program!.startDate ?? null,
+      }));
     const packs = new Map(
       [...newest].map(([clientId, p]) => [clientId, {
         sessionsTotal: p.sessionsTotal, sessionsRemaining: p.sessionsRemaining,
@@ -278,3 +285,23 @@ export const getSchedule = cache(
     };
   },
 );
+
+/**
+ * How many of THIS week's sessions have started and are still unmarked — the
+ * Schedule week's `late` rule (`toSession`), counted for the Clients screen's
+ * notice bar (28 Nov 2026). One windowed `/v1/sessions` read, the same window
+ * the Schedule's week fetches.
+ *
+ * Optional, like the roster's nudge read: null when the read fails, and the
+ * roster draws without the bar. Its clock is its own, as `requireClients`'s is.
+ */
+export async function unloggedThisWeek(): Promise<number | null> {
+  const now = Date.now();
+  try {
+    const { rows } = await fetchWindow('week', now);
+    return rows.filter((r) => toSession(r, undefined, now).late).length;
+  } catch (error) {
+    if (error instanceof ScheduleApiError) return null;
+    throw error;
+  }
+}

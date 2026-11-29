@@ -152,7 +152,15 @@ export function ScheduleKey({
 
       {/* The amber frame on a past block nobody marked. It was the one colour on
           the grid the key did not name; shown only while such a block is drawn. */}
-      {!month && late && <Key swatch="late" label="Not marked" />}
+      {!month && late && <Key swatch="late" label={view === 'week' ? 'Not logged yet' : 'Not marked'} />}
+      {/* The week's two extra terms (27 Nov 2026, the reference's key): the
+          tag a lapsed client's block carries, and the now line. */}
+      {view === 'week' && !pivoting && (
+        <Key swatch="bare" label="Client has no active pack">
+          <b className="ky__pack">No pack</b>
+        </Key>
+      )}
+      {view === 'week' && !pivoting && <Key swatch="now" label="Now" />}
 
       {/* Follows the `Show gaps` chip rather than the view, which is the same
           rule the month branch is applying and not a second one: the key

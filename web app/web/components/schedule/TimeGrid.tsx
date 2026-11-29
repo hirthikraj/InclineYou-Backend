@@ -290,7 +290,12 @@ function DayHead({ day, hoursSet }: { day: ScheduleDay; hoursSet: boolean }) {
         + (day.hasClash ? ', with a clash' : '')
       }
     >
-      <p className="cal__d">{DAY_SHORT[day.weekday]}</p>
+      <p className="cal__d">
+        {DAY_SHORT[day.weekday]}
+        {/* The reference's tag (27 Nov 2026). The head's `aria-current` and
+            label already say *today*; this is the eye's copy of it. */}
+        {day.isToday && <span className="cw__tday" aria-hidden="true">Today</span>}
+      </p>
       <p className="cal__n">{day.dayOfMonth}</p>
       {/*
         THE COUNT IS ALWAYS THE COUNT, AND THE TRIANGLE IS NEVER PART OF IT.
@@ -392,10 +397,11 @@ function BandRow({
             + 'day shown, with nothing booked in them'
           }
         >
-          <b>
-            {formatMinuteRange(row.from, row.to)}
-          </b>{' '}
-          · {hoursWord(row.to - row.from)} outside your hours
+          {/* The reference's sentence (27 Nov 2026): the hours as hours, and
+              what the band IS — outside the working day and empty — rather
+              than how long it is, which the range already says. */}
+          <b>{hourRange(row.from, row.to)}</b>{' '}
+          · outside your working hours, nothing booked
         </span>{' '}
         {/* NOW LIVES HERE WHEN IT FALLS INSIDE THE FOLD. The dashed line is drawn per
             segment, so a clock inside a collapsed band had no row to cross — at 12:48
@@ -408,10 +414,22 @@ function BandRow({
             {now.next && <> · next {now.next}</>}
           </b>
         )}
-        <em>{open ? 'hide' : 'show'}</em>
+        <em>{open ? 'Hide' : 'Show'}</em>
       </span>
     </button>
   );
+}
+
+/** `11 AM – 5 PM`, minutes only where they are not on the hour. */
+function hourRange(from: number, to: number): string {
+  const h = (m: number) => {
+    const hh = Math.floor(m / 60) % 24;
+    const mm = m % 60;
+    const mer = hh < 12 ? 'AM' : 'PM';
+    const twelve = hh % 12 === 0 ? 12 : hh % 12;
+    return mm ? `${twelve}:${String(mm).padStart(2, '0')} ${mer}` : `${twelve} ${mer}`;
+  };
+  return `${h(from)} – ${h(to)}`;
 }
 
 /* --------------------------------------------------------------- segment ── */

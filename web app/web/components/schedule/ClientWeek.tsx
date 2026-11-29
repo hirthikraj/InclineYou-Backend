@@ -9,6 +9,7 @@ import { Check } from '@/components/shell/Icons';
 import { Cross, Remote } from './Icons';
 import { Button } from '@/web-components/ui/Button';
 import { Avatar } from '@/web-components/ui/Avatar';
+import { NudgeButton } from '@/components/nudge/NudgeButton';
 
 /** 0 = Monday … 6 = Sunday — `working_hours.weekday`'s convention, as everywhere. */
 const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -118,7 +119,9 @@ export function ClientWeek({
         </caption>
         <thead>
           <tr>
-            <th scope="col" className="cwk__corner">Client</th>
+            {/* The order is stated (27 Nov 2026, the reference): a list of people
+                a trainer scans by name has to say how it is sorted. */}
+            <th scope="col" className="cwk__corner">Client <span aria-hidden="true">· A–Z</span></th>
             {pivot.days.map((day, i) => (
               <DayHead key={day.at} day={day} short={DAY_SHORT[i] ?? ''} />
             ))}
@@ -126,6 +129,14 @@ export function ClientWeek({
         </thead>
 
         <tbody>
+          {pivot.booked.length > 0 && (
+            <tr className="cwk__grp cwk__grp--first">
+              <th scope="colgroup" colSpan={8}>
+                {pivot.isPastWeek ? 'Trained this week' : 'Booked this week'}
+                <em>{pivot.booked.length}</em>
+              </th>
+            </tr>
+          )}
           {pivot.booked.map((row) => (
             <Row key={row.client.id} row={row} {...rowProps} />
           ))}
@@ -172,6 +183,14 @@ export function ClientWeek({
           </tbody>
         )}
       </table>
+      {/* The key, at the foot (27 Nov 2026): the chips' three looks, and how
+          to read the times. */}
+      <div className="cwk__foot">
+        <span><i className="cwk__k cwk__k--late" />Not logged yet</span>
+        <span><i className="cwk__k cwk__k--floor" />In person</span>
+        <span><i className="cwk__k cwk__k--remote" />Online</span>
+        <span className="cwk__foot-h">Click an empty day to book that client at their usual time</span>
+      </div>
     </div>
   );
 }
@@ -218,6 +237,7 @@ function DayHead({ day, short }: { day: PivotDay; short: string }) {
     >
       <span className="cwk__dh__t">
         <span className="cwk__dh__d">{short}</span>
+        {day.isToday && <span className="cw__tday" aria-hidden="true">Today</span>}
         <span className="cwk__dh__n">{day.dayOfMonth}</span>
       </span>
       {/* The second line is one of three things and never two of them: a day off
@@ -253,6 +273,10 @@ function Row({
   onCell: (clientId: string, dayAt: number) => void;
 }) {
   const { client } = row;
+  /* For an empty row's *Book a session*: the first day still ahead that is
+     worked, or today; none on a week that is over. */
+  const bookDay = days.find((d) => (d.isToday || !d.isPast) && !d.closed) ?? null;
+  const pastWeek = days.every((d) => d.isPast && !d.isToday);
   /* Whose row can take the placement. See the head of the file: the cell's two
      axes are a day and a PERSON, so a move across rows would be changing who
      the session is for. */
@@ -268,13 +292,59 @@ function Row({
         <Link href={`/clients/${client.id}`} className="cwk__who__l">
           <Avatar name={client.name} id={client.id} size="sm" className="cwk__av" />
           <span className="cwk__who__t">
-            <b>{client.name}</b>
+            <b>
+              {client.name}
+              {/* One tag, the one that changes what the trainer does next. */}
+              {row.absence === 'prospect' ? <em className="cwk__pill cwk__pill--acc">Prospect</em>
+                : row.absence === 'paused' ? <em className="cwk__pill">Paused</em>
+                : row.days.some((d) => d.some((p) => (p.session as { noPack?: boolean }).noPack))
+                  ? <em className="cwk__pill cwk__pill--warn">No pack</em> : null}
+            </b>
             <Rhythm row={row} />
           </span>
         </Link>
       </th>
 
-      {row.days.map((cell, i) => {
+      {row.absence && !moving ? (
+        /* AN EMPTY ROW IS A SENTENCE AND A VERB (27 Nov 2026, the reference).
+           Seven blank cells said *nothing here* seven times; the row says why
+           in words and offers the one thing worth doing — the cells' own
+           click-to-book survives as *Book a session*, on the first day still
+           ahead (or today) at the client's usual hour. */
+        <td colSpan={7} className="cwk__emp">
+          <span className="cwk__emp__t">
+            {row.absence === 'prospect'
+              ? 'Hasn’t started yet. Book a first session to get going.'
+              : row.absence === 'paused'
+                ? 'Paused, so nothing is booked. Resume them from their file.'
+                : pastWeek
+                  ? 'Didn’t train this week. Worth a message to get them back on the book.'
+                  : 'Worth a message to get them back on the book.'}
+          </span>
+          <span className="cwk__emp__a">
+            {row.absence === 'none' && (
+              <NudgeButton
+                clientId={client.id}
+                clientName={client.name}
+                template="re_engagement"
+                label="Message"
+                className="btn btn--sm btn--secondary"
+                showContactedNote={false}
+              />
+            )}
+            {row.absence !== 'paused' && bookDay && (
+              <Button size="sm" variant="secondary" onClick={() => onCell(client.id, bookDay.at)}>
+                Book a session
+              </Button>
+            )}
+            {row.absence === 'paused' && (
+              <Button size="sm" variant="secondary" href={`/clients/${client.id}`}>
+                Open file
+              </Button>
+            )}
+          </span>
+        </td>
+      ) : row.days.map((cell, i) => {
         const day = days[i];
         const cellClasses = ['cwk__c'];
         if (day?.isToday) cellClasses.push('cwk__c--today');
@@ -353,7 +423,9 @@ function Rhythm({ row }: { row: PivotRow }) {
   if (row.missed) parts.push(`${row.missed} missed`);
   /* The word is the one the session panel uses for the same state. "Unmarked"
      would be a second name for it three clicks away from the first. */
-  if (row.late) parts.push(`${row.late} not marked`);
+  /* *to log* (27 Nov 2026): the verb the trainer has to do, in the words the
+     amber bar above uses. */
+  if (row.late) parts.push(`${row.late} to log`);
 
   const warn = row.short || row.missed > 0 || row.late > 0;
   return (
@@ -446,6 +518,7 @@ function Chip({ placed, onOpen }: { placed: Placed; onOpen: (id: string) => void
       <span className="cwk__s__r">
         {formatMinuteRange(placed.startMinute, placed.endMinute)}
       </span>
+      {s.mode === 'remote' && <em className="cwk__s__on" aria-hidden="true">Online</em>}
       {(mode || state) && (
         <span className="cwk__s__g" aria-hidden="true">
           {mode && <i className="cwk__s__m">{mode}</i>}

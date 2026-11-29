@@ -6,10 +6,13 @@ import { useRouter } from 'next/navigation';
 import type { TodayData } from '@/lib/today/api';
 import { dayMoney, findClash, findGaps, windowsFor } from '@/lib/today/day';
 import { sessions } from '@/lib/today/copy';
-import { dayLong, dayStamp, minuteOfDay, startOfDay } from '@/lib/today/time';
+import { dayLong, minuteOfDay, startOfDay } from '@/lib/today/time';
 import { defaultSlot } from '@/lib/schedule/book';
 import { SNAP_MINUTES } from '@/lib/schedule/result';
 import { BookPanel } from '@/components/schedule/BookPanel';
+import { loadWindow } from '@/lib/schedule/actions';
+import { DEAD_SESSION, sessionMinutes } from '@/lib/schedule/roster';
+import type { BookSession } from '@/lib/schedule/session';
 import { TopBar } from '@/components/shell/TopBar';
 import { Calendar, Plus } from '@/components/shell/Icons';
 import { AttentionQueue } from './AttentionQueue';
@@ -116,6 +119,22 @@ export function Today({ data }: { data: TodayData }) {
    * from the screen that already knows which day is meant.
    */
   const [booking, setBooking] = useState<{ dayAt: number; minute: number } | null>(null);
+  /* The panel's day strip is the next seven days, and this screen fetched only
+     three ahead — so each Monday-first week the strip touches is read from the
+     diary, the schedule's own loader, and counted against its real bookings. */
+  const loadBookWeek = useCallback(async (weekStart: number): Promise<BookSession[] | null> => {
+    const res = await loadWindow('week', weekStart);
+    if (!res.ok) return null;
+    const byId = new Map(book.clients.map((c) => [c.id, c]));
+    return res.rows.map((r) => ({
+      id: r.id,
+      clientId: r.clientId,
+      clientName: byId.get(r.clientId)?.name ?? 'Client',
+      at: r.scheduledAt,
+      minutes: sessionMinutes(r.durationMinutes, byId.get(r.clientId)?.minutes),
+      dead: DEAD_SESSION.has((r.status ?? '').toLowerCase()),
+    }));
+  }, [book.clients]);
 
   /** The next whole hour today — the schedule's own rule, on today's midnight. */
   /* ONE LIME FILL ABOVE THE FOLD. The hero's *Start session* is the screen's
@@ -250,7 +269,10 @@ export function Today({ data }: { data: TodayData }) {
         crumb="Today"
         /* The date and the day's state, on a phone — `.ph--today` hides the
            page header there, so nothing else on the phone says either. */
-        subtitle={deck.firstRun ? undefined : `${dayStamp(serverNow).replace(' · ', ' ')} · ${total === 0 ? 'nothing booked' : logged}`}
+        /* The full date, as the reference draws it (phone pass, 28 Nov 2026):
+           the day's state moved to the strip under the bar (`.ph--today
+           .ph__sub`), which has room for *· 6 tomorrow* as well. */
+        subtitle={deck.firstRun ? undefined : dayLong(serverNow).replace(' ', ', ')}
       />
 
       <main className="main" id="main-content">
@@ -338,13 +360,13 @@ export function Today({ data }: { data: TodayData }) {
             */
             <div className="tdy__grid">
               <div className="tdy__main">
-                <div className={`tdy__o tdy__o--${dayOver ? 1 : 2}`}>
+                <div className={`tdy__o tdy__o--${dayOver ? 1 : 2} tdy__day`}>
                   <TodayList deck={deck} heroIds={heroIds} now={now} dayOver={dayOver} />
                 </div>
                 {/* Needs you before last week's housekeeping while the day runs;
                     the other way round once it is over (product owner). */}
-                <div className={`tdy__o tdy__o--${dayOver ? 4 : 3}`}>{queueNode}</div>
-                <div className={`tdy__o tdy__o--${dayOver ? 3 : 4}`}>
+                <div className={`tdy__o tdy__o--${dayOver ? 4 : 3} tdy__queue`}>{queueNode}</div>
+                <div className={`tdy__o tdy__o--${dayOver ? 3 : 4} tdy__close`}>
                   <CloseOut sessions={deck.closeOut} />
                 </div>
                 {/* What happened — phone-only; a desk has `/reports` in the rail. */}
@@ -384,6 +406,7 @@ export function Today({ data }: { data: TodayData }) {
           sessions={book.sessions}
           windows={windows}
           hours={hours}
+          loadWeek={loadBookWeek}
           now={now}
           rates={rates}
           onClose={() => setBooking(null)}

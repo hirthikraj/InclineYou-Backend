@@ -1,4 +1,5 @@
 import { DAY_MS, isoWeekday, minuteOfDay, startOfDay } from '@/lib/today/time';
+import { coverage, isProspect } from './billing';
 import { SNAP_MINUTES } from './result';
 import type { BookSession, ScheduleClient } from './session';
 import { gridStart, type ScheduleView } from './view';
@@ -216,4 +217,113 @@ function pickDay(anchor: number, now: number) {
   const start = gridStart('week', anchor);
   const today = startOfDay(now);
   return today >= start && today < start + 7 * DAY_MS ? today : start;
+}
+
+/* ---------------------------------------------------- the panel's roster ── */
+
+/**
+ * STEP 1 OF *NEW SESSION* IS TWO LISTS, AND THE FIRST ONE IS THE ANSWER.
+ *
+ * Opened from the + there is no hour to rank against (`suggestClients` needs
+ * one), so the question becomes *who is missing from the next seven days*:
+ * everybody bookable with nothing live on the strip the next step offers. Then
+ * the whole roster A–Z, without them — one face in one place. A paused client is
+ * never "good to book": the pause is the trainer's own word that they are not.
+ *
+ * Each row says what the trainer would otherwise open the file to check: the
+ * standing week (`client_schedule_slot`), a booking today, and the two money
+ * facts that change what this booking is — no pack, or a pack ending today.
+ */
+
+const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const PLURAL_DAYS = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
+
+/** "Mon · Wed · Fri at 6:15 PM", or "Tue · Thu at 7:00 AM · Sat at 9:00 AM" when the times differ. Null for no slots. */
+export function slotLine(slots: { weekday: number; minute: number }[] | undefined, fmt: (m: number) => string): string | null {
+  if (!slots?.length) return null;
+  const byMinute = new Map<number, number[]>();
+  for (const s of slots) byMinute.set(s.minute, [...(byMinute.get(s.minute) ?? []), s.weekday]);
+  return [...byMinute.entries()]
+    .sort((a, b) => Math.min(...a[1]) - Math.min(...b[1]))
+    .map(([m, days]) => `${[...new Set(days)].sort((a, b) => a - b).map((d) => SHORT_DAYS[d]).join(' · ')} at ${fmt(m)}`)
+    .join(' · ');
+}
+
+/** "usually trains Saturdays" — from the standing week, else the weekday they were most often booked on. */
+export function usuallyLine(
+  client: ScheduleClient,
+  sessions: BookSession[],
+  fmt: (m: number) => string,
+): string | null {
+  const days = [...new Set((client.slots ?? []).map((s) => s.weekday))];
+  if (days.length === 1) return `usually trains ${PLURAL_DAYS[days[0]]}`;
+  const line = slotLine(client.slots, fmt);
+  if (line) return `usually ${line}`;
+  const count = new Array<number>(7).fill(0);
+  for (const s of sessions) if (!s.dead && s.clientId === client.id) count[isoWeekday(s.at)] += 1;
+  const best = count.indexOf(Math.max(...count));
+  return count[best] > 0 ? `usually trains ${PLURAL_DAYS[best]}` : null;
+}
+
+export interface RosterPick {
+  client: ScheduleClient;
+  /** The grey line under the name. */
+  line: string;
+  tags: { label: string; tone: 'info' | 'warn' | 'remote' | 'neutral' }[];
+}
+
+export function pickRows(
+  clients: ScheduleClient[],
+  sessions: BookSession[],
+  now: number,
+  fmt: (m: number) => string,
+  /** The strip's seven days — `[from, from + 7 days)`. */
+  from: number,
+): { notBooked: RosterPick[]; all: RosterPick[] } {
+  const today = startOfDay(now);
+  const until = from + 7 * DAY_MS;
+  const todayIso = isoDay(today);
+  const notBooked: RosterPick[] = [];
+  const all: RosterPick[] = [];
+
+  for (const c of clients) {
+    const live = sessions.filter((s) => !s.dead && s.clientId === c.id);
+    const todays = live.filter((s) => startOfDay(s.at) === today).sort((a, b) => a.at - b.at);
+    const ahead = live.some((s) => s.at >= from && s.at < until);
+    const paused = [c.status, c.membership].some((v) => (v ?? '').toLowerCase() === 'paused');
+    const prospect = isProspect(c);
+
+    const tags: RosterPick['tags'] = [];
+    if (prospect) tags.push({ label: 'Prospect', tone: 'info' });
+    if (paused) tags.push({ label: 'Paused', tone: 'neutral' });
+    if (c.mode === 'remote') tags.push({ label: 'Online', tone: 'info' });
+    if (!prospect && c.billing) {
+      const packs = c.billing.packs.filter((p) => p.service === c.billing!.defaultService);
+      if (coverage(c.billing, c.billing.defaultService, now).kind === 'none') tags.push({ label: 'No pack', tone: 'warn' });
+      else if (packs.some((p) => p.end === todayIso)) tags.push({ label: 'Pack ends today', tone: 'warn' });
+    }
+
+    const slots = slotLine(c.slots, fmt);
+    const parts: string[] = [];
+    if (todays.length) parts.push(`Booked today at ${fmt(minuteOfDay(todays[0].at))}`);
+
+    if (!ahead && !paused) {
+      const usual = usuallyLine(c, sessions, fmt);
+      const line = prospect
+        ? `Prospect · ${c.programName ?? 'no plan yet'}`
+        : ['Nothing booked this week', usual].filter(Boolean).join(' · ');
+      notBooked.push({ client: c, line, tags });
+      continue;
+    }
+    if (slots) parts.push(slots);
+    if (!parts.length) parts.push(c.programName ?? (prospect ? 'Prospect · no plan yet' : 'No standing week'));
+    all.push({ client: c, line: parts.join(' · '), tags });
+  }
+  return { notBooked, all };
+}
+
+function isoDay(at: number): string {
+  const d = new Date(at);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }

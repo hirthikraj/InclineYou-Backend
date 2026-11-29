@@ -118,6 +118,11 @@ export function CloseOut({ sessions }: { sessions: CloseOutSession[] }) {
                   state={state.kind === 'done' ? 'done' : 'idle'}
                   meta={
                     <>
+                      {/* The phone drops the day bands (`.tdy__close .agn__day`),
+                          so the row carries its own day — *Mon 23, 6:00 AM*. */}
+                      <span className="agn__meta-day">
+                        {dayStamp(s.at).split(' · ')[0]} {new Date(s.at).getDate()},{' '}
+                      </span>
                       <span className="tnum">
                         {clock.time} {clock.meridiem}
                       </span>

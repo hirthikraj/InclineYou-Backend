@@ -107,4 +107,9 @@ export interface ScheduleClient {
   packTotal: number | null;
   /** What the client's packs can pay for (V32) — the booking panel's coverage line. Null when not loaded. */
   billing: ClientBilling | null;
+  /** Standing weekly slots, weekday 0 = Monday (`isoWeekday`), minutes from midnight. Empty when none or not loaded. */
+  slots?: { weekday: number; minute: number }[];
+  /** The live plan's length in weeks and first day (`YYYY-MM-DD`), for "Week 8 of 12". */
+  programWeeks?: number | null;
+  programStart?: string | null;
 }

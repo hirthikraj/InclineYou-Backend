@@ -1,11 +1,11 @@
 'use client';
 
-import { Chevron } from '@/components/shell/Icons';
-import { ChevronLeft, ClientsView, HoursView } from './Icons';
-import { ScheduleKey } from './ScheduleKey';
+import { Chevron, Clock, User } from '@/components/shell/Icons';
+import { AgendaList, ChevronLeft } from './Icons';
 import { STEP_LABELS, VIEWS, VIEW_LABELS, type ScheduleView } from '@/lib/schedule/view';
 import type { WeekLayout } from '@/lib/schedule/pivot';
 import { Chip } from '@/web-components/ui/Chip';
+import { useThumb } from './useThumb';
 import { Segment, SegmentButton } from '@/web-components/ui/Segment';
 
 /** *Hours* rather than *Grid*, and *Clients* rather than *Roster*: both name the
@@ -14,8 +14,12 @@ import { Segment, SegmentButton } from '@/web-components/ui/Segment';
  *  see `.sch__layout` in app.css for the seven pixels that made that necessary,
  *  and `.omni` for why a hidden label is clipped and never dropped. */
 const LAYOUTS: { key: WeekLayout; label: string; Icon: (p: { size?: number }) => React.ReactElement }[] = [
-  { key: 'hours', label: 'Hours', Icon: HoursView },
-  { key: 'clients', label: 'Clients', Icon: ClientsView },
+  /* The reference's words (27 Nov 2026): what each arrangement is ORDERED by,
+     which is the difference — *Hours* and *Clients* named the axes. */
+  /* A clock and a person (27 Nov 2026, the reference): what each arrangement
+     is ordered by, drawn — not a grid and a table, which drew the layout. */
+  { key: 'hours', label: 'By time', Icon: Clock },
+  { key: 'clients', label: 'By client', Icon: User },
 ];
 
 /**
@@ -74,15 +78,38 @@ interface ToolbarProps {
   onStep: (delta: 1 | -1) => void;
   onMode: (mode: 'floor' | 'remote') => void;
   onGaps: () => void;
+  /** *This month* — jump back to the current month (the month view only). */
+  onCurrent?: () => void;
+  /** Already on it: the button is disabled and says so, rather than doing nothing. */
+  atCurrent?: boolean;
+  /** The day's arrangement — the agenda (list) or the hour grid. */
+  dayLayout?: 'list' | 'hours';
+  onDayLayout?: (l: 'list' | 'hours') => void;
+  /** A day off: nothing to split, so the in-person · online line stands down. */
+  dayOff?: boolean;
 }
 
 export function Toolbar({
-  view, layout, label, counts, modes, gaps, gapSlots, pivoting, late, hoursHref,
-  onView, onLayout, onStep, onMode, onGaps,
+  view, layout, label, counts, modes, gaps, gapSlots, pivoting, hoursHref,
+  onView, onLayout, onStep, onMode, onGaps, onCurrent, atCurrent = false,
+  dayLayout = 'list', onDayLayout, dayOff = false,
 }: ToolbarProps) {
+  /* One sliding thumb per switch — see `useThumb`. */
+  const [viewsRef, viewsBox] = useThumb<HTMLDivElement>(view);
+  const [dayRef, dayBox] = useThumb<HTMLDivElement>(dayLayout);
+  const [weekRef, weekBox] = useThumb<HTMLDivElement>(layout);
+  const thumb = (box: { x: number; w: number } | null) => (
+    <span
+      className="sch__thumb"
+      aria-hidden="true"
+      style={box ? { transform: `translateX(${box.x}px)`, width: box.w } : undefined}
+      data-ready={box ? '' : undefined}
+    />
+  );
   return (
     <div className="tools sch__tools">
-      <div className="btngroup sch__views" role="group" aria-label="Calendar view">
+      <div className="btngroup sch__views sch__slide" role="group" aria-label="Calendar view" ref={viewsRef}>
+        {thumb(viewsBox)}
         {VIEWS.map((v) => (
           <button
             key={v}
@@ -113,8 +140,30 @@ export function Toolbar({
         stands down with the grid it toggles — the phone draws `WeekPips`, and a
         control for a surface that is not on the screen is §01's whole subject.
       */}
+      {/* THE DAY'S TWO ARRANGEMENTS (27 Nov 2026): the agenda, and the hour
+          grid it replaced as the default. Same reasoning as Hours · Clients
+          below — an arrangement of one range, never a fourth range. */}
+      {view === 'day' && onDayLayout && (
+        <div className="btngroup sch__layout sch__slide" role="group" aria-label="Day layout" ref={dayRef}>
+          {thumb(dayBox)}
+          {(['list', 'hours'] as const).map((k) => (
+            <button
+              key={k}
+              className="btn"
+              type="button"
+              aria-pressed={k === dayLayout}
+              onClick={() => onDayLayout(k)}
+              title={k === 'list' ? 'The day as an agenda' : 'The day on an hour track'}
+            >
+              {k === 'list' ? <AgendaList size={15} /> : <Clock size={15} />}
+              <span className="sch__layout__l">{k === 'list' ? 'Agenda' : 'Hours'}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {view === 'week' && (
-        <div className="btngroup sch__layout" role="group" aria-label="Week layout">
+        <div className="btngroup sch__layout sch__slide" role="group" aria-label="Week layout" ref={weekRef}>
+          {thumb(weekBox)}
           {LAYOUTS.map((l) => (
             <button
               key={l.key}
@@ -124,7 +173,7 @@ export function Toolbar({
               onClick={() => onLayout(l.key)}
               /* The word is the accessible name at every width and is only ever
                  clipped, so this is a hint for a pointer and never the name. */
-              title={`Week by ${l.label.toLowerCase()}`}
+              title={l.key === 'hours' ? 'The week laid out by time' : 'The week laid out by client'}
             >
               <l.Icon size={15} />
               <span className="sch__layout__l">{l.label}</span>
@@ -165,6 +214,17 @@ export function Toolbar({
         >
           <Chevron size={18} />
         </button>
+        {onCurrent && (
+          <button
+            className="btn btn--secondary sch__cur"
+            type="button"
+            disabled={atCurrent}
+            title={atCurrent ? (view === 'day' ? 'This is today' : `This is the current ${view}`) : (view === 'day' ? 'Back to today · T' : `Back to this ${view} · T`)}
+            onClick={onCurrent}
+          >
+            {view === 'week' ? 'This week' : view === 'day' ? 'Today' : 'This month'}
+          </button>
+        )}
 
         {/*
           NO `Today` BUTTON, AND THE 67px IT COST WENT TO THE KEY.
@@ -197,7 +257,8 @@ export function Toolbar({
         behaviours — so this one is a `<dl>`, has no press state, and takes no
         pointer events.
       */}
-      <ScheduleKey view={view} gaps={gaps} pivoting={pivoting} late={late} />
+      {/* The key lives at the grid's foot (week, month); the day board's
+          rows and cards say their own state, so the day draws none. */}
 
       <div className="sch__filters">
         {/*
@@ -209,24 +270,36 @@ export function Toolbar({
         {/* 24 Nov 2026: the same toggle pills as Today's filters — a neutral fill
             and a tick when on. They were lime chips, which put two lime plates
             beside `New session` for controls that take no action. */}
+        {/* The day filters nothing (27 Nov 2026, the owner's day header): it
+            states the split, and the Schedule draws the day with both modes on. */}
+        {view === 'day' && dayOff ? null : view === 'day' ? (
+          <p className="sch__split">
+            {counts.floor} in person · {counts.remote} online
+          </p>
+        ) : (
         <Segment label="Filter the calendar">
-          <SegmentButton pressed={modes.floor} count={counts.floor} onClick={() => onMode('floor')}>
+          <SegmentButton pressed={modes.floor} count={counts.floor} onClick={() => onMode('floor')} className="sch__f sch__f--floor">
             In Person
           </SegmentButton>
-          <SegmentButton pressed={modes.remote} count={counts.remote} onClick={() => onMode('remote')}>
+          <SegmentButton pressed={modes.remote} count={counts.remote} onClick={() => onMode('remote')} className="sch__f sch__f--remote">
             Online
           </SegmentButton>
-          {view !== 'month' && !pivoting && (
+          {/* Not on the day's list: free time is always drawn there, as rows
+              that book, so the toggle would switch nothing. */}
+          {view === 'week' && !pivoting && (
             <SegmentButton
               pressed={gaps}
-              className="sch__gaps"
+              className={view === 'week' ? 'sch__gaps sch__f sch__f--gaps' : 'sch__gaps'}
               count={gapSlots > 0 ? gapSlots : undefined}
               onClick={onGaps}
             >
-              Show gaps
+              {/* The reference's word on the week: a filter pill beside In
+                  person and Online, naming what it shows. */}
+              {view === 'week' ? 'Free slots' : 'Show gaps'}
             </SegmentButton>
           )}
         </Segment>
+        )}
         {/* Visible only on mobile (≤900px) — the header link is hidden there. */}
         <Chip href={hoursHref} className="sch__hours--mobile">
           Working hours

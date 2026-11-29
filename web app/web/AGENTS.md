@@ -447,7 +447,7 @@ from the server's instant and then ticks off the browser's.
 | --- | --- |
 | **Auth** | `/sign-in`, `/verify`, `/new` (3a — and **the only place a trainer account is created**), `/role` (2a), `/unattached` (7e) |
 | **Setup** | `/setup` + eight steps + `/setup/done` |
-| **Trainer** | `/today` · `/schedule` · `/clients` (+ the file's seven tabs, `/new`, `/report`, a client's plan, **and the console at `/clients/:id/sessions/:sid{,/log,/finish,/bests}`**) · **Fitness**, whose three pane pages are `/programs` (+ the **Templates** tab at `/programs/certified`, the builder, and a client's copy) · `/programs/workouts` · `/programs/exercises` · `/sessions/new` (the picker; `/sessions` redirects to `/programs/workouts` and every other `/sessions/*` is a lookup redirect) · **Business**, whose six pane pages are `/business` (the Overview) · `/business/transactions` · `/business/packages` · `/business/gym` · `/business/gst` · `/business/reports` · `/team` · `/settings` (three tabs) + `/settings/profile` (seven tabs) |
+| **Trainer** | `/today` · `/schedule` · `/clients` (+ the file's seven tabs, `/new`, `/report`, a client's plan, **and the console at `/clients/:id/sessions/:sid{,/log,/finish,/bests}`**) · **Fitness**, whose three sidebar pages are `/programs` (+ the **Templates** tab at `/programs/certified`, the builder, and a client's copy) · `/programs/workouts` · `/programs/exercises` · `/sessions/new` (the picker; `/sessions` redirects to `/programs/workouts` and every other `/sessions/*` is a lookup redirect) · **Business**, whose six sidebar pages are `/business` (the Overview) · `/business/transactions` · `/business/packages` · `/business/gym` · `/business/gst` · `/business/reports` · `/team` · `/settings` (three tabs) + `/settings/profile` (seven tabs) |
 | **Portal** | `/me/today` · `/me/progress` (**four** tabs) · `/me/plan` (three tabs) · `/me/account` (three tabs) · `/me/workout/:id` · `/me/checkin/:id` |
 | **Library** | `/library`, `/library/[id]` |
 
@@ -619,6 +619,15 @@ subtree out, and five of those are live shell screens.
   week yet* card instead, and an empty slot is honest where `—` is furniture.
   `.hro__c` now wraps (`app.css`), because a figure that is a WORD leaves its
   unit a 60px column at 360 and §04's row does not wrap.
+- **The phone follows the owner's three reference frames (28 Nov 2026, §R *the phone to the reference* in
+  `app.css`).** The bar says *Today* over the full date; the day's state (*3 sessions today · none logged yet
+  · 6 tomorrow*) is a strip under it (`.ph--today .ph__sub`, which the 900px rule used to drop). Under 620px
+  a row's answers sit under the NAME, No-show first and Done last, both outlined; today's rows drop the
+  avatar; *Unmarked from last week* drops its day bands and *Mark all* and each row says its day
+  (`.agn__meta-day`); *Needs you today* stays, drawn as name + ⋯, the reason, then a full-width verb. The
+  wrappers carry `tdy__day` / `tdy__queue` / `tdy__close` so these rules never reach another screen's
+  `Agenda`. The shell's tab bar (with its + and More) was left as it is; the reference's five-tab bar
+  without More would orphan the account sheet.
 - **Not built, and not an oversight:** a birthday band (there is no date of birth
   anywhere in this schema — V12 declares the nudge kind and no column ever
   landed) and a body-metric milestone (one request per client on the screen a
@@ -1822,7 +1831,7 @@ months in the same frame).
 
 ## Business
 
-**Six pages in the section pane**, not seven tabs: *Overview · Transactions ·
+**Six pages in the sidebar** (the section pane until 26 Nov 2026), not seven tabs: *Overview · Transactions ·
 Packages · Gym share · GST · Reports*. The rename from *Money* is not cosmetic —
 *Money* named a table and **Business names the question**, which is what let two
 rail rows and a stub become tabs in the first place; the split of 20 Sep 2026 is
@@ -2146,39 +2155,79 @@ was the tell — a navigation column that needs headings has stopped being a lis
 places and started being a taxonomy of them. Six of the eleven were **tabs that
 had escaped** and are each now one level closer to the screen that wants them.
 
-**Three of the five are SECTIONS and draw a second column** — `SectionPane.tsx`,
-212px, between the rail and the content. Today and Schedule are single screens and
-draw none.
+**One labelled sidebar since 26 Nov 2026** — it replaced the 64px icon rail plus
+the 212px section pane (`SectionPane.tsx` as a column). The product owner picked it
+from three patterns (labelled + nested + hover · rail and pane restyled · top nav
+with dropdowns); the reference it came from had labels and no sub-pages. Three of
+the five destinations are SECTIONS (Clients, Fitness, Business); Today and
+Schedule are single screens.
 
-- **The pane is derived from the route, never from a click.** No open state
-  anywhere: a deep link, the back button and a click on the rail produce the same
-  chrome, so there is nothing to fall out of step with the URL.
+- **240px, icon + label per destination** (`.app--side`, §S in `app.css`). The
+  active row is a white card on a canvas-grey column; the brand row is white and
+  shares the top bar's hairline, so logo + *InclineYou* read as the left end of
+  one header. Desk only — the portal keeps its own `app--rail-min` shell.
+- **The current section's pages are nested under its row** (`Rail`'s `sub`), on
+  a guide line, the current page bold with an ink marker ON the line (lime is a
+  fill; a 2px bar is a stroke). The section row takes `aria-current="true"` and
+  the page link `"page"` — two `page`s in one nav is two places at once.
+- **Every other section shows its pages on hover, in a card beside the row**
+  (`SectionPane float`, anchored by `--pane-at`, the row's top; clamped to the
+  window). Each page carries a one-line `hint` from `nav.tsx` — what is behind it,
+  before the click. `panePreview.ts`'s three timings are unchanged (open 120ms,
+  swap 0, close grace 200ms), plus **menu-aim**: while the pointer is inside the
+  triangle from where it was to the card's near edge, a row it crosses waits
+  `AIM_DELAY` (320ms) — the diagonal from *Fitness* to *Workouts* crosses
+  *Business*, and before this it closed the card under the hand. The harness tool
+  moves too slowly to show it; it was verified with dispatched events at human
+  speed.
+- **Keyboard:** focusing a section row opens its card, → steps into it, ↑ ↓
+  move, ← returns to the row, Esc returns and closes. The card is after the
+  sidebar in the DOM, so Tab alone goes to the next ROW — the arrow is the way in.
+- **Collapse narrows the whole sidebar to the 64px rail**, where the hover card is
+  the way to a section's pages (titled with the section). The toggle is at the
+  FOOT, above the account, in both widths and at the same height — it moved
+  between the top and the foot in the first pass, and a control that moves when
+  pressed has to be looked for. `[` works on every route. Remembered under
+  **`inclineyou_web_sidebar_collapsed`**, a NEW key: the old pane key meant
+  *hide the page list*, and reusing it stripped the labels off a trainer who had
+  once collapsed the pane. The rail keeps §03's 8px sides — with the open
+  sidebar's 12px the glyphs measured 10px wide.
+- **One badge: Today's *Needs you* count** (`railCount.ts`). Only `/today` builds
+  the deck, so Today publishes it and the shell reads it back — module state, so it
+  survives navigating away and is absent on a cold load elsewhere rather than
+  invented. Zero draws nothing; collapsed, it is §03's corner dot. Never red.
+- **The account menu stays in the foot** (name + role now fit) rather than moving
+  to the top bar as the reference drew it — it opens upward from there and is
+  tested; moving it bought nothing.
+- **The top bar on a desk drops the screen's name** (the `.ph` header and the
+  sidebar both say it) and search takes `margin-left:auto` — it was `.crumbs`
+  that pushed it right, so hiding the crumb moved search left until it did.
+- **The pages are derived from the route, never from a click.** No open state
+  anywhere: a deep link, the back button and a click produce the same chrome.
 - **A section's pages are `Destination.pages` in `nav.tsx`**, and the first page's
-  href IS the destination's href — clicking the rail row and clicking the top row
-  of the pane it opens are one navigation, not two answers to one press.
-  `undefined` (not `[]`) is what makes a destination a single screen.
-- **`pages` is absent on Today and Schedule, six rows long on Business and one
-  row long on Clients** — deliberately, so the chrome does not grow a 212px column on the
-  release that adds a second link. Those two lists are not finalised.
-- **A tab strip above a page is now only ever *views of this page*.** That is what
-  the split bought: section navigation went to the pane, `ProgramsTabs` was
-  deleted, and `Completed · Scheduled · Missed` on Workouts means what it says.
-  **`Programs · Templates` is the one strip that crosses a route**, and it is a
-  view rather than an exception: both answer *which blueprint do I start from*,
-  of two shelves, with the same row and a different verb — *Open* on the
-  trainer's own, *Use this* on one they must copy first. `lib/programs/tabs.ts`
-  owns the list so the two screens cannot disagree about what is on it.
-- **The pane is `display:none` under 900px and `TabBar`'s sheet carries the pages**
-  — as a headed group per section, replacing that destination's own row. Both
-  surfaces read `pages` through `sectionFor`, so neither can name a page the other
-  does not.
-- **`.app.app--pane` is two classes on purpose.** §03's `.app--rail-min` sets
-  `grid-template-columns` at one, and the 900px reset restates the pane rule at
-  the same two — a media query adds no specificity (trap 1).
+  href IS the destination's href — clicking the row and its first page are one
+  navigation. `undefined` (not `[]`) is what makes a destination a single screen.
+- **A tab strip above a page is now only ever *views of this page*.** Section
+  navigation lives in the sidebar, `ProgramsTabs` was deleted, and `Completed ·
+  Scheduled · Missed` on Workouts means what it says. **`Programs · Templates` is
+  the one strip that crosses a route**, and it is a view rather than an exception:
+  both answer *which blueprint do I start from*. `lib/programs/tabs.ts` owns it.
+- **Under 900px there is no sidebar**: the tab bar and its sheet carry the pages,
+  as a headed group per section. Both read `pages` through `sectionFor`. The tab
+  bar's active tab is a soft pill behind its icon (the lime top hairline went for
+  the same lime-is-a-fill reason), and the phone's top bar takes an optional
+  `subtitle` — Today passes the date and the day's state, because `.ph--today` is
+  hidden there and nothing else on the phone said either. Search and the bell are
+  one look: §01's `[data-theme="light"] .omni` had painted the phone's search back
+  into a bordered field (trap 1).
+- **The phone's palette enters by a transition + `@starting-style`**, not
+  `tx-pal-in`: those keyframes carry the desk card's `translateX(-50%)`, which beat
+  the 640px rule's `transform:none` for the length of the animation — MEASURED,
+  the card stood at x = −175px for ~200ms on every open, then snapped.
 
 `components/shell/nav.tsx` is the one place destinations are declared, with a
-`purpose` per row that the rail hangs on `title=`, the sheet draws and `Palette`
-reads. **Two copies of a destination list is how a screen ends up reachable from
+`purpose` per row that the sidebar hangs on `title=`, the sheet draws and
+`Palette` reads, and a `hint` per page that the hover card draws. **Two copies of a destination list is how a screen ends up reachable from
 one surface and not the other.**
 
 - **The bar's order is not the rail's** — `Today · Schedule · (+) · Clients ·

@@ -588,9 +588,10 @@ export const getToday = cache(async (): Promise<TodayData> => {
     metadata: null,
     sessionDurationMinutes: c.schedule?.sessionDurationMinutes ?? null,
     sessionsPerWeek: c.schedule?.sessionsPerWeek ?? null,
+    slots: c.slots ?? [],
   }));
   const rosterPrograms: RosterProgramRow[] = input.programs.map((p) => ({
-    id: p.id, clientId: p.clientId, name: p.name, status: p.status,
+    id: p.id, clientId: p.clientId, name: p.name, status: p.status, weeks: p.weeks ?? null, startDate: p.startDate ?? null,
   }));
   const rosterPacks = new Map<string, RosterPackRow>(
     [...newest].map(([clientId, p]) => [clientId, {

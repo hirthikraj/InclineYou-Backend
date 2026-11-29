@@ -56,7 +56,9 @@ export function NoticeBar({
   className,
   children,
 }: {
-  tone?: 'accent' | 'info';
+  /** `warn` (27 Nov 2026): a condition that leaves figures wrong until it is
+      answered — the Schedule's *22 sessions aren't logged yet*. */
+  tone?: 'accent' | 'info' | 'warn';
   /** The glyph, at 14px. Unlike `.msg`, no space is reserved when it is absent —
    *  this bar is a sentence and a verb, and a 14px hole before a sentence that
    *  never has an icon reads as a missing one. */

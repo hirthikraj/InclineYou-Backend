@@ -7,7 +7,8 @@ import type { ScheduleData } from '@/lib/schedule/api';
 import { toSession } from '@/lib/schedule/rows';
 import { noPackCovers } from '@/lib/schedule/billing';
 import { buildGrid, MAX_WEEK_LANES } from '@/lib/schedule/grid';
-import { buildMonth } from '@/lib/schedule/month';
+import { buildMonth, summarizeMonth } from '@/lib/schedule/month';
+import { DAY_MS, dayStamp, startOfMonth } from '@/lib/today/time';
 import { buildWeekPivot } from '@/lib/schedule/pivot';
 import { loadWindow, messageAboutSession, updateSession } from '@/lib/schedule/actions';
 import { useToast } from '@/lib/toast/store';
@@ -26,12 +27,18 @@ import { usePaletteRows } from '@/components/shell/PaletteHost';
 import type { AttentionItem } from '@/lib/today/deck';
 import { MonthGrid } from './MonthGrid';
 import { TimeGrid } from './TimeGrid';
-import { DayAgenda } from './DayAgenda';
 import { WeekPips } from './WeekPips';
 import { ClientWeek } from './ClientWeek';
 import { useWeekLayout } from './weekLayout';
 import { ScheduleStats } from './ScheduleStats';
+import { ScheduleKey } from './ScheduleKey';
 import { Toolbar } from './Toolbar';
+import { MonthStats } from './MonthStats';
+import { DayBoard } from './DayBoard';
+import { DayOff, weekdaysWord } from './DayOff';
+import { DayPhone } from './DayPhone';
+import { MonthPhone } from './MonthPhone';
+import { WeekPhone } from './WeekPhone';
 import { SessionPanel } from './SessionPanel';
 import { BookPanel } from './BookPanel';
 import { WarnTriangle } from './Icons';
@@ -111,6 +118,22 @@ interface PendingMove {
    a new identity, and `usePaletteRows` would re-register on every one of them. */
 const EMPTY_ATTENTION: AttentionItem[] = [];
 
+/**
+ * The week's title, as the reference writes it (27 Nov 2026): *23 – 29
+ * November*, an en dash with spaces, the month once when both ends share it,
+ * and the year only when it is not this one. The toolbar's live label and the
+ * crumb keep `labelFor`, which is the precise form a reader is told.
+ */
+function weekTitle(monday: number, now: number): string {
+  const a = new Date(monday);
+  const b = new Date(monday + 6 * 86_400_000);
+  const month = (d: Date) => d.toLocaleString('en-IN', { month: 'long' });
+  const year = b.getFullYear() !== new Date(now).getFullYear() ? ` ${b.getFullYear()}` : '';
+  return a.getMonth() === b.getMonth()
+    ? `${a.getDate()} – ${b.getDate()} ${month(b)}${year}`
+    : `${a.getDate()} ${month(a)} – ${b.getDate()} ${month(b)}${year}`;
+}
+
 export function Schedule({ data }: { data: ScheduleData }) {
   const router = useRouter();
   const { clients, hours, rates, trainer, people, now: serverNow } = data;
@@ -170,6 +193,18 @@ export function Schedule({ data }: { data: ScheduleData }) {
     const at = Date.now();
     return res.rows.map((r) => toSession(r, people[r.clientId], at));
   }, [people]);
+  /* A day off's *Either side* cards: one day of the diary each, mapped and
+     priced exactly like the window's own rows (`sessions` above). */
+  const loadDay = useCallback(async (at: number) => {
+    const res = await loadWindow('day', at);
+    if (!res.ok) return null;
+    const stamp = Date.now();
+    const byId = new Map(clients.map((c) => [c.id, c.billing]));
+    return res.rows.map((r) => {
+      const s = toSession(r, people[r.clientId], stamp);
+      return { ...s, noPack: noPackCovers(s, byId.get(s.clientId) ?? null) };
+    });
+  }, [people, clients]);
   useHeartbeat(refresh);
 
   /* ------------------------------------------------------------ view state */
@@ -177,8 +212,22 @@ export function Schedule({ data }: { data: ScheduleData }) {
   /* Remembered per device rather than held for the visit — `weekLayout.ts`
      carries why that differs from the mode filters directly below it. */
   const [layout, setLayout] = useWeekLayout();
+  /* The DAY's arrangement (27 Nov 2026): the agenda is the default (the owner's
+     reference), the hour grid one press away. Session state, like `layout`. */
+  const [dayLayout, setDayLayout] = useState<'list' | 'hours'>('list');
+  const dayList = view === 'day' && dayLayout === 'list';
 
   const [modes, setModes] = useState({ floor: true, remote: true });
+  /* 27 Nov 2026: a phone draws no In Person / Online chips (the owner's
+     reference), so a filter switched off at desk width must not keep hiding
+     sessions there with no control left to switch it back on. */
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width:900px)');
+    const reset = () => { if (mq.matches) setModes((m) => (m.floor && m.remote ? m : { floor: true, remote: true })); };
+    reset();
+    mq.addEventListener('change', reset);
+    return () => mq.removeEventListener('change', reset);
+  }, []);
   const [showGaps, setShowGaps] = useState(false);
   const [openBands, setOpenBands] = useState<Set<number>>(() => new Set());
   const [openId, setOpenId] = useState<string | null>(null);
@@ -305,7 +354,9 @@ export function Schedule({ data }: { data: ScheduleData }) {
         hours,
         sessions: drawn,
         now,
-        modes,
+        /* The day has no mode filter (its toolbar states the split instead),
+           so a filter left off on the week never hides a session here. */
+        modes: view === 'day' ? { floor: true, remote: true } : modes,
         openBands,
         withRows: view !== 'month',
         /*
@@ -782,34 +833,153 @@ export function Schedule({ data }: { data: ScheduleData }) {
    * in the row, which is where a trainer can act on it, and a fifth figure
    * would wrap the band onto a second line at 1280.
    */
+  /* By client, the reference's sentence (27 Nov 2026): who is booked, how
+     many sessions, and WHO has nothing — by name when it is one or two people,
+     because a name is a to-do and a count is a statistic. */
+  const nothingNames = pivot ? pivot.empty.filter((r) => r.absence !== 'paused').map((r) => r.client.name.split(' ')[0]) : [];
   const pivotSubtitle: HeaderFact[] | null = pivot ? [
     {
       key: 'roster',
       figure: `${pivot.totals.onBook} of ${pivot.totals.clients}`,
-      label: 'clients on the book',
+      label: 'clients booked',
     },
     {
       key: 'sessions',
       figure: String(pivot.totals.sessions),
       label: pivot.totals.sessions === 1 ? 'session' : 'sessions',
     },
-    pivot.totals.short
+    nothingNames.length > 0
       ? {
-        key: 'short',
-        figure: String(pivot.totals.short),
-        label: 'under their usual',
+        key: 'drift',
+        figure: '',
+        label: nothingNames.length <= 2
+          ? `${nothingNames.join(' and ')} ${nothingNames.length === 1 ? 'has' : 'have'} nothing booked`
+          : `${nothingNames.length} with nothing booked`,
         tone: 'warn' as const,
       }
       : null,
-    pivot.totals.drifting
+    pivot.totals.short
+      ? { key: 'short', figure: String(pivot.totals.short), label: 'under their usual' }
+      : null,
+  ].filter((x) => x !== null) : null;
+
+  /* THE MONTH'S HEADLINE COUNTS ITS OWN DAYS (27 Nov 2026). The grid pads to
+     whole weeks, so `grid.totals` on the month counted the 26th–31st of the
+     month before too — *164 sessions* under a title saying *November* while
+     the figures beneath said 107. The month reads its summary instead. */
+  const monthSummary = view === 'month' && month ? summarizeMonth(month) : null;
+  const monthName = new Date(anchor).toLocaleString('en-IN', { month: 'long' });
+  const monthSubtitle: HeaderFact[] | null = monthSummary ? [
+    {
+      key: 'sessions',
+      figure: String(monthSummary.sessions),
+      label: `${monthSummary.sessions === 1 ? 'session' : 'sessions'} in ${monthName}`,
+    },
+    monthSummary.utilisation !== null
       ? {
-        key: 'drift',
-        figure: String(pivot.totals.drifting),
-        label: 'with nothing booked',
+        key: 'util',
+        figure: `${monthSummary.utilisation}%`,
+        label: monthSummary.utilisation > 100 ? 'of working hours — overbooked' : 'of working hours booked',
+        tone: monthSummary.utilisation > 100 ? 'crit' as const : undefined,
+      }
+      : null,
+    grid.totals.clashDays
+      ? {
+        key: 'clash',
+        figure: String(grid.totals.clashDays),
+        label: `${grid.totals.clashDays === 1 ? 'day' : 'days'} with a clash`,
         tone: 'warn' as const,
       }
       : null,
   ].filter((x) => x !== null) : null;
+
+  /* THE WEEK'S SENTENCE, IN THE REFERENCE'S WORDS (27 Nov 2026): hours as
+     hours, not a percentage — *30.5 of 60 working hours booked* is something a
+     trainer can check against their own week; *51%* is a ratio of two numbers
+     they never see. Free time is time, not a slot count. */
+  const hrs = (min: number) => {
+    const h = Math.round((min / 60) * 2) / 2;
+    return Number.isInteger(h) ? String(h) : h.toFixed(1);
+  };
+  const span = (min: number) => {
+    const h = Math.floor(min / 60);
+    const m = Math.round(min % 60);
+    return h && m ? `${h} h ${m} m` : h ? `${h} h` : `${m} m`;
+  };
+  const weekSubtitle: HeaderFact[] | null = view === 'week' && !pivoting ? [
+    {
+      key: 'sessions',
+      figure: String(grid.totals.sessions),
+      label: grid.totals.sessions === 1 ? 'session' : 'sessions',
+    },
+    grid.totals.work > 0
+      ? {
+        key: 'util',
+        figure: `${hrs(grid.totals.booked)} of ${hrs(grid.totals.work)}`,
+        label: grid.totals.booked > grid.totals.work ? 'working hours — overbooked' : 'working hours booked',
+        tone: grid.totals.booked > grid.totals.work ? 'crit' as const : undefined,
+      }
+      : { key: 'util', figure: '', label: hoursSet ? 'no working days this week' : 'no working hours set' },
+    grid.totals.clashDays
+      ? {
+        key: 'clash',
+        figure: String(grid.totals.clashDays),
+        label: `${grid.totals.clashDays === 1 ? 'day' : 'days'} with a clash`,
+        tone: 'warn' as const,
+      }
+      : null,
+    grid.totals.gapMinutes
+      ? { key: 'gaps', figure: span(grid.totals.gapMinutes), label: 'free in sellable slots' }
+      : null,
+  ].filter((x) => x !== null) : null;
+
+  /* A DAY OFF (27 Nov 2026, the owner's day-off reference): hours are set, this
+     weekday has none, and nothing is booked on it. The working-day chrome
+     (Agenda · Hours, the split, the empty bar, the glance) stands down and
+     `DayOff` says it instead. A day off with a booking on it is not this. */
+  const dayOff = view === 'day' && hoursSet
+    && (grid.days[0]?.windows.length ?? 1) === 0 && grid.totals.sessions === 0;
+
+  /* THE DAY'S SENTENCE (27 Nov 2026, the day reference): sessions, how full,
+     and how much free time in how many slots. */
+  const daySubtitle: HeaderFact[] | null = dayOff ? [
+    { key: 'off', figure: '', label: 'Day off' },
+    { key: 'why', figure: '', label: `${weekdaysWord(anchor)} are outside your working hours` },
+  ] : view === 'day' ? [
+    { key: 'sessions', figure: String(grid.totals.sessions), label: grid.totals.sessions === 1 ? 'session' : 'sessions' },
+    grid.totals.utilisation !== null
+      ? {
+        key: 'util',
+        figure: `${grid.totals.utilisation}%`,
+        label: over ? 'of working hours — overbooked' : 'of working hours booked',
+        tone: over ? 'crit' as const : undefined,
+      }
+      : { key: 'util', figure: '', label: hoursSet ? 'a day off' : 'no working hours set' },
+    grid.totals.clashDays ? { key: 'clash', figure: '', label: 'a clash', tone: 'warn' as const } : null,
+    grid.totals.gapMinutes
+      ? {
+        key: 'gaps',
+        figure: span(grid.totals.gapMinutes),
+        label: `free across ${grid.days[0]?.gaps.length ?? 0} ${(grid.days[0]?.gaps.length ?? 0) === 1 ? 'slot' : 'slots'}`,
+      }
+      : null,
+  ].filter((x) => x !== null) : null;
+
+  /* NOT LOGGED YET (27 Nov 2026, the reference's amber bar). Sessions in this
+     range that ran and nobody marked: every pack figure behind them is wrong
+     until they are. It names the days they fall on, and its verb goes to
+     Today, which is where they are answered row by row (and in bulk). */
+  const unlogged = view === 'week' ? drawn.filter((x) => x.late) : [];
+  const unloggedClients = new Set(unlogged.map((x) => x.clientId)).size;
+  const unloggedDays = (() => {
+    if (unlogged.length === 0) return '';
+    const days = [...new Set(unlogged.map((x) => startOfDay(x.at)))].sort((a, b) => a - b);
+    const word = (at: number) => dayStamp(at).split(' · ')[0];
+    const contiguous = days.every((d, i) => i === 0 || d - days[i - 1] <= DAY_MS + 3_600_000);
+    return days.length === 1 ? word(days[0])
+      : contiguous ? `${word(days[0])}–${word(days[days.length - 1])}`
+      : days.map(word).join(', ');
+  })();
 
   const subtitle: HeaderFact[] = [
     {
@@ -867,7 +1037,19 @@ export function Schedule({ data }: { data: ScheduleData }) {
       <TopBar crumb={crumbFor(view, anchor)} />
 
       <main
-        className="main"
+        /* `sch--mo` scopes the Month revamp (§T in app.css); Day and Week are
+           untouched until their turn. */
+        className={
+          view === 'month' ? 'main sch--mo'
+          /* `sch--wk` scopes the Week revamp (§U) to the HOURS layout; the
+             Clients pivot keeps its table until its own pass. */
+          : view === 'week' && !pivoting ? 'main sch--wk'
+          /* The by-client table wears the week's chrome plus its own (§W). */
+          : view === 'week' && pivoting ? 'main sch--wk sch--cw'
+          /* `sch--dy` scopes the Day revamp (§V); the hour layout keeps its grid. */
+          : view === 'day' ? (dayList || dayOff ? 'main sch--dy sch--dy-list' : 'main sch--dy sch--dy-hrs')
+          : 'main'
+        }
         id="main-content"
         aria-busy={loadingWindow || undefined}
         style={loadingWindow ? { opacity: 0.6, transition: 'opacity 120ms' } : undefined}
@@ -875,13 +1057,20 @@ export function Schedule({ data }: { data: ScheduleData }) {
         <div className="ph sch__ph">
           <div className="ph__row">
             <div className="ph__id">
-              <h1 className="ph__t">{labelFor(view, anchor)}</h1>
+              <h1 className="ph__t">
+                {view === 'week'
+                  ? weekTitle(grid.days[0]?.at ?? anchor, now)
+                  : view === 'day'
+                    ? new Date(anchor).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
+                    : labelFor(view, anchor)}
+                {view === 'day' && grid.days[0]?.isToday && <span className="sch__tday">Today</span>}
+              </h1>
               <p className="ph__sub sch__sub">
                 {/* The separator is a SIBLING of the two facts it divides, never a
                     child of either — inside a toned span it would tint the gap
                     between two facts rather than a fact, and which of the two it
                     took would depend on the order they happened to be in. */}
-                {(pivotSubtitle ?? subtitle).map((part, i) => (
+                {(pivotSubtitle ?? monthSubtitle ?? weekSubtitle ?? daySubtitle ?? subtitle).map((part, i) => (
                   <Fragment key={part.key}>
                     {i > 0 ? <i aria-hidden="true">·</i> : null}
                     <span data-tone={part.tone}>
@@ -926,8 +1115,21 @@ export function Schedule({ data }: { data: ScheduleData }) {
         </div>
 
         <div className="body body--flush sch__body" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd}>
+          {monthSummary && <MonthStats summary={monthSummary} />}
+
           <Toolbar
             view={view}
+            /* The reference's *This month*: on the month only, where the title
+               above names the range and the toolbar has room for it. */
+            onCurrent={() => goTo(view, now)}
+            atCurrent={
+              view === 'month'
+                ? startOfMonth(anchor) === startOfMonth(now)
+                : grid.days.some((d) => d.isToday)
+            }
+            dayLayout={dayLayout}
+            onDayLayout={dayOff ? undefined : setDayLayout}
+            dayOff={dayOff}
             layout={layout}
             label={labelFor(view, anchor)}
             counts={counts}
@@ -969,6 +1171,37 @@ export function Schedule({ data }: { data: ScheduleData }) {
             than relying on a cursor — a cursor does not exist on a touch screen
             and is not announced anywhere.
           */}
+          {unlogged.length > 0 && !movingSession && (
+            <NoticeBar
+              tone="warn"
+              className="sch__unlogged"
+              icon={<span className="sch__ring" aria-hidden="true" />}
+              action={(
+                <Button href="/today" variant="secondary" size="sm">
+                  Log sessions
+                </Button>
+              )}
+            >
+              {pivoting ? (
+                /* By client, the bar counts PEOPLE as well (the reference). */
+                <>
+                  <b>
+                    {unlogged.length} past {unlogged.length === 1 ? 'session isn’t' : 'sessions aren’t'} logged yet
+                  </b>
+                  , across {unloggedClients} {unloggedClients === 1 ? 'client' : 'clients'}.
+                </>
+              ) : (
+                <>
+                  <b>
+                    {unlogged.length} {unlogged.length === 1 ? 'session' : 'sessions'} from {unloggedDays}{' '}
+                    {unlogged.length === 1 ? 'isn’t' : 'aren’t'} logged yet.
+                  </b>{' '}
+                  Pack balances update once they are.
+                </>
+              )}
+            </NoticeBar>
+          )}
+
           {movingSession && (
             <NoticeBar
               tone="accent"
@@ -1028,7 +1261,7 @@ export function Schedule({ data }: { data: ScheduleData }) {
             A trainer who has un-ticked both chips and forgotten is otherwise
             looking at an empty week in a book that is full.
           */}
-          {grid.totals.sessions === 0 && (
+          {grid.totals.sessions === 0 && !dayOff && (
             hiddenByFilter > 0 ? (
               <NoticeBar>
                 No sessions match the filters — {hiddenByFilter}{' '}
@@ -1062,11 +1295,27 @@ export function Schedule({ data }: { data: ScheduleData }) {
           )}
 
           {view === 'month' && month ? (
-            <MonthGrid
-              month={month}
-              onOpenDay={(at) => goTo('day', at)}
-              onOpenWeek={(at) => goTo('week', at)}
-            />
+            <>
+              <MonthGrid
+                month={month}
+                onOpenDay={(at) => goTo('day', at)}
+                onOpenWeek={(at) => goTo('week', at)}
+              />
+              {/* The phone's month (the owner's phone reference): tiles, and the
+                  tapped day under them. CSS shows one of the two by width. */}
+              {monthSummary && (
+                <MonthPhone
+                  key={anchor}
+                  month={month}
+                  summary={monthSummary}
+                  label={labelFor('month', anchor)}
+                  now={now}
+                  onStep={(d) => goTo('month', stepAnchor('month', anchor, d))}
+                  onOpenSession={openSessionById}
+                  onOpenDay={(at) => goTo('day', at)}
+                />
+              )}
+            </>
           ) : (
             <>
               {/*
@@ -1082,16 +1331,43 @@ export function Schedule({ data }: { data: ScheduleData }) {
               {view === 'week' && (
                 <WeekPips grid={grid} onOpenDay={(at) => goTo('day', at)} />
               )}
-              {view === 'day' && (
-                <DayAgenda
+              {/* The phone's week (the owner's phone reference): a day strip and
+                  the picked day's rows, or the week by client. CSS shows it under
+                  900px in place of WeekPips. */}
+              {view === 'week' && (
+                <WeekPhone
+                  key={anchor}
                   grid={grid}
-                  anchor={anchor}
+                  pivot={pivot}
+                  layout={layout}
+                  onLayout={setLayout}
+                  label={weekTitle(grid.days[0]?.at ?? anchor, now)}
+                  sub={pivot
+                    ? `${pivot.totals.onBook} of ${pivot.totals.clients} clients booked · ${pivot.totals.sessions} ${pivot.totals.sessions === 1 ? 'session' : 'sessions'}`
+                    : `${grid.totals.sessions} ${grid.totals.sessions === 1 ? 'session' : 'sessions'}${grid.totals.work ? ` · ${hrs(grid.totals.booked)} of ${hrs(grid.totals.work)} working hours booked` : ''}`}
                   now={now}
-                  placing={Boolean(moving)}
-                  justMovedId={pending?.sessionId ?? null}
+                  unlogged={unlogged.length}
+                  onStep={(d) => goTo('week', stepAnchor('week', anchor, d))}
                   onOpenSession={openSessionById}
                   onBook={onSlot}
-                  onGoToDay={(at) => goTo('day', at)}
+                  onCell={onCell}
+                />
+              )}
+              {/* The phone's day (the owner's phone reference): its head —
+                  ‹ date ›, the figures, Agenda · Hours. The rows are `DayBoard`
+                  (or the hour grid) in `.sch__tg`, which `.sch--dy` keeps drawn
+                  under 900px. `DayAgenda` has no caller left. */}
+              {view === 'day' && (
+                <DayPhone
+                  grid={grid}
+                  dayOff={dayOff}
+                  rates={rates}
+                  now={now}
+                  layout={dayLayout}
+                  onLayout={setDayLayout}
+                  onStep={(d) => goTo('day', stepAnchor('day', anchor, d))}
+                  onOpenSession={openSessionById}
+                  onBook={onSlot}
                 />
               )}
               {/*
@@ -1123,6 +1399,28 @@ export function Schedule({ data }: { data: ScheduleData }) {
                     onOpenSession={openSessionById}
                     onCell={onCell}
                   />
+                ) : dayOff ? (
+                  <DayOff
+                    at={anchor}
+                    hours={hours}
+                    now={now}
+                    loadDay={loadDay}
+                    onBook={() => setBooking(defaultSlot(anchor, view, now))}
+                    onOpenDay={(at) => goTo('day', at)}
+                  />
+                ) : view === 'day' ? (
+                  /* Both day layouts are the board: the agenda, or the same
+                     day on an hour track (`HourTrack`), with one side column.
+                     The week keeps `TimeGrid`. */
+                  <DayBoard
+                    grid={grid}
+                    rates={rates}
+                    now={now}
+                    hoursSet={hoursSet}
+                    layout={dayLayout}
+                    onOpenSession={openSessionById}
+                    onBook={onSlot}
+                  />
                 ) : (
                 <TimeGrid
                   grid={grid}
@@ -1130,7 +1428,7 @@ export function Schedule({ data }: { data: ScheduleData }) {
                   gymSharePercent={trainer.gymSharePercent}
                   now={now}
                   showGaps={showGaps}
-                  lane={view === 'day'}
+                  lane={false}
                   hoursSet={hoursSet}
                   justMovedId={pending?.sessionId ?? null}
                   placing={Boolean(moving)}
@@ -1148,6 +1446,13 @@ export function Schedule({ data }: { data: ScheduleData }) {
                 />
                 )}
               </div>
+              {/* The week's key at the grid's foot (the reference's placement):
+                  read once and looked up after, not a toolbar control. */}
+              {view === 'week' && !pivoting && (
+                <div className="sch__keyfoot">
+                  <ScheduleKey view={view} gaps={showGaps} pivoting={false} late={drawn.some((x) => x.late)} />
+                </div>
+              )}
             </>
           )}
         </div>
