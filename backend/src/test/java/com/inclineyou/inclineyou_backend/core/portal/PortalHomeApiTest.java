@@ -109,7 +109,7 @@ class PortalHomeApiTest {
                 .andExpect(jsonPath("$.hero.kind").value("session")).andExpect(jsonPath("$.hero.session.id").value(s.toString()))
                 .andExpect(jsonPath("$.hero.session.durationMinutes").value(60)).andExpect(jsonPath("$.hero.session.workoutName").value("Lower body A"))
                 .andExpect(jsonPath("$.hero.session.place").value("Cult Koramangala"))
-                .andExpect(jsonPath("$.hero.session.rescheduleUrl").value(org.hamcrest.Matchers.startsWith("https://wa.me/919100002501?text=Hi%20Arun%2C%20can%20we%20move%20my%20session")))
+                .andExpect(jsonPath("$.hero.session.rescheduleUrl").value(org.hamcrest.Matchers.startsWith("https://api.whatsapp.com/send?phone=919100002501&text=Hi%20Arun%2C%20can%20we%20move%20my%20session")))
                 .andExpect(jsonPath("$.hero.workout").doesNotExist()).andExpect(jsonPath("$.hero.resume").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
         assertFalse(body.contains("start"), "a booked session is never started by the client");

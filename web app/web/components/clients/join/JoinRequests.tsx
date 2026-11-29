@@ -1,4 +1,5 @@
 'use client';
+import { waSendUrl } from '@/lib/text/whatsapp-link';
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -188,5 +189,5 @@ export function tellThemUrl(phone: string, firstName: string, origin: string, ch
     `Sign in with this number to see your plan and our sessions: ${origin}/sign-in`,
   ];
   if (checkInSent) lines.push('', 'There’s a short check-in form waiting for you there — fill it in before we start.');
-  return `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(lines.join('\n'))}`;
+  return waSendUrl(phone, lines.join('\n'));
 }

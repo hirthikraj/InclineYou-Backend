@@ -1,3 +1,5 @@
+import { waSendUrl } from '@/lib/text/whatsapp-link';
+
 /**
  * HOW THE REPORT LEAVES THE BUILDING — TWO ARTEFACTS, FIVE ROUTES.
  *
@@ -71,10 +73,7 @@ export function dialable(phone: string): string {
  * the client's number still gets the message written for them.
  */
 export function whatsappUrl(r: ClientReport): string {
-  const text = encodeURIComponent(reportMessage(r));
-  return r.clientPhone
-    ? `https://wa.me/${dialable(r.clientPhone)}?text=${text}`
-    : `https://wa.me/?text=${text}`;
+  return waSendUrl(r.clientPhone ? dialable(r.clientPhone) : null, reportMessage(r));
 }
 
 export type ShareOutcome =

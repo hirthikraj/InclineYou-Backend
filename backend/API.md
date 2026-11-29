@@ -1890,7 +1890,9 @@ wire of their own: the trainer's own WORDING, and the RECORD of what was sent.
 V32.
 
 **Nothing here sends a message and nothing ever has.** The backend renders a
-draft, logs that it was drafted, and hands back a `wa.me` deep link. The trainer's
+draft, logs that it was drafted, and hands back a WhatsApp deep link,
+`https://api.whatsapp.com/send?phone=<digits>&text=<%20-encoded>` (29 Nov 2026: not `wa.me`, whose
+redirect turns every emoji into U+FFFD — `shared/util/WhatsAppLink`). The trainer's
 own WhatsApp opens with the text in the box and they press send. That is the
 right delivery for v1 rather than a compromise: it costs nothing, needs no
 Business API approval, no Meta trust tier and no template review — and a message

@@ -53,6 +53,13 @@ export function Bests({ data }: { data: ConsoleDataX }) {
   const cells = view.bests;
   const real = cells.filter((b) => b.verdict === 'record' || b.verdict === 'quiet').length;
   const loud = cells.filter((b) => b.verdict === 'record').length;
+  /* EVERY TOP SET WAS CHECKED, NOT ONLY THE ONES THAT GOT A CARD (29 Nov 2026). `bests` drops a top set below the
+     old best (verdict `none`), so a session of five honest sets under last month's peak read "0 top sets checked ·
+     Nothing logged yet". The count is every movement with a set done; the cards stay what they were. */
+  const checked = view.exercises.filter((e) => e.sets.some((s) => s.done)).length;
+  const below = checked - cells.length;
+  /* The pack tile says what the pack is now. Before done or no-show it has not moved; after, it already has. */
+  const settled = data.session?.status === 'done' || data.session?.status === 'no_show';
 
   return (
     <>
@@ -100,15 +107,16 @@ export function Bests({ data }: { data: ConsoleDataX }) {
               <Strip.Cell {...floorTime(view.minutes)} label="on the floor" />
             )}
             {data.pack ? (
-              <Strip.Cell value={data.pack.remaining} of={data.pack.total} label="pack, unchanged" />
+              <Strip.Cell value={data.pack.remaining} of={data.pack.total} label={settled ? 'pack, after this session' : 'pack, unchanged'} />
             ) : (
               <Strip.Cell value="—" label="no session pack" />
             )}
           </Strip>
 
           <h2 className="micro" style={{ margin: '14px 0 8px' }}>
-            {cells.length} top set{cells.length === 1 ? '' : 's'} checked &middot; {real} genuine
+            {checked} top set{checked === 1 ? '' : 's'} checked &middot; {real} genuine
             record{real === 1 ? '' : 's'} &middot; {loud} worth sending
+            {below > 0 && <> &middot; {below} below their best</>}
           </h2>
 
           {cells.length ? (
@@ -142,7 +150,9 @@ export function Bests({ data }: { data: ConsoleDataX }) {
             </div>
           ) : (
             <p className="small ink3">
-              Nothing logged yet, so there is nothing to check. A verdict needs a top set.
+              {checked
+                ? `No records today: every top set was below the best ${view.clientName.split(' ')[0]} has already lifted. That is the ordinary session — the numbers are in the log.`
+                : 'Nothing logged yet, so there is nothing to check. A verdict needs a top set.'}
             </p>
           )}
 

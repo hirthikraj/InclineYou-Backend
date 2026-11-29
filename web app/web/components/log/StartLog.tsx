@@ -57,6 +57,11 @@ export function StartLog({
      start*. So the screen knows the rule: before the window opens there is no button to
      press, only when it will open. The server stays the authority; this only stops the
      screen offering what it will refuse. */
+  /* A CANCELLED SESSION HAS NOTHING TO START (29 Nov 2026). This screen called one "booked, not started" and
+     offered *Start the log*, which the server refuses ("put it back on the diary first"). Say what it is, and send
+     the trainer to the booking, where *Reopen* is. */
+  const cancelled = session.status === 'cancelled' || session.status === 'canceled';
+
   const opensAt = session.scheduledAt - DAY_MS;
   const early = now < opensAt;
   const opens = new Date(opensAt);
@@ -100,7 +105,7 @@ export function StartLog({
         <PageHeader
           title={<>{clientName}
             {session.dayLabel ? <> &middot; {session.dayLabel}</> : null}</>}
-          sub={<>{stampDate(isoDay(session.scheduledAt))} {time} &middot; booked, not started</>}
+          sub={<>{stampDate(isoDay(session.scheduledAt))} {time} &middot; {cancelled ? 'cancelled' : 'booked, not started'}</>}
           crumbs={<nav className="crumbs" aria-label="Breadcrumb">
               <Link href="/programs/workouts">Workouts</Link>
               <i aria-hidden="true">/</i>
@@ -112,29 +117,41 @@ export function StartLog({
           <div className="wk2 wk2--pick" style={{ maxWidth: 1040 }}>
             <div>
               <div className="empty" style={{ minHeight: 0, padding: '34px 0 26px', alignItems: 'flex-start', textAlign: 'left' }}>
-                <p className="empty__t">Nothing logged against this session yet</p>
-                <p className="empty__b" style={{ maxWidth: '48ch' }}>
-                  The booking is there and the log is not, which is where every session sits until
-                  somebody starts it. Starting one seeds the grid from{' '}
-                  {programId
-                    ? `${clientName.split(' ')[0]}’s program`
-                    : `nothing — ${clientName.split(' ')[0]} has no live plan`}
-                  , and writes a set the moment you tick one.
-                </p>
+                {cancelled ? (
+                  <>
+                    <p className="empty__t">This session was cancelled</p>
+                    <p className="empty__b" style={{ maxWidth: '48ch' }}>
+                      A cancelled session cannot be logged. If {clientName.split(' ')[0]} trained after all,
+                      reopen it from the booking first — that puts it back on the diary, and then it can be logged.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="empty__t">Nothing logged against this session yet</p>
+                    <p className="empty__b" style={{ maxWidth: '48ch' }}>
+                      The booking is there and the log is not, which is where every session sits until
+                      somebody starts it. Starting one seeds the grid from{' '}
+                      {programId
+                        ? `${clientName.split(' ')[0]}’s program`
+                        : `nothing — ${clientName.split(' ')[0]} has no live plan`}
+                      , and writes a set the moment you tick one.
+                    </p>
+                  </>
+                )}
               </div>
 
-              {early && (
+              {early && !cancelled && (
                 <Message className="slog__early">{tooEarly}</Message>
               )}
 
               <div className="row" style={{ gap: 9, flexWrap: 'wrap' }}>
-                {!early && (
+                {!early && !cancelled && (
                   <Button variant="primary" size="lg" disabled={busy} onClick={begin}>
                     <Play size={16} /> {busy ? 'Starting…' : 'Start the log'}
                   </Button>
                 )}
-                <Button href={`/sessions/${session.id}`} variant="secondary" size="lg">
-                  The booking
+                <Button href={`/sessions/${session.id}`} variant={cancelled ? 'primary' : 'secondary'} size="lg">
+                  {cancelled ? 'The booking · Reopen' : 'The booking'}
                 </Button>
               </div>
 

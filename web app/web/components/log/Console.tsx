@@ -973,7 +973,8 @@ export function Console({ data }: { data: ConsoleDataX }) {
               <Strip.Cell
                 value={data.pack.remaining}
                 of={data.pack.total}
-                label="pack, unchanged"
+                /* After done or no-show the pack has already moved (29 Nov 2026) — "unchanged" was only true before. */
+                label={data.session?.status === 'done' || data.session?.status === 'no_show' ? 'pack, after this session' : 'pack, unchanged'}
               />
             ) : (
               <Strip.Cell value="—" label="no session pack" />

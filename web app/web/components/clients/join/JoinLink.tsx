@@ -1,4 +1,5 @@
 'use client';
+import { waSendUrl } from '@/lib/text/whatsapp-link';
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -210,7 +211,7 @@ export function JoinLink({ data }: { data: JoinLinkData }) {
                 {saved.exists ? (
                   <div className="jl-share">
                     <Button size="sm" variant="secondary" icon={<ExternalLink size={15} />} href={url} target="_blank" rel="noopener noreferrer">Preview</Button>
-                    <Button size="sm" variant="secondary" icon={<WhatsApp size={15} />} href={`https://wa.me/?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer">
+                    <Button size="sm" variant="secondary" icon={<WhatsApp size={15} />} href={waSendUrl(null, waText)} target="_blank" rel="noopener noreferrer">
                       Share on WhatsApp
                     </Button>
                     <Button size="sm" variant="secondary" icon={<Instagram size={15} />} onClick={() => copy('bio', bio)}>

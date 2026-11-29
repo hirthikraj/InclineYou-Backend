@@ -4,7 +4,7 @@ import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { markDone, markNoShow } from '@/lib/schedule/actions';
+import { markDone, markNoShow, reopenSession } from '@/lib/schedule/actions';
 
 import type {
   SessionDetailData,
@@ -58,6 +58,7 @@ import { Why } from '@/web-components/ui/Why';
 
 const DONE = new Set(['done', 'completed']);
 const NO_SHOW = new Set(['no_show', 'noshow']);
+const CANCELLED = new Set(['cancelled', 'canceled']);
 
 /* ─────────────────────────────────────────────────────── the status ── */
 
@@ -80,12 +81,13 @@ const NO_SHOW = new Set(['no_show', 'noshow']);
  * decorating it: accent for a thing that is going to happen, `ok` for one that
  * did, `danger` for one that did not, `warn` for one nobody has answered for.
  */
-type SessionState = 'upcoming' | 'done' | 'no_show' | 'unmarked';
+type SessionState = 'upcoming' | 'done' | 'no_show' | 'cancelled' | 'unmarked';
 
 const STATE_CHIP: Record<SessionState, { label: string; cls: string }> = {
   upcoming: { label: 'Upcoming', cls: 'tag--acc' },
   done: { label: 'Done', cls: 'tag--ok' },
   no_show: { label: 'No-show', cls: 'tag--danger' },
+  cancelled: { label: 'Cancelled', cls: 'tag--info' },
   unmarked: { label: 'Not marked', cls: 'tag--warn' },
 };
 
@@ -98,6 +100,9 @@ function stateOf(data: SessionDetailData): SessionState {
   const { session } = data;
   if (DONE.has(session.status)) return 'done';
   if (NO_SHOW.has(session.status)) return 'no_show';
+  /* Before the clock, like done and no-show (29 Nov 2026). Without it a cancelled session read *Upcoming* with
+     *Log this session* until its time, then *Not marked* — the chip that means money nobody charged. */
+  if (CANCELLED.has(session.status)) return 'cancelled';
   if (!session.hasLog && session.scheduledAt >= data.now) return 'upcoming';
   return 'unmarked';
 }
@@ -1220,13 +1225,42 @@ function MarkButtons({ bookingId }: { bookingId: string }) {
   );
 }
 
+/**
+ * PUT A CANCELLED SESSION BACK (29 Nov 2026). *Reopen* lived only on the receipt toast the cancel left behind, so once
+ * it faded nothing in the product could undo a cancel — while the log console told the trainer to "put it back on the
+ * diary first". The same `POST /v1/sessions/{id}/reopen` as that toast.
+ */
+function ReopenButton({ bookingId }: { bookingId: string }) {
+  const router = useRouter();
+  const [state, setState] = useState<'idle' | 'working' | string>('idle');
+  const reopen = async () => {
+    setState('working');
+    const r = await reopenSession(bookingId);
+    if (!r.ok) {
+      setState(r.message ?? 'That did not go through.');
+      return;
+    }
+    router.refresh();
+  };
+  const busy = state === 'working';
+  return (
+    <div className="sesh__mark">
+      <Button variant="primary" size="sm" loading={busy} disabled={busy} onClick={() => void reopen()}>
+        Reopen · back on the diary
+      </Button>
+      {state !== 'idle' && !busy && <p className="small sesh__markerr" role="alert">{state}</p>}
+    </div>
+  );
+}
+
 function WorkoutLogView({ data }: { data: SessionDetailData }) {
   const { session, workout, plan } = data;
   const isDone = DONE.has(session.status);
   const isNoShow = NO_SHOW.has(session.status);
   /* A booking whose time has passed and which nobody closed. The log may be
      full; the money side is not settled until somebody says so. */
-  const unmarked = session.bookingId !== null && !isDone && !isNoShow;
+  const isCancelled = CANCELLED.has(session.status);
+  const unmarked = session.bookingId !== null && !isDone && !isNoShow && !isCancelled;
 
   const cards = orderedCards(plan, workout?.exercises ?? []);
 
@@ -1323,6 +1357,17 @@ function WorkoutLogView({ data }: { data: SessionDetailData }) {
           Full width, ABOVE the two columns, and that is deliberate: this is the
           one thing on the page that is wrong and needs a person, and a callout
           inside a column is a callout somebody scrolls past. */}
+      {isCancelled && (
+        <Why heading="Cancelled" className="sesh__alarm">
+          <p>
+            This session was cancelled. It stays in the diary, cost {session.clientName.split(' ')[0]} nothing, and
+            cannot be logged. If they trained after all, reopen it: it goes back on the diary as booked, and from
+            there it can be logged and marked done.
+          </p>
+          {session.bookingId && <ReopenButton bookingId={session.bookingId} />}
+        </Why>
+      )}
+
       {unmarked && (
         <Why heading="Not marked" tone="warn" className="sesh__alarm">
           <p>
@@ -1538,13 +1583,16 @@ export function SessionDetail({ data }: { data: SessionDetailData }) {
               {/* Lime only where logging IS the next thing: a session still to come. A
                   finished one has no next step, a no-show's is the message to the
                   client, and an unmarked one's is *Done* in the alarm below. */}
-              <Button
-                href={`/sessions/${data.routeId}/log`}
-                variant={isUpcoming ? 'primary' : 'secondary'}
-                size="sm"
-              >
-                {session.hasLog ? 'Open the log' : 'Log this session'}
-              </Button>
+              {/* A cancelled session cannot be logged (the server refuses); its way back is *Reopen*, below. */}
+              {state !== 'cancelled' && (
+                <Button
+                  href={`/sessions/${data.routeId}/log`}
+                  variant={isUpcoming ? 'primary' : 'secondary'}
+                  size="sm"
+                >
+                  {session.hasLog ? 'Open the log' : 'Log this session'}
+                </Button>
+              )}
             </div>
           </div>
         </div>

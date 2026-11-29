@@ -1,3 +1,4 @@
+import { waSendUrl } from '@/lib/text/whatsapp-link';
 import { rupees } from '@/lib/today/time';
 import type { GymStatement } from './types';
 
@@ -6,8 +7,8 @@ import type { GymStatement } from './types';
  * send the gym"; `release/business-module-plan.html` Phase 2, "share").
  *
  * The printed card is the PDF; this is the same month in a few lines, sent from the
- * trainer's own number — the product's rule for every message (a `wa.me` link the
- * trainer reviews and sends, nothing sent for them). Number-less `wa.me/?text=`,
+ * trainer's own number — the product's rule for every message (a WhatsApp link the
+ * trainer reviews and sends, nothing sent for them). Number-less (`waSendUrl(null, …)`),
  * because the product holds no number for a gym's manager: WhatsApp's own chooser
  * picks the chat, which is usually the gym's group anyway.
  *
@@ -61,5 +62,5 @@ export function signedRupees(amount: number): string {
 }
 
 export function gymStatementWhatsApp(i: StatementMessageInput): string {
-  return `https://wa.me/?text=${encodeURIComponent(gymStatementMessage(i))}`;
+  return waSendUrl(null, gymStatementMessage(i));
 }

@@ -40,7 +40,7 @@ public class PortalPlanService {
         String zoneId = PortalHomeService.text(wall.path("my_details"), "timezone");
         ZoneId zone = PortalHomeService.zone(zoneId == null ? PortalHomeService.DEFAULT_ZONE : zoneId);
         String gym = PortalHomeService.text(trainer, "gym_name");
-        String wa = PortalHomeService.whatsapp(PortalHomeService.text(trainer, "phone"));
+        String wa = PortalHomeService.text(trainer, "phone");
         String trainerName = PortalHomeService.text(trainer, "name");
         Instant now = Instant.now();
 
