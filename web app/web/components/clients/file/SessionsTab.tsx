@@ -220,8 +220,8 @@ function cellFor(column: SessionColumn, r: SessionTableRow, showPlan: boolean): 
 
 /**
  * *Done* and *No-show* on an unmarked row. `POST /v1/sessions/{id}/done` charges the pack under a row
- * lock; `no-show` charges too (the diary's own button sends `true`, and the session screen is where a
- * trainer says otherwise). Neither is a one-way door: the receipt carries *Undo*, which is
+ * lock; `No-show · −1` charges too and `No-show · free` does not (29 Nov 2026, F-11: the free one was only
+ * in the schedule's panel, which a past session never opens). Neither is a one-way door: the receipt carries *Undo*, which is
  * `reopenSession` — the charge is reversed, never deleted.
  */
 function MarkButtons({ row }: { row: SessionTableRow }) {
@@ -229,9 +229,11 @@ function MarkButtons({ row }: { row: SessionTableRow }) {
   const { show } = useToast();
   const [pending, start] = useTransition();
 
-  const run = (kind: 'done' | 'no-show') =>
+  const run = (kind: 'done' | 'no-show' | 'free-no-show') =>
     start(async () => {
-      const res = kind === 'done' ? await markDone(row.id) : await markNoShow({ id: row.id, costsASession: true });
+      const res = kind === 'done'
+        ? await markDone(row.id)
+        : await markNoShow({ id: row.id, costsASession: kind === 'no-show' });
       if (!res.ok) {
         show({ tone: 'danger', title: <>Could not mark it</>, body: res.message });
         return;
@@ -259,7 +261,10 @@ function MarkButtons({ row }: { row: SessionTableRow }) {
         Done
       </Button>
       <Button variant="ghost" size="sm" disabled={pending} onClick={() => run('no-show')}>
-        No-show
+        No-show · −1
+      </Button>
+      <Button variant="ghost" size="sm" disabled={pending} onClick={() => run('free-no-show')}>
+        No-show · free
       </Button>
     </span>
   );

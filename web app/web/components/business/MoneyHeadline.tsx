@@ -66,7 +66,9 @@ export function MoneyHeadline({
       <Stat
         label="Collected this month"
         value={rupees(month.total.collected)}
-        detail={`${month.total.paymentsCount} payment${month.total.paymentsCount === 1 ? '' : 's'}`}
+        /* Collected is gross, by the summary's own definition; a refund is money given back and is its own
+           figure (`refunded`). It was nowhere on this page, so ₹6,000 in and ₹4,500 back read as ₹6,000 kept. */
+        detail={`${month.total.paymentsCount} payment${month.total.paymentsCount === 1 ? '' : 's'}${month.total.refunded > 0 ? ` · ${rupees(month.total.refunded)} refunded` : ''}`}
         href="/business/payments"
       />
       {gymOwes !== null && (

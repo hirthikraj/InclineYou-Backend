@@ -934,6 +934,11 @@ module); this is the trainer's.
 > screens read (decided 23 Sep 2026). `dueAt` also accepts a bare `YYYY-MM-DD`,
 > read as midnight IST.
 
+> **Reading bounds on every measurement** (catalogue, assessment detail, portal assessment): `min` / `minInclusive`
+> (V28) and, since 29 Nov 2026, **`max`** — an inclusive ceiling, `100` for a percentage (`body_fat`), `null`
+> otherwise, meaning "below 100,000". Additive; a reading over `max` is `400 VALIDATION` ("must be above 0 and at most
+> 100"). `AssessmentCatalogue.boundOf` is the rule; `assessment_readings_valid` (V28) keeps the looser ceiling.
+
 **Status is derived on the server and never stored:** `done` once completed;
 else `booked` while unsent; else `missed` once `dueAt` has passed; otherwise
 `waiting`. `unread` is `status == done && readAt == null` and false in every other

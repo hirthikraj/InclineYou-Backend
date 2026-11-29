@@ -98,7 +98,8 @@ export function AssignPanel({
   onClose: () => void;
   onAssign: (input: {
     clientId: string;
-    startDate: number | null;
+    /** `yyyy-MM-dd`, the day the trainer picked, sent as-is (F-10: never through an instant). */
+    startDate: string | null;
     schedule: ScheduleEntryPayload[];
   }) => void;
   busy: boolean;
@@ -107,7 +108,8 @@ export function AssignPanel({
   const [query, setQuery] = useState('');
   const initial = clients.find(c => c.id === initialClientId) ?? null;
   const [clientId, setClientId] = useState<string | null>(initial?.id ?? null);
-  const [start, setStart] = useState(() => new Date().toISOString().slice(0, 10));
+  /* Today in the trainer's own zone — `toISOString()` is UTC, which before 05:30 in India is still yesterday (F-10). */
+  const [start, setStart] = useState(() => new Date().toLocaleDateString('en-CA'));
 
   /* Seeded at 06:00 on the pattern a trainer would have typed — see PATTERNS
      at the foot of this file. A seed they change, rather than a blank grid they
@@ -405,7 +407,7 @@ export function AssignPanel({
           onClick={() =>
             onAssign({
               clientId: clientId!,
-              startDate: start ? new Date(`${start}T00:00:00`).getTime() : null,
+              startDate: start || null,
               /* Empty = in order: `postApply` writes no week and only applies. */
               schedule: fixed
                 ? days.map(day => ({

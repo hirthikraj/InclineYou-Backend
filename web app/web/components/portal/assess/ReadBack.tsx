@@ -80,8 +80,8 @@ export function ReadBack({ a }: { a: AssessDetailWire }) {
           <Card key={h.key}>
             <Card.Head title={`${m?.label ?? h.key} over time`} level={3} />
             <Card.Body>
-              <TrendChart values={h.points.map((p) => p.value)} label={`${m?.label ?? h.key} across your assessments`} from={day(new Date(h.points[0].at).toISOString().slice(0, 10))}
-                to={day(new Date(h.points[h.points.length - 1].at).toISOString().slice(0, 10))} markIndex="last" unit={m?.unit || undefined}
+              <TrendChart values={h.points.map((p) => p.value)} label={`${m?.label ?? h.key} across your assessments`} from={day(new Date(h.points[0].at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))}
+                to={day(new Date(h.points[h.points.length - 1].at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))} markIndex="last" unit={m?.unit || undefined}
                 /* Figures on the side (25 Nov 2026): a line between two dates said the weight moved and not by how much. */
                 yAxis />
             </Card.Body>

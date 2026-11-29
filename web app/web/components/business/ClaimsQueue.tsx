@@ -287,7 +287,11 @@ function DeclineSheet({ claim, onClose, onDone, onUndone }: {
           </>
         }
       >
-        <p className="small">{rupees(Number(claim.amount))} stays owed. {claim.clientName} sees that you haven’t received it yet.</p>
+        {/* An advance (no pack yet) was never owed, so "stays owed" was untrue for it (29 Nov 2026). */}
+        <p className="small">
+          {claim.packageId ? <>{rupees(Number(claim.amount))} stays owed. </> : null}
+          {claim.clientName} sees that you haven’t received it yet.
+        </p>
         <TextField id="clq-reason" label={<>Tell them why <span className="ink3">· optional</span></>} className="mt3" value={reason}
           maxLength={280} placeholder="Not in my account yet — can you send the screenshot?" onChange={(e) => setReason(e.target.value)} />
         {error && <div className="msg msg--err mt3"><span>{error}</span></div>}

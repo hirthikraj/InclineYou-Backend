@@ -93,7 +93,8 @@ public class PortalAssessmentService {
         boolean done = row.done();
 
         var asked = new PortalAssessment.Asked(measurements.stream().map(m -> new PortalAssessment.Measurement(m.key(), m.label(), m.group(), m.unit(), true,
-                AssessmentCatalogue.boundOf(m.key()).min(), AssessmentCatalogue.boundOf(m.key()).minInclusive())).toList(),
+                AssessmentCatalogue.boundOf(m.key()).min(), AssessmentCatalogue.boundOf(m.key()).minInclusive(),
+                AssessmentCatalogue.boundOf(m.key()).max())).toList(),
                 form.questions());
         var rawReadings = new HashMap<>(AssessmentJson.plainMap(row.readings()));
         if (hideWeight) rawReadings.remove("weight");

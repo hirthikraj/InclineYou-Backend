@@ -125,7 +125,12 @@ export function Overview({ data, claims = null, gymOwes = null }: { data: Overvi
     return () => { cancelled = true; };
   }, [wanted, loaded.key, period]);
 
-  const summary = loaded.summary;
+  /* The CURRENT month always reads the server's latest copy (29 Nov 2026, F-13). `loaded` is seeded once from
+     `data.period`, so after a write on this page — confirming a claim — `router.refresh()` brought a new
+     `data.period` that this state never saw: the headline tile (which reads `data.period`) said ₹94,600 while
+     *Your take-home* beside it still said ₹88,600. Only a picked, other period lives in state. */
+  const currentKey = summaryQuery(currentMonth(data.now));
+  const summary = loaded.key === currentKey ? data.period : loaded.summary;
   const stale = wanted !== loaded.key && !failed;
 
   /* A client who says they've paid is asked about in *To confirm*, not chased in *Needs you* (V50). */
@@ -430,7 +435,9 @@ function ActionRow({
  * A `Timeline` and not a table, because the answer to *what happened* is an
  * order, not a set of columns.
  */
-/** A pack started and paid for on the same day by the same client is one event, not two. */
+/** A pack started and paid for on the same day by the same client is one event, not two — and only when the payment
+ *  is ON that pack (29 Nov 2026, F-12): a single session sold beside an earlier pack's payment read
+ *  "started Single session · paid ₹6,000", the ₹6,000 being the other pack's. */
 function mergeEvents(items: ActivityLine[]): Array<ActivityLine & { paid?: number }> {
   const out: Array<ActivityLine & { paid?: number }> = [];
   const day = (at: number) => new Date(at).toDateString();
@@ -440,6 +447,7 @@ function mergeEvents(items: ActivityLine[]): Array<ActivityLine & { paid?: numbe
       prev &&
       prev.clientId === it.clientId &&
       day(prev.at) === day(it.at) &&
+      prev.packageId === it.packageId &&
       ((prev.kind === 'sold' && it.kind === 'paid') || (prev.kind === 'paid' && it.kind === 'sold'));
     if (pair) {
       const sold = prev.kind === 'sold' ? prev : it;
@@ -639,7 +647,8 @@ function WhereFrom({
                so the three numbers on the tile could not be made to add up: one
                was money in, one was money sold. The gym's cut OF BILLED is stated
                where billed is — under the collection rate. */
-            detail={<>Collected {rupees(t.collected)}, less the gym&#8217;s {rupees(Math.max(0, t.collected - t.takeHome))}</>}
+            /* Take-home is net of refunds (F-13), so the gym's part is what is left after both come off. */
+            detail={<>Collected {rupees(t.collected)}, less the gym&#8217;s {rupees(Math.max(0, t.collected - t.refunded - t.takeHome))}{t.refunded > 0 ? <> and {rupees(t.refunded)} refunded</> : null}</>}
           />
         )}
         <Stat

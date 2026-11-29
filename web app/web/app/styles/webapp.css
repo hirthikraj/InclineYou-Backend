@@ -2572,8 +2572,11 @@ select.ctl{appearance:none;cursor:pointer;
 @starting-style{ .abar{transform:translateY(100%)} }
 @media (prefers-reduced-motion:reduce){ .abar{transition:none} }
 
-.abar--accent{border-top-color:var(--tx-accent);background:var(--tx-accent-soft)}
-.abar--ok{border-top-color:var(--tx-ok);background:var(--tx-ok-soft)}
+/* The tint is LAYERED over the surface, never in place of it (29 Nov 2026, F-8). In dark mode the soft tones are
+   12% alpha, and a fixed bar painted with one alone showed the page through it — on the phone log the rest timer's
+   1:44 sat on top of last week's numbers scrolling underneath. */
+.abar--accent{border-top-color:var(--tx-accent);background:linear-gradient(var(--tx-accent-soft),var(--tx-accent-soft)),var(--tx-surface)}
+.abar--ok{border-top-color:var(--tx-ok);background:linear-gradient(var(--tx-ok-soft),var(--tx-ok-soft)),var(--tx-surface)}
 
 /* The lead: an icon and one figure, read at arm's length. The figure is mono
    and tabular so a clock counting down does not shuffle its own digits
@@ -5166,6 +5169,10 @@ button.ev--late{border-left-color:var(--tx-warn)}
   /* the region is a hit-testing hole; only the cards in it are not */
   pointer-events:none}
 .toasts>*{pointer-events:auto}
+/* With a dock panel open the stack moves off it (29 Nov 2026): at right:20px a 340px toast sat on the 380px dock's
+   footer, and the first press of *Assign to …* landed on the "Copied" toast instead. Desk widths only — below 900px
+   the dock is a sheet and the stack already sits above the tab bar. */
+@media (min-width:901px){ body:has(.dock) .toasts{right:calc(380px + 20px)} }
 .toast{
   --i:0;             /* depth in the deck. The host counts LIVE cards only,
                         so a leaving one stops holding a slot immediately */

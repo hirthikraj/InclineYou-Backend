@@ -1064,7 +1064,7 @@ export function Builder({
 
   async function onAssign(input: {
     clientId: string;
-    startDate: number | null;
+    startDate: string | null;
     schedule: { day: number; weekday: number; time: string }[];
   }) {
     setAssignBusy(true);

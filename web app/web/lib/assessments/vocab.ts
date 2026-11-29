@@ -118,6 +118,8 @@ export interface MeasurementWire {
   /** The lowest reading it accepts (V28); absent from an older backend, which means above 0. */
   min?: number;
   minInclusive?: boolean;
+  /** Inclusive ceiling where there is one (100 for a percentage); absent or null = below 100,000. */
+  max?: number | null;
 }
 
 export interface CatalogWire {

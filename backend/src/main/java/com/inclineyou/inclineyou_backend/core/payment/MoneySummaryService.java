@@ -44,7 +44,9 @@ import java.util.UUID;
  * transaction, so one connection. It was seven statements on seven connections.
  *
  * <p>{@code takeHome} is collected less the gym's part of gym-desk payments
- * ({@code payment_trainer_share}); without a gym it equals {@code collected}.
+ * ({@code payment_trainer_share}) and less what was REFUNDED in the month (29 Nov 2026, F-13): it is what the trainer
+ * kept. It used to stop at the gym's part, so ₹6,000 in and ₹4,500 given back read as ₹6,000 to you. Without a gym and
+ * without refunds it equals {@code collected}, which stays gross — the payments list adds up to it.
  */
 @Service
 @RequiredArgsConstructor
@@ -127,7 +129,7 @@ public class MoneySummaryService {
             }
             out.add(new SummaryMonth(m.toString(), money(a.billed), money(a.collected), money(a.gymCut),
                     money(a.billed.subtract(a.gymCut)), money(a.writtenOff), money(a.refunded),
-                    a.sold, a.payments, money(a.takeHome)));
+                    a.sold, a.payments, money(a.takeHome.subtract(a.refunded))));
             sum.billed = sum.billed.add(a.billed);
             sum.gymCut = sum.gymCut.add(a.gymCut);
             sum.collected = sum.collected.add(a.collected);
@@ -135,7 +137,7 @@ public class MoneySummaryService {
             sum.refunded = sum.refunded.add(a.refunded);
             sum.sold += a.sold;
             sum.payments += a.payments;
-            sum.takeHome = sum.takeHome.add(a.takeHome);
+            sum.takeHome = sum.takeHome.add(a.takeHome.subtract(a.refunded));
         }
         Double trend = billedBefore.signum() == 0 ? null
                 : sum.billed.subtract(billedBefore).multiply(BigDecimal.valueOf(100))

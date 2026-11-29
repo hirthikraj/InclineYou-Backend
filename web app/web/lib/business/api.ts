@@ -286,7 +286,7 @@ export async function getOverview(): Promise<{ data: OverviewData; setupComplete
       activity: (activity.items ?? []).map((a, i) => ({
         id: `${a.kind}:${a.packageId}:${a.at}:${i}`,
         kind: a.kind, at: a.at, clientId: a.clientId, clientName: clientLabel(a.clientName), clientDeleted: a.clientName == null,
-        amount: n(a.amount), packageName: a.packageName,
+        amount: n(a.amount), packageId: a.packageId, packageName: a.packageName,
       })),
       packages: packages.map((p) => ({
         id: p.id, clientId: p.clientId, name: p.name, service: p.service,

@@ -31,7 +31,7 @@ public final class PortalAssessment {
     /** {@code optional} is always true: every measurement may be skipped. */
     /** {@code min} / {@code minInclusive}: the lowest reading it accepts, from the catalogue; every reading is below 100,000. */
     public record Measurement(String key, String label, String group, String unit, boolean optional,
-                              java.math.BigDecimal min, boolean minInclusive) {}
+                              java.math.BigDecimal min, boolean minInclusive, java.math.BigDecimal max) {}
 
     public record Asked(List<Measurement> measurements, List<AssessmentCatalogue.Question> questions) {}
 

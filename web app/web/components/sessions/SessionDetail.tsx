@@ -1202,9 +1202,11 @@ function UpcomingView({ data }: { data: SessionDetailData }) {
 function MarkButtons({ bookingId }: { bookingId: string }) {
   const router = useRouter();
   const [state, setState] = useState<'idle' | 'working' | string>('idle');
-  const answer = async (came: boolean) => {
+  /* `charge` only matters for a no-show. The free one (29 Nov 2026) is the late cancel a trainer forgives: it existed
+     only in the schedule's panel, which a past session never opens, so from here a no-show could only cost a session. */
+  const answer = async (came: boolean, charge = true) => {
     setState('working');
-    const r = came ? await markDone(bookingId) : await markNoShow({ id: bookingId, costsASession: true });
+    const r = came ? await markDone(bookingId) : await markNoShow({ id: bookingId, costsASession: charge });
     if (!r.ok) {
       setState(r.message ?? 'That did not go through.');
       return;
@@ -1220,17 +1222,20 @@ function MarkButtons({ bookingId }: { bookingId: string }) {
       <Button variant="secondary" size="sm" disabled={busy} onClick={() => void answer(false)}>
         No-show · −1
       </Button>
+      <Button variant="ghost" size="sm" disabled={busy} onClick={() => void answer(false, false)}>
+        No-show · no charge
+      </Button>
       {state !== 'idle' && !busy && <p className="small sesh__markerr" role="alert">{state}</p>}
     </div>
   );
 }
 
 /**
- * PUT A CANCELLED SESSION BACK (29 Nov 2026). *Reopen* lived only on the receipt toast the cancel left behind, so once
+ * TAKE BACK A CANCEL, A NO-SHOW OR A DONE (29 Nov 2026; no-show and done added the same evening, F-11). *Reopen* lived only on the receipt toast the cancel left behind, so once
  * it faded nothing in the product could undo a cancel — while the log console told the trainer to "put it back on the
  * diary first". The same `POST /v1/sessions/{id}/reopen` as that toast.
  */
-function ReopenButton({ bookingId }: { bookingId: string }) {
+function ReopenButton({ bookingId, label = 'Reopen · back on the diary' }: { bookingId: string; label?: string }) {
   const router = useRouter();
   const [state, setState] = useState<'idle' | 'working' | string>('idle');
   const reopen = async () => {
@@ -1246,7 +1251,7 @@ function ReopenButton({ bookingId }: { bookingId: string }) {
   return (
     <div className="sesh__mark">
       <Button variant="primary" size="sm" loading={busy} disabled={busy} onClick={() => void reopen()}>
-        Reopen · back on the diary
+        {label}
       </Button>
       {state !== 'idle' && !busy && <p className="small sesh__markerr" role="alert">{state}</p>}
     </div>
@@ -1419,12 +1424,28 @@ function WorkoutLogView({ data }: { data: SessionDetailData }) {
                   className="btn btn--sm btn--secondary"
                 />
               </div>
+              {/* A mis-tapped no-show cost the client a session with no way back once its toast had gone: the
+                  grid does not draw a no-show, and this page offered only *Check in* (F-11). Reopen reverses the
+                  charge and puts the booking back as unmarked, where *No-show · no charge* is one tap. */}
+              {session.bookingId && (
+                <div style={{ marginTop: 12 }}>
+                  <p className="small ink3">Marked by mistake, or want to waive it? Reopen it — the session goes back on {session.clientName.split(' ')[0]}&rsquo;s pack.</p>
+                  <ReopenButton bookingId={session.bookingId} label="Reopen · take the no-show back" />
+                </div>
+              )}
             </Card>
           )}
 
-          {isDone && !workout && (
+          {isDone && (
             <Card>
-              <p className="small">Session marked done — no workout log was created.</p>
+              {!workout && <p className="small">Session marked done — no workout log was created.</p>}
+              {/* Done charges the pack too, and was just as final once its toast had gone (F-11). The log is kept. */}
+              {session.bookingId && (
+                <div style={{ marginTop: workout ? 0 : 12 }}>
+                  <p className="small ink3">Marked done by mistake? Reopen it — the charge goes back on the pack and the log is kept.</p>
+                  <ReopenButton bookingId={session.bookingId} label="Reopen · not done" />
+                </div>
+              )}
             </Card>
           )}
 
@@ -1453,7 +1474,8 @@ function WorkoutLogView({ data }: { data: SessionDetailData }) {
               saying "a swap or a call made on the floor" — the explanation for a skipped
               movement in a session that HAPPENED, five times over one that did not. The
               upcoming view's table says what was planned in one block. */}
-          {!workout && plan && (isNoShow || unmarked) ? (
+          {/* …and a CANCELLED one (29 Nov 2026, F-6), which reached the cards and read "a call made on the floor". */}
+          {!workout && plan && (isNoShow || unmarked || isCancelled) ? (
             <PlanTable
               plan={plan}
               clientId={session.clientId}

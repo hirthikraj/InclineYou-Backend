@@ -57,7 +57,7 @@ public class AssessmentService {
                         .map(m -> {
                             var b = AssessmentCatalogue.boundOf(m.key());
                             return new Catalog.CatalogMeasurement(m.key(), m.label(), m.group(), m.unit(), m.metric() != null,
-                                    b.min(), b.minInclusive());
+                                    b.min(), b.minInclusive(), b.max());
                         })
                         .toList(),
                 AssessmentCatalogue.QUESTIONS);

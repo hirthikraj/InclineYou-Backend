@@ -127,6 +127,8 @@ export interface OverviewActivity {
   /** See `LedgerRow.clientDeleted`. */
   clientDeleted: boolean;
   amount: number;
+  /** The sale's package, or the package a payment is on — what pairs a sale with its own payment (F-12). */
+  packageId: string;
   packageName: string;
 }
 

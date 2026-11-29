@@ -113,8 +113,11 @@ export function HeaderDetail({
   /* Owed is amber until it is LATE and red only then — the card below already drew it
      that way, and a header that is red for money that is not yet due is the one alarm on
      the screen that is not about anything. */
+  /* By calendar DAY (29 Nov 2026): `new Date('2026-11-29')` is midnight UTC, 05:30 in India, so from then on the due
+     date itself read *Overdue* in red while the card below said "due today". Due today is not late. */
+  const today = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const late = packages.some(
-    (p) => num(p.amountDue) > 0 && p.dueDate !== null && new Date(p.dueDate).getTime() < now,
+    (p) => num(p.amountDue) > 0 && p.dueDate !== null && p.dueDate.slice(0, 10) < today,
   );
   /*
    * ── A PACK WITH NO COUNT IS NOT THE ABSENCE OF A PACK ──────────────────────

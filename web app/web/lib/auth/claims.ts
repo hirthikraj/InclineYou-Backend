@@ -125,7 +125,10 @@ export function readClaims(token: string | null, roleHint?: string | null): Sess
  */
 export function formatPhone(digits: string | null): string | null {
   if (!digits) return null;
-  const d = digits.replace(/\D/g, '');
+  /* The token's claim is E.164 (`+919000000132`), twelve digits with the country code — which came out as
+     "+91 919000000132" (29 Nov 2026). Ten digits after an Indian 91 are a ten-digit number. */
+  const all = digits.replace(/\D/g, '');
+  const d = all.length === 12 && all.startsWith('91') ? all.slice(2) : all;
   if (d.length !== 10) return d ? `+91 ${d}` : null;
   return `+91 ${d.slice(0, 5)} ${d.slice(5)}`;
 }

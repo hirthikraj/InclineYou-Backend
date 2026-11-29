@@ -8,7 +8,6 @@ import { SETUP_STEPS } from '@/lib/setup/steps';
 import {
   IconChevronRight,
   IconDumbbell,
-  IconUsers,
   IconWarn,
 } from './Icons';
 import { TrustLine } from './TrustLine';
@@ -90,10 +89,13 @@ export function UnknownNumber({
         26px at 320px, where this one is the longest of the auth set. The clamp
         is 26px at any width the desk ever sees, so nothing moves above 520px.
       */}
-      <h2 className="stp__hd">We don’t know this number yet</h2>
+      {/* NO "WHICH ARE YOU?" (29 Nov 2026, F-7). The entry rule of 10 Oct: one login for everyone, routed by the
+          number, and it never asks trainer or client — a number nobody has seen opens a trainer account. A client
+          never needs this screen: they arrive by their trainer's invite link, which goes to the invite page. */}
+      <h2 className="stp__hd">New to InclineYou?</h2>
       <p className="stp__sub" style={{ marginTop: 8 }}>
-        {phone ? <>{phone} isn’t on InclineYou.</> : <>That number isn’t on InclineYou.</>} Which
-        are you?
+        {phone ? <>{phone} isn’t on InclineYou yet.</> : <>That number isn’t on InclineYou yet.</>} Set up
+        your trainer account to start.
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginTop: 24 }}>
@@ -106,7 +108,7 @@ export function UnknownNumber({
         */}
         <Exit
           icon={<IconDumbbell size={20} />}
-          title="I’m a trainer"
+          title="Set up my trainer account"
           /* Derived from SETUP_STEPS rather than typed, so the promise cannot
              drift from the flow. The design says "8 questions" and the array is
              the reason it is eight. */
@@ -115,13 +117,6 @@ export function UnknownNumber({
           onClick={beTrainer}
           disabled={pending}
           busy={pending}
-        />
-        <Exit
-          icon={<IconUsers size={20} />}
-          title="I train with somebody"
-          body="Your trainer adds you — we’ll show you how"
-          onClick={() => setHowOpen(true)}
-          disabled={pending}
         />
       </div>
 
@@ -177,8 +172,16 @@ export function UnknownNumber({
         Use a different number
       </Button>
 
+      {/* The client case, said rather than offered as a choice. */}
+      <p className="small" style={{ marginTop: 14, color: 'var(--tx-ink-3)' }}>
+        Training with someone? You don’t need an account — your trainer sends you an invite link on WhatsApp.{' '}
+        <Button variant="ghost" size="sm" onClick={() => setHowOpen(true)} disabled={pending}>
+          How it works
+        </Button>
+      </p>
+
       <TrustLine>
-        This question comes <b>after</b> the code, never before. Telling you which numbers exist
+        This screen comes <b>after</b> the code, never before. Telling you which numbers exist
         before you have proved you own one would hand anybody the customer list.
       </TrustLine>
 

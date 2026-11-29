@@ -49,10 +49,10 @@ public record AssessmentDetail(
      * 100,000.
      */
     public record AskedMeasurement(String key, String label, String group, String unit,
-                                   java.math.BigDecimal min, boolean minInclusive) {
+                                   java.math.BigDecimal min, boolean minInclusive, java.math.BigDecimal max) {
         public static AskedMeasurement of(FormMeasurement m) {
             var b = AssessmentCatalogue.boundOf(m.key());
-            return new AskedMeasurement(m.key(), m.label(), m.group(), m.unit(), b.min(), b.minInclusive());
+            return new AskedMeasurement(m.key(), m.label(), m.group(), m.unit(), b.min(), b.minInclusive(), b.max());
         }
     }
 

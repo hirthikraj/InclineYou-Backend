@@ -800,8 +800,10 @@ export interface ApplyPayload {
   clientId: string;
   name?: string | null;
   goal?: string | null;
-  startDate?: number | null;
-  endDate?: number | null;
+  /** `yyyy-MM-dd` as the trainer picked it. These were epoch ms turned back into a day with `toISOString()` — UTC —
+   *  so local midnight in India came out as the day before and every plan started a day early (29 Nov 2026, F-10). */
+  startDate?: string | null;
+  endDate?: string | null;
   schedule: ScheduleEntryPayload[];
 }
 
@@ -814,8 +816,6 @@ export interface ProgramSummaryWire {
   endDate: string | null;
   status: string;
 }
-
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /**
  * Give a client a copy of a template (Programs A5, R81).
@@ -855,8 +855,8 @@ export async function postApply(id: string, body: ApplyPayload): Promise<Program
       clientId: body.clientId,
       name: body.name ?? null,
       goal: body.goal ? goalIdOf(body.goal) : null,
-      startDate: body.startDate ? isoDay(body.startDate) : null,
-      endDate: body.endDate ? isoDay(body.endDate) : null,
+      startDate: body.startDate || null,
+      endDate: body.endDate || null,
     },
   });
   return {

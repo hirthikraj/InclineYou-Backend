@@ -149,6 +149,17 @@ export function VerifyForm({
     });
   }, [code, pending, locked, router]);
 
+  /* THE SIXTH DIGIT SUBMITS (29 Nov 2026). Typing or pasting a whole code and then hunting for *Verify* was a step every
+     sign-in paid, and the one-time-code autofill on a phone fills all six at once. Once per complete code: a code the
+     server just refused is not sent again until a digit changes. */
+  const autoSent = useRef<string | null>(null);
+  useEffect(() => {
+    if (code.length !== CODE_LENGTH) { autoSent.current = null; return; }
+    if (autoSent.current === code || pending || locked) return;
+    autoSent.current = code;
+    submit();
+  }, [code, pending, locked, submit]);
+
   function resend() {
     if (cooldown > 0 || pending) return;
     startTransition(async () => {

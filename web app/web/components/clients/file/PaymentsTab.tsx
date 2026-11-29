@@ -317,6 +317,8 @@ export function PaymentsTab({
   const outstanding = packages.reduce((s, p) => s + owedOn(p), 0);
   const pending = payments.filter((p) => p.status === 'pending');
   const collectedCount = payments.filter(isCollected).length;
+  /* Given back on refunded packs. Collected stays gross (what came in), and the refund is said beside it (F-13). */
+  const refunded = packages.reduce((s, p) => s + num(p.amountRefunded), 0);
   /* Money the trainer has decided never to chase. It is not owed and it was
      never collected — see `owedOn` — so the tile says so rather than reporting
      a clean slate the trainer did not actually get. */
@@ -616,7 +618,8 @@ export function PaymentsTab({
             pending.length > 0
               ? `${pending.length} invoice${pending.length === 1 ? '' : 's'} open`
               : outstanding > 0
-                ? `on ${unpaidPacks} pack${unpaidPacks === 1 ? '' : 's'}, not paid yet`
+                /* "not paid yet" read as nothing paid after a ₹5,000 part payment on ₹9,000 (29 Nov 2026). */
+                ? `left on ${unpaidPacks} pack${unpaidPacks === 1 ? '' : 's'}${packages.some((p) => owedOn(p) > 0 && num(p.amountPaid) > 0) ? ', part paid' : ', not paid yet'}`
                 : writtenOff > 0
                   ? `${rupees(writtenOff)} written off`
                   : `${first} is square with you`
@@ -652,7 +655,7 @@ export function PaymentsTab({
         <Stat
           label="Collected, all time"
           value={rupees(collected)}
-          detail={<>{collectedCount} payment{collectedCount === 1 ? '' : 's'}</>}
+          detail={<>{collectedCount} payment{collectedCount === 1 ? '' : 's'}{refunded > 0 ? <> &middot; {rupees(refunded)} refunded</> : null}</>}
         />
         <Stat
           label="Billed, all time"
