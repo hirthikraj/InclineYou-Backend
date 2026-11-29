@@ -162,6 +162,10 @@ export type OtpFailure =
   | { kind: 'expired' }
   /** 429 · OTP_LOCKED — three wrong codes. Owes a countdown. */
   | { kind: 'locked'; retryAfterSeconds: number }
+  /** 403 · INVITE_ONLY — the code was right, but the number is not on the admin's allowlist (V52) and has no invite. */
+  | { kind: 'inviteOnly' }
+  /** 403 · ACCESS_PAUSED — the number is on the allowlist and an admin has paused it. */
+  | { kind: 'paused' }
   /** The request never reached the server. */
   | { kind: 'offline' }
   | { kind: 'unknown' };

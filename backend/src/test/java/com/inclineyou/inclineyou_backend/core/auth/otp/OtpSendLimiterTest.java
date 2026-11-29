@@ -197,6 +197,7 @@ class OtpSendLimiterTest {
         void capBeatsLadder() {
             // At the ceiling AND one second past a send: the answer must be hours,
             // not the 120s rung, or the next request contradicts this one.
+            when(buckets.hasToken(anyString(), anyLong(), any(Duration.class))).thenReturn(false);
             when(buckets.tryConsume(anyString(), anyLong(), any(Duration.class)))
                     .thenReturn(new Bucket4jLimiter.Decision(false, 3601));
             sentInWindow(5, Instant.now().minusSeconds(1));
@@ -205,9 +206,17 @@ class OtpSendLimiterTest {
                     .isInstanceOf(OtpThrottledException.class)
                     .extracting(e -> ((OtpThrottledException) e).getRetryAfterSeconds())
                     .satisfies(s -> assertThat((int) s).isGreaterThan(3600));
+        }
 
-            // And the ladder was never consulted: the ceiling short-circuits.
-            verify(store, never()).lastSentAt(anyString());
+        @Test
+        @DisplayName("a request the ladder refuses does not spend the day's allowance (pre-launch review)")
+        void ladderRefusalSpendsNothing() {
+            // Ten quick requests for somebody else's number used to spend all ten of the day's codes and lock its owner out.
+            when(buckets.hasToken(anyString(), anyLong(), any(Duration.class))).thenReturn(true);
+            sentInWindow(1, Instant.now().minusSeconds(1));
+
+            assertThatThrownBy(OtpSendLimiterTest.this::check).isInstanceOf(OtpThrottledException.class);
+            verify(buckets, never()).tryConsume(anyString(), anyLong(), any(Duration.class));
         }
 
         @Test

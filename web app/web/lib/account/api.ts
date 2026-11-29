@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { getToken } from '@/lib/auth/session';
+import { backendUrl } from '@/lib/http/path';
 
 /**
  * THE ACCOUNT DATA LAYER — `/settings`, and nothing else.
@@ -39,7 +40,6 @@ import { getToken } from '@/lib/auth/session';
  * sentence here, because it is the same fact about the same machinery.
  */
 
-const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 const TIMEOUT_MS = 8_000;
 
 /** RFC 9457. Spring's ProblemDetail plus the `code` the handlers attach. */
@@ -136,7 +136,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       ...init,
       headers: {
         authorization: `Bearer ${token}`,

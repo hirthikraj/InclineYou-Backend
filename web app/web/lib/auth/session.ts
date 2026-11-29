@@ -36,9 +36,10 @@ const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
  * The number a code was sent to, held between /sign-in and /sign-in/verify.
  *
  * Not in the URL: a phone number in a path is a phone number in browser
- * history, in a screenshot and in any referrer that leaks. Not httpOnly, and
- * that is deliberate — it is the trainer's own number, they typed it one screen
- * ago, and the verify screen has to print it back to them.
+ * history, in a screenshot and in any referrer that leaks. httpOnly since the
+ * pre-launch review (29 Nov 2026): the verify screen prints it back from the
+ * server, which reads it with `getPendingPhone`, so no page script ever needed
+ * it — and a number readable by any script is one an injected script can take.
  */
 const PENDING_COOKIE = 'inclineyou_pending_phone';
 
@@ -127,7 +128,7 @@ export async function getTokenRole(): Promise<string | null> {
 
 export async function setPendingPhone(phone: string): Promise<void> {
   (await cookies()).set(PENDING_COOKIE, phone, {
-    httpOnly: false,
+    httpOnly: true,
     secure: SECURE,
     sameSite: 'lax',
     path: '/',

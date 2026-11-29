@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 
 import type { Workspace } from '@/lib/workspace/types';
 
-import { sectionFor, type RailKey } from './nav';
+import { ADMIN_ACCOUNT, sectionFor, type RailKey } from './nav';
 import { PaletteHost } from './PaletteHost';
 import { Rail } from './Rail';
 import { NavFlagsProvider } from './NavFlags';
@@ -60,6 +60,7 @@ function currentFor(pathname: string): RailKey {
   if (pathname.startsWith('/settings/profile')) return 'profile';
   if (pathname.startsWith('/settings')) return 'settings';
   if (pathname.startsWith('/team')) return 'team';
+  if (pathname.startsWith('/admin')) return 'admin';
 
   // `/sessions` lands here on purpose — see above.
   return 'today';
@@ -79,6 +80,7 @@ export function AppShell({
   activeWorkspaceId,
   defaultWorkspaceId,
   hasGym,
+  isAdmin = false,
   children,
 }: {
   trainerName: string;
@@ -94,6 +96,8 @@ export function AppShell({
   defaultWorkspaceId: string;
   /** A gym is on the trainer's profile — switches on the pages that exist only for one. */
   hasGym: boolean;
+  /** An InclineYou admin: the account menu carries the sign-up allowlist. */
+  isAdmin?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -199,6 +203,7 @@ export function AppShell({
           <Rail
             current={current}
             trainerName={trainerName}
+            accountRows={isAdmin ? ADMIN_ACCOUNT : undefined}
             /* Only where there is a pane to close, which is the same condition
                the `[` shortcut is bound under. A switch on `/today` would toggle
                a remembered answer nothing on screen reflects. */

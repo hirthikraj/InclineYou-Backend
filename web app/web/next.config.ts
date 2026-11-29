@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // No `X-Powered-By: Next.js`: it tells a scanner which CVE list to try first.
+  poweredByHeader: false,
 
   // Phones on the same Wi-Fi reach the dev server by LAN IP, not localhost.
   // Next blocks cross-origin dev asset requests unless the origin is listed.
@@ -41,8 +43,23 @@ const nextConfig: NextConfig = {
    * is gated on NODE_ENV so a production deploy keeps its immutable caching.
    */
   async headers() {
-    if (process.env.NODE_ENV !== "development") return [];
+    // Security headers on every response (pre-launch review, 29 Nov 2026). The CSP is per-request and lives in
+    // `proxy.ts`; these four never change. HSTS only outside development: a browser ignores it over http anyway, but a
+    // dev server reached over https through a tunnel would pin localhost-ish names for a year.
+    const security = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      // `SAMEORIGIN`, not `DENY`: the design library frames its own `/frame/[id]` pages. CSP frame-ancestors says the same.
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+      ...(process.env.NODE_ENV === "development"
+        ? []
+        : [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]),
+    ];
+    const rules = [{ source: "/:path*", headers: security }];
+    if (process.env.NODE_ENV !== "development") return rules;
     return [
+      ...rules,
       {
         source: "/_next/:path*",
         headers: [{ key: "Cache-Control", value: "no-store, must-revalidate" }],

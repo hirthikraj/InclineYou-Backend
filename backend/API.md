@@ -56,6 +56,7 @@ Enforced in `config/SecurityConfig.java`, in this order — first match wins:
 | --- | --- |
 | `POST /v1/trainers` | any authenticated token at the filter; the service accepts only `pending` and `trainer` (anything else `403 PHONE_HAS_ACCOUNT`) — the `pending` token's one route |
 | `/v1/auth/**`, `/health` | public |
+| `/v1/admin/**` | `ROLE_TRAINER` at the filter, then the session's number must be in `ADMIN_PHONES` (`AdminAccess`) — anybody else `404` |
 | everything else | `ROLE_TRAINER` |
 
 Sessions are stateless; CSRF, form login and HTTP Basic are all disabled.
@@ -102,6 +103,9 @@ branches on (`exception/GlobalExceptionHandler.java`):
 | `PHONE_INVALID` | 400 | Fails the phone format. |
 | `CONSENT_REQUIRED` | 400 | A missing or outdated privacy-policy version on `POST /v1/trainers`. |
 | `PHONE_HAS_ACCOUNT` | 403 | 8 Nov 2026 — `POST /v1/trainers` from a credential that is not a new number's: a client's session or step-up ticket, or a pending token whose number has since become a client's. One number, one role. |
+| `INVITE_ONLY` | 403 | 29 Nov 2026 (V52) — `otp/verify` or `POST /v1/trainers` for a number not on the sign-up allowlist (at verify: and with no invite waiting). |
+| `ACCESS_PAUSED` | 403 | 29 Nov 2026 (V52) — the same two routes for a number an admin paused on the allowlist. |
+| `ALLOWLIST_DUPLICATE` | 409 | 29 Nov 2026 (V52) — `POST /v1/admin/allowlist` for a number already listed. |
 | `ACCOUNT_CLOSED` | 403 | 8 Nov 2026 — `POST /v1/trainers` for a number whose account was closed; a closed account keeps its number (V36). |
 | `CLIENT_SIGN_IN_UNAVAILABLE` | 403 | The number is only a client's, and client sign-in is not open. |
 | `SESSION_EXPIRED` | 401 | The session (or pending token) is past its expiry. |
@@ -249,8 +253,11 @@ number, so it answers nothing about an arbitrary phone. Unknown, expired,
 used, superseded or malformed ids are all `404 OTP_REQUEST_NOT_FOUND`.
 
 ### `POST /v1/auth/otp/verify`
-**Purpose:** check the code, and open a session. *Public.* With
-`X-InclineYou-Client: web` the credential is a revocable session; without it, a JWT.
+**Purpose:** check the code, and open a session. *Public.* The credential is a revocable
+session (`xs_…`). Without `X-InclineYou-Client: web` it used to be a 7-day JWT; since the
+pre-launch review (29 Nov 2026) that needs `MOBILE_JWT_ENABLED=true`, off by default, so every
+trainer and client gets a session whatever the header says. A `pending` number still gets its
+15-minute JWT.
 
 Body: `{ "requestId": "0b6f…", "otp": "123456" }`. The code is checked against the
 request it was sent for. Its shape (`^\d{6}$`) is checked *before* the code, so a
@@ -279,6 +286,13 @@ Errors: `401 OTP_WRONG` `{attemptsLeft}` · `401 OTP_EXPIRED` ·
 `404 OTP_REQUEST_NOT_FOUND` · `429 OTP_LOCKED` `{retryAfterSeconds}` ·
 `403 CLIENT_SIGN_IN_UNAVAILABLE` — a number that is only a client's (the portal
 is not in v1); a number that is both signs in as the trainer.
+
+**Invite-only (V52, 29 Nov 2026).** A trainer's number, and a number with no
+account, must be on the sign-up allowlist (`SignUpGate`): `403 ACCESS_PAUSED` when
+an admin paused it, `403 INVITE_ONLY` when it is not listed — except a number with
+an invite waiting, which answers `pending` with its `pendingInvites` as before. A
+client's number is never gated (their trainer's invite is their allowance). The
+refusal does not roll back: the code was right and stays spent.
 
 ### `POST /v1/trainers`
 **Purpose:** become a trainer — the new-number sign-up. *`pending` token, or a trainer's own session.*
@@ -310,7 +324,25 @@ was unreachable. A number whose account was **closed** is `403 ACCOUNT_CLOSED`:
 verify still answers it as new (it reads live rows only), but the closed row keeps
 the number.
 
-No live pending token or session is `401 SESSION_EXPIRED`.
+No live pending token or session is `401 SESSION_EXPIRED`. A number not on, or
+paused on, the sign-up allowlist is `403 INVITE_ONLY` / `403 ACCESS_PAUSED` here
+too — an invited client's pending token reaches this route, and an invite is not a
+trainer's pass (V52).
+
+## Admin — sign-up allowlist (V52, 29 Nov 2026)
+
+`signup_allowlist`: the numbers that may open and use a **trainer** account while
+the release is invite-only. Admins are `ADMIN_PHONES` (config, never rows) and
+always pass; `SIGNUP_GATE_ENABLED=false` opens sign-up to everyone (the test suite
+only). Every route needs a trainer session on an admin number; anybody else `404`.
+`GET /v1/trainers/me` carries `admin: true` for such a number.
+
+- `GET /v1/admin/allowlist?q=&status=` → `{items: [{id, phone, note, status, addedBy, createdAt, pausedAt, account, accountName}]}` — live rows, newest first; `account` is `trainer` | `client` | null (not signed up).
+- `POST /v1/admin/allowlist` `{phone, note?}` → `201` the item. Ten digits or `+91…`; `400 VALIDATION`, `409 ALLOWLIST_DUPLICATE`.
+- `PATCH /v1/admin/allowlist/{id}` `{status?: active|paused, note?}` → `200`. Pausing ends the trainer's web sessions (`SessionStore`, reason `support`).
+- `DELETE /v1/admin/allowlist/{id}` → `204`. Soft (`removed_at`); ends the trainer's web sessions; the number may be added again.
+
+A trainer who changes their number takes the allowance with them (`AccountService.confirmNewPhone`).
 
 ### Stale credentials
 Any endpoint answers `401` with `code: SESSION_EXPIRED` for a session past
@@ -333,6 +365,18 @@ below it can tell which answered.
 | Revocable | **no**; it expires on its own clock | **yes**, immediately |
 | Switching workspace | a new token, because the workspace is a signed claim | an `UPDATE`; the browser keeps the token it has |
 | Shape | three dot-separated segments | begins `xs_` |
+
+**v1 issues no phone JWT (pre-launch review, 29 Nov 2026).** `MOBILE_JWT_ENABLED` (default `false`) gates the left
+column: off, a sign-in without the web header also gets a session, and a trainer or client JWT presented as a bearer is
+refused (`401`), however validly signed. A JWT cannot be revoked, so pausing a number on the allowlist, removing it,
+"sign out everywhere" and a phone change all left a JWT holder in for seven days — and anyone could choose one by leaving
+out the header. Only the 15-minute `pending` token is still a JWT. Turn the flag on when the phone build returns, and pair
+it with a per-request allowlist check first.
+
+**A code is sent only to a number that could sign in (pre-launch review).** With the sign-up gate on, `otp/request` for a
+number with no account, no allowlist row, no admin seat and no invite waiting answers the ordinary `200` with a
+`requestId` but sends no WhatsApp message and spends none of the new-number budget; its verify can only be `OTP_WRONG`.
+The answer is identical to any other number's, so it still says nothing about which numbers are listed.
 
 **The web's caller address (8 Nov 2026).** Every web request reaches the API from the Next server, so
 `getRemoteAddr()` is the same for every web user. The web sends the browser's address as

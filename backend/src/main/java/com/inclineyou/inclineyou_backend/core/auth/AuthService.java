@@ -1,5 +1,7 @@
 package com.inclineyou.inclineyou_backend.core.auth;
 
+import com.inclineyou.inclineyou_backend.core.allowlist.SignUpGate;
+import com.inclineyou.inclineyou_backend.core.allowlist.SignUpRefusedException;
 import com.inclineyou.inclineyou_backend.core.auth.client.ClientSignInLookup;
 import com.inclineyou.inclineyou_backend.core.auth.otp.OtpAbuseGuard;
 import com.inclineyou.inclineyou_backend.core.auth.otp.OtpRequest;
@@ -61,6 +63,7 @@ public class AuthService {
     private final com.inclineyou.inclineyou_backend.core.tenant.TenantScope tenantScope;
     private final AppProperties props;
     private final ClientSignInLookup clientLookup;
+    private final SignUpGate gate;
 
     public static final String VIEW_TRAINER = "trainer";
     public static final String VIEW_PENDING = "pending";
@@ -94,8 +97,13 @@ public class AuthService {
     /**
      * Verify a code, then route: a trainer opens, a number with no account is
      * {@code pending} (it may claim one), and a client-only number is refused.
+     *
+     * <p><b>Invite-only (V52).</b> A trainer, and a number with no account, must pass {@link SignUpGate}: 403
+     * {@code INVITE_ONLY} or {@code ACCESS_PAUSED} otherwise — except a number with an invite waiting, which goes on to the
+     * invite (a trainer who is on the list sent it). A client's number is never gated here: their account exists only
+     * because their trainer added them. The refusal does not roll back: the code was right, and stays spent.
      */
-    @Transactional
+    @Transactional(noRollbackFor = SignUpRefusedException.class)
     public AuthResponse verifyOtp(VerifyOtpRequest req) {
         // Throws OtpLockedException, OtpExpiredException or InvalidOtpException on failure — each surfaces as its own HTTP response via GlobalExceptionHandler, because each needs a different recovery.
         String phone = otpService.verifyRequest(requestId(req.requestId()), req.otp());
@@ -103,11 +111,13 @@ public class AuthService {
         List<Identity> rows = appUserRepo.findIdentityByPhone(phone);
 
         if (rows.isEmpty()) {
-            return pending(phone);
+            return gatedPending(phone);
         }
 
         Identity head = rows.getFirst();
         if (AppUser.ROLE_TRAINER.equals(head.getRole())) {
+            if (head.getTrainerId() == null) return gatedPending(phone);
+            gate.requireTrainer(phone);
             return trainerView(head);
         }
         return clientView(head);
@@ -140,21 +150,29 @@ public class AuthService {
 
     /** A trainer's own sign-in; a soft-deleted trainer row is a number with no account. */
     private AuthResponse trainerView(Identity head) {
-        if (head.getTrainerId() == null) {
-            return pending(head.getPhone());
-        }
         IssuedToken token = mintTrainer(head.getTrainerId(), head.getPhone());
         return response(token, VIEW_TRAINER, false, head.getTrainerId(),
                 displayName(head.getTrainerOwnName(), head.getPhone()),
                 head.getSetupCompletedAt(), head.getPrivacyPolicyVersion());
     }
 
-    private AuthResponse pending(String phone) {
+    /**
+     * A number with no account: through to {@code pending} when it may open a trainer account, or when an invite is waiting
+     * for it (the login page shows the invite, D-16); refused otherwise.
+     */
+    private AuthResponse gatedPending(String phone) {
+        var verdict = gate.trainerVerdict(phone);
+        var invites = clientLookup.invitesFor(phone);
+        if (verdict != SignUpGate.Verdict.ALLOWED && invites.isEmpty()) SignUpGate.refuse(verdict);
+        return pending(phone, invites);
+    }
+
+    private AuthResponse pending(String phone, List<AuthResponse.PendingInvite> invites) {
         var r = response(mint(phone, phone, JwtService.ROLE_PENDING, null),
                 VIEW_PENDING, true, null, null, null, null);
         // A number with no account may still have been invited: the login page shows those instead of "new trainer" (D-16).
         return new AuthResponse(r.token(), r.sessionId(), r.expiresAt(), r.role(), r.isNewUser(), r.trainerId(), r.trainerName(),
-                r.setupCompletedAt(), r.privacyPolicyVersion(), r.currentPolicyVersion(), null, null, clientLookup.invitesFor(phone));
+                r.setupCompletedAt(), r.privacyPolicyVersion(), r.currentPolicyVersion(), null, null, invites);
     }
 
     private AuthResponse response(IssuedToken token, String role, boolean isNewUser, UUID trainerId,
@@ -218,6 +236,9 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "SESSION_EXPIRED",
                     "Sign in again to create your account.");
         }
+
+        // Invite-only (V52): an invited client's pending token reaches this button too, and the invite is not a trainer's pass.
+        gate.requireTrainer(phone);
 
         // A double tap waits here for the first to commit, then finds its row (see lockClaim).
         appUserRepo.lockClaim(phone);

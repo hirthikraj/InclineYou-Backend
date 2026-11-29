@@ -54,7 +54,7 @@ public class DelegatingSessionStore implements SessionStore {
     public void save(Session session) {
         jdbc.save(session);
         var r = redis();
-        if (r != null) r.put(session);
+        if (r != null && !session.orphaned()) r.put(session);
     }
 
     @Override
@@ -65,7 +65,8 @@ public class DelegatingSessionStore implements SessionStore {
             if (hit.isPresent()) return hit;
         }
         var row = jdbc.find(tokenHash);
-        if (r != null && row.filter(s -> s.live(Instant.now())).isPresent()) {
+        // An orphan is never cached: it must be read from Postgres every time so SessionTokenIssuer keeps refusing it.
+        if (r != null && row.filter(s -> s.live(Instant.now()) && !s.orphaned()).isPresent()) {
             r.put(row.get());
             // A revoke may have committed and evicted between the read above and the put: look again, and undo the put.
             if (jdbc.find(tokenHash).filter(s -> s.live(Instant.now())).isEmpty()) r.evict(tokenHash);

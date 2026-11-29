@@ -69,5 +69,8 @@ public record TrainerResponse(
         /** The later of trainer.updated_at and trainer_business.updated_at as epoch ms; also the ETag. */
         String version,
         /* ---- v1.2 (11 Oct). The portal's two settings; appended last like every field before it. ---- */
-        ClientPortalSettings clientPortal
+        ClientPortalSettings clientPortal,
+        /* ---- V52 (29 Nov). Appended last. ---- */
+        /** True when this number is an InclineYou admin ({@code ADMIN_PHONES}): the web shows the allowlist page. */
+        boolean admin
 ) {}

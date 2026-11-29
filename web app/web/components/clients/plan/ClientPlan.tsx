@@ -319,11 +319,12 @@ export function ClientPlan({
   /* THE VERSION THE NEXT SAVE CARRIES as `If-Match` (R46/R82). Each save returns
      the new one; a fresh server render (another tab, a revalidate) replaces it. */
   const version = useRef(program.version);
-  const seenVersion = useRef(program.version);
-  if (seenVersion.current !== program.version) {
-    seenVersion.current = program.version;
+  // Adopt a new server version after the render that brought it (an effect, not during render: React may render more
+  // than once before committing, and a ref written mid-render is the lint error this replaced). A save only ever reads
+  // it from an event, which comes after the commit.
+  useEffect(() => {
     version.current = program.version;
-  }
+  }, [program.version]);
 
   const {
     entries,

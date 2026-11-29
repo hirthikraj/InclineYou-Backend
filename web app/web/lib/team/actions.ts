@@ -3,8 +3,8 @@
 import { revalidatePath } from 'next/cache';
 
 import { getToken } from '@/lib/auth/session';
+import { backendUrl } from '@/lib/http/path';
 
-const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 
 async function authedFetch(
   path: string,
@@ -15,7 +15,7 @@ async function authedFetch(
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       ...init,
       headers: {
         'content-type': 'application/json',

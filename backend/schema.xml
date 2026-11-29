@@ -3361,6 +3361,34 @@
         <trigger name="trg_payment_claim_updated_at" timing="BEFORE" event="UPDATE" function="set_updated_at()" />
       </triggers>
     </table>
+
+    <table name="signup_allowlist" group="Ungrouped">
+      <description />
+      <columns>
+        <column name="id" type="uuid" nullable="false" default="gen_random_uuid()" primaryKey="true" />
+        <column name="phone" type="varchar(16)" nullable="false" />
+        <column name="note" type="varchar(120)" nullable="true" />
+        <column name="status" type="varchar(10)" nullable="false" default="'active'" />
+        <column name="added_by" type="varchar(16)" nullable="true" />
+        <column name="created_at" type="timestamptz" nullable="false" default="now()" />
+        <column name="updated_at" type="timestamptz" nullable="false" default="now()" />
+        <column name="paused_at" type="timestamptz" nullable="true" />
+        <column name="removed_at" type="timestamptz" nullable="true" />
+      </columns>
+      <primaryKey name="signup_allowlist_pkey" columns="id" />
+      <foreignKeys />
+      <referencedBy count="0" />
+      <checks>
+        <check name="signup_allowlist_paused_pair">(((status)::text = 'paused'::text) = (paused_at IS NOT NULL))</check>
+        <check name="signup_allowlist_phone_format">(((phone)::text ~ '^\+[1-9][0-9]{6,14}$'::text) AND (((phone)::text !~ '^\+91'::text) OR ((phone)::text ~ '^\+91[6-9][0-9]{9}$'::text)))</check>
+        <check name="signup_allowlist_status">((status)::text = ANY ((ARRAY['active'::character varying, 'paused'::character varying])::text[]))</check>
+      </checks>
+      <indexes>
+        <index name="signup_allowlist_pkey" columns="id" unique="true" primary="true" />
+        <index name="uq_signup_allowlist_phone" columns="phone" unique="true" where="removed_at IS NULL" />
+      </indexes>
+      <triggers />
+    </table>
   </tables>
   <review date="2026-09-24" migration="V21">
     <summary>A whole-schema review on 24 Sep 2026 against the v1 scope (the trainer web app alone) and the three releases after it. Every finding below was checked against the live catalogue and the code that writes each table, not against the documentation. Those marked `fixed · V21` are closed by `V21__schema_review_hardening.sql` and the three small code changes that shipped with it (`TenantContext.SYSTEM` for the exercise seeder, `OtpRequestSweeper`, the new `subscription` table's trigger). The rest are application code or product decisions that a migration cannot make, and are listed so they are not lost.</summary>

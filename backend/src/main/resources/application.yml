@@ -116,7 +116,9 @@ server:
 
 logging:
   level:
-    com.inclineyou: DEBUG
+    # INFO outside development (pre-launch review, 29 Nov 2026): DEBUG logs every request's subject, which for a client
+    # is their phone number, and a deployment must not keep that. The dev profile below puts DEBUG back.
+    com.inclineyou: ${LOG_LEVEL:INFO}
 
 app:
   # The two database identities, and the difference between them IS the
@@ -150,6 +152,8 @@ app:
   jwt:
     secret: ${JWT_SECRET:dev-only-secret-change-before-production-32chars}
     expiry-minutes: 10080   # 7 days
+    # The phone app's JWT for trainers and clients. Off: everyone gets a revocable session (see AppProperties.Jwt).
+    mobile-enabled: ${MOBILE_JWT_ENABLED:false}
   web:
     # The web app's public origin: the host in an invite link (/invite/{token}). WEB_BASE_URL, no trailing slash.
     base-url: ${WEB_BASE_URL:http://localhost:3000}
@@ -159,6 +163,18 @@ app:
   push:
     # The public half of the VAPID key pair the client portal's browsers subscribe with. Empty = push is off (the switch is hidden).
     vapid-public-key: ${VAPID_PUBLIC_KEY:}
+  # Invite-only sign-up (V52, release/WEB_LAUNCH.md): only numbers on the admin's allowlist may open or use a trainer
+  # account; a client gets in through their trainer's invite. ADMIN_PHONES (comma-separated, ten digits or +91…) are the
+  # numbers that may manage the list at /admin/allowlist on the web, and always pass the gate themselves.
+  admin:
+    phones: ${ADMIN_PHONES:}
+  signup-gate:
+    enabled: ${SIGNUP_GATE_ENABLED:true}
+  # Refuse to boot with development defaults (ProductionGuard): the JWT secret, the log OTP sender, codes in the log,
+  # no WEB_PROXY_SECRET, an http WEB_BASE_URL, the default app-role password, the limiter off, mobile JWTs, RLS inert.
+  # Off in the dev profile, the test suite and the local compose stack only.
+  production-guard:
+    enabled: ${PRODUCTION_GUARD_ENABLED:true}
   privacy:
     # The notice a trainer must have accepted (POST /v1/trainers/me/consent). One string, one place.
     policy-version: ${PRIVACY_POLICY_VERSION:2026-09}
@@ -239,7 +255,14 @@ spring:
     activate:
       on-profile: dev
 
+logging:
+  level:
+    com.inclineyou: ${LOG_LEVEL:DEBUG}
+
 app:
+  # ./mvnw spring-boot:run is the configuration ProductionGuard exists to refuse; it stays off here and only here.
+  production-guard:
+    enabled: ${PRODUCTION_GUARD_ENABLED:false}
   rate-limit:
     # Off while developing. The limiter counts a whole laptop as one caller —
     # Expo, the Next dev server and a couple of curl loops all arrive as

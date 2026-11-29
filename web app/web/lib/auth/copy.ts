@@ -85,6 +85,20 @@ export function verifyMessage(failure: OtpFailure, secondsLeft?: number): Messag
         lead: 'Too many wrong codes.',
         rest: `This number is locked for ${mmss(secondsLeft ?? failure.retryAfterSeconds)}.`,
       };
+    case 'inviteOnly':
+      return {
+        tone: 'warn',
+        icon: 'lock',
+        lead: 'InclineYou is invite-only for now.',
+        rest: 'This number isn’t on the list yet. If you train with someone on InclineYou, ask them to invite you — or use a different number.',
+      };
+    case 'paused':
+      return {
+        tone: 'warn',
+        icon: 'lock',
+        lead: 'Access for this number is paused.',
+        rest: 'Contact InclineYou to turn it back on. Your clients and records are safe.',
+      };
     case 'offline':
       return {
         tone: 'err',

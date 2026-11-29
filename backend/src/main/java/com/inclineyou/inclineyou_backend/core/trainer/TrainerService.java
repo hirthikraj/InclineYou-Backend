@@ -74,6 +74,7 @@ public class TrainerService {
     private final GymPlaceJdbcRepository gymPlaces;
     private final TrainerJdbcRepository sql;
     private final AppProperties props;
+    private final com.inclineyou.inclineyou_backend.core.allowlist.AdminAccess admins;
 
 
 
@@ -428,7 +429,8 @@ public class TrainerService {
                 user.getPrivacyPolicyVersion(),
                 user.getPrivacyAcceptedAt() == null ? null : user.getPrivacyAcceptedAt().toEpochMilli(),
                 String.valueOf(sql.profileVersion(t.getId())),
-                clientPortal(t.getId())
+                clientPortal(t.getId()),
+                admins.isAdmin(user.getPhone())
         );
     }
 

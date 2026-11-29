@@ -13,6 +13,7 @@ import type { Pack, PackType } from './money';
 import { termsFromType, typeFromTerms } from '@/lib/packs/vocab';
 import type { SetupState, SetupStep } from './steps';
 import { readSkipped } from './skipped';
+import { backendUrl } from '@/lib/http/path';
 
 /**
  * The authenticated half of the backend, reached from the Next server and never
@@ -38,7 +39,6 @@ import { readSkipped } from './skipped';
  * point of the change — no full pull on a screen a trainer opens on a new account.
  * ───────────────────────────────────────────────────────────────────────────
  */
-const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 
 /** The wire shape of `TrainerService.TrainerResponse`. */
 interface TrainerProfile {
@@ -122,7 +122,7 @@ async function call<T>(path: string, init: RequestInit): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       ...init,
       headers: {
         'content-type': 'application/json',

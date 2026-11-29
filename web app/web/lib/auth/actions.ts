@@ -200,6 +200,13 @@ export async function claimTrainer(): Promise<ClaimResult> {
     if (code === 'ACCOUNT_CLOSED') {
       return { ok: false, message: 'The account on this number was closed, so it can’t be opened again. Use a different number.' };
     }
+    // Invite-only sign-up (V52): an invited client's number reaches this button, and the invite is not a trainer's pass.
+    if (code === 'INVITE_ONLY') {
+      return { ok: false, message: 'InclineYou is invite-only for now, and this number isn’t on the list to open a trainer account. No account was created.' };
+    }
+    if (code === 'ACCESS_PAUSED') {
+      return { ok: false, message: 'Access for this number is paused, so no trainer account was created. Contact InclineYou to turn it back on.' };
+    }
     if (code === 'PHONE_HAS_ACCOUNT') {
       return { ok: false, message: 'This number already has an account. Sign in again to open it.' };
     }

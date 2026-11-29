@@ -2,3 +2,5 @@ node_modules/
 .next/
 *.md
 .vscode/
+.env*
+!.env.example

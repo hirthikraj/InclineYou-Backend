@@ -1,5 +1,7 @@
 package com.inclineyou.inclineyou_backend.core.auth.token;
 
+import com.inclineyou.inclineyou_backend.infrastructure.config.AppProperties;
+
 import com.inclineyou.inclineyou_backend.infrastructure.config.ClientAddress;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -45,8 +47,11 @@ public class AuthTokenService {
     private final JwtTokenIssuer jwt;
     private final SessionTokenIssuer session;
     private final ClientAddress clientAddress;
+    private final boolean mobileJwtEnabled;
 
-    public AuthTokenService(JwtTokenIssuer jwt, SessionTokenIssuer session, ClientAddress clientAddress) {
+    public AuthTokenService(JwtTokenIssuer jwt, SessionTokenIssuer session, ClientAddress clientAddress,
+                            AppProperties props) {
+        this.mobileJwtEnabled = props.getJwt().isMobileEnabled();
         this.jwt = jwt;
         this.session = session;
         this.clientAddress = clientAddress;
@@ -66,8 +71,13 @@ public class AuthTokenService {
          * a quarter of an hour costs nothing. Claiming creates the app_user and
          * mints the ordinary revocable session.
          */
-        boolean sessionable = platform == Platform.WEB
-                && !JwtService.ROLE_PENDING.equals(principal.role());
+        /*
+         * With mobile JWTs off (MOBILE_JWT_ENABLED=false, the v1 default) every trainer and client gets the revocable
+         * session whatever the header says: leaving out `X-InclineYou-Client: web` used to be a way to choose a 7-day
+         * token that no pause, removal or sign-out could end (pre-launch review, 29 Nov 2026).
+         */
+        boolean pending = JwtService.ROLE_PENDING.equals(principal.role());
+        boolean sessionable = !pending && (platform == Platform.WEB || !mobileJwtEnabled);
         return (sessionable ? session : jwt).issue(principal, context);
     }
 

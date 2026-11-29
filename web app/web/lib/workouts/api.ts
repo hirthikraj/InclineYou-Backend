@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { getToken } from '@/lib/auth/session';
+import { backendUrl } from '@/lib/http/path';
 
 /**
  * `/v1/workout-templates` — ONE SESSION, WRITTEN ONCE.
@@ -17,7 +18,6 @@ import { getToken } from '@/lib/auth/session';
  * table and `BACKEND_GAPS.md` in the sibling tree is where that is owed.
  */
 
-const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 const TIMEOUT_MS = 8_000;
 
 export class WorkoutsApiError extends Error {
@@ -154,7 +154,7 @@ async function authedRaw<T>(path: string, init: RequestInit = {}): Promise<{ bod
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       ...init,
       headers: {
         authorization: `Bearer ${token}`,
