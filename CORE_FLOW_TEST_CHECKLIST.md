@@ -4,7 +4,7 @@ As of 30 Nov 2026 · branch `Review-1` (last pushed: `2be0b68`) · tested in Chr
 
 **Where testing stands:** every flow in all three groups works end to end. That is the 7 core flows (run twice, before and after fixes), the client invite, the 6 week-one flows, and the 7 remaining features. F-2 to F-8 and F-10 to F-13 are fixed, along with 11 smaller issues. This file lists only what is still open. The full record of every flow, finding, fix and how it was verified is in `CORE_FLOW_TEST_LOG.md`.
 
-**Legend:** ✅ pass · ⬜ open · ⏸ deferred by decision · *(restart)* fixed in code, live after the backend restart (§2 D-2)
+**Legend:** ✅ pass · ⬜ open · ⏸ deferred by decision · *(restart)* fixed in code; live since the 30 Nov restart and checked in §4
 
 ---
 
@@ -71,7 +71,7 @@ Backend suite **870 / 870** (1 skipped), plus re-runs of the money, assessment, 
 | # | Item | Status | Action |
 |---|------|--------|--------|
 | D-1 | Group 3 fixes: `RemovedWall.tsx` (data download for removed clients), `lib/clients/roster.ts` (single sales no longer count as packs), `PracticeReportJdbcRepository` (refunds come off take-home), `MoneyReadsTest`. | ✅ | Committed and pushed to `Review-1` with this checklist (30 Nov). |
-| D-2 | **The backend has not been restarted** since `2be0b68` and the Group 3 backend change. Until it is: the Overview take-home card reads "less the gym's ₹3,500" (should be ₹8,000), the Reports chart doesn't subtract refunds, body fat over 100 is still accepted, and new plans still get " (copy)". | ⬜ | Restart `spring-boot:run`, then run section 4. |
+| D-2 | The backend was restarted on 30 Nov at 08:41, after the last backend change; take-home net of refunds, the report chart, the body-fat limit and the "(copy)" fix are live. | ✅ | Verified by §4 (all four pass). |
 | D-3 | **CI has not run** on `Review-1`; it only runs on `master` and pull requests. | ⬜ | Open a PR `Review-1` → `master` and check that both jobs pass. |
 | D-4 | `CORE_FLOW_TEST_CHECKLIST.md` and `CORE_FLOW_TEST_LOG.md`. | ✅ | Committed with D-1 (30 Nov). |
 
@@ -85,14 +85,14 @@ Backend suite **870 / 870** (1 skipped), plus re-runs of the money, assessment, 
 | L-4 | **A real phone (Android and iPhone).** Logging sets by touch, WhatsApp links opening the app, OTP autofill from the message, the portal by touch. Phone width was checked only in a 390 px frame in desktop Chrome. | Trainers log on the gym floor; clients use the portal on phones. | ⬜ |
 | L-5 | **Browsers other than desktop Chrome** (Safari on iOS, Chrome on Android, Firefox). | Only desktop Chrome was used. | ⬜ |
 
-## 4. Verify after the backend restart (about 5 minutes)
+## 4. Verify after the backend restart — ✅ all four pass (30 Nov)
 
 | # | Check | Expected | Status |
 |---|-------|----------|--------|
-| V-1 | Business → Overview, *Your take-home · Nov* | Net of the ₹4,500 refund; the card reads "less the gym's ₹8,000 and ₹4,500 refunded". | ⬜ |
-| V-2 | Business → Reports and the Overview's *Over time* chart | November's bar matches the take-home figure. | ⬜ |
-| V-3 | Take an assessment and enter body fat 150 | Refused: "must be above 0 and at most 100". | ⬜ |
-| V-4 | Assign a copied template to a client and open their portal | The plan name has no " (copy)". | ⬜ |
+| V-1 | Business → Overview, *Your take-home · Nov* | Net of the ₹4,500 refund; the card reads "less the gym's ₹8,000 and ₹4,500 refunded". **Seen:** ₹88,100, "less the gym's ₹8,000 and ₹4,500 refunded" (₹3,500 before the restart). | ✅ 30 Nov |
+| V-2 | Business → Reports and the Overview's *Over time* chart | November's bar matches the take-home figure. **Seen:** Over time and Reports both show Nov ₹88k; "You earned · 3 months" ₹2,16,200 → ₹2,10,200 (Nov ₹4,500 + Oct ₹1,500 refunds). Oct moved ₹59k → ₹57k for the same reason, as intended. | ✅ 30 Nov |
+| V-3 | Take an assessment and enter body fat 150 | Refused: "must be above 0 and at most 100". **Seen** via *Correct readings*: "Body fat: enter a number above 0 and at most 100." (served `max`); the stored reading stayed 18. | ✅ 30 Nov |
+| V-4 | Assign a copied template to a client and open their portal | The plan name has no " (copy)". **Seen:** "Beginner full body (copy)" assigned to QA Test Prospect → plan named "Beginner full body", starts 2026-11-30; the previous plan `completed`. | ✅ 30 Nov |
 
 ## 5. Features not yet exercised
 
@@ -113,7 +113,7 @@ None of these were found broken; they simply haven't been clicked through.
 All in the dev database, all created during testing:
 
 - **Clients:**
-  - **QA Test Prospect** (+91 90000 00123): pack, part payment, "Strength base" plan.
+  - **QA Test Prospect** (+91 90000 00123): pack, part payment; "Strength base" plan (completed), then "Beginner full body" (active, from V-4).
   - **QA Test Prospect 2** (+91 90000 00124): accepted portal client; plan, assessments, sessions, a refunded pack, a confirmed claim.
   - **QA Joiner** (+91 90000 00151): joined by link, archived as not interested.
   - **Deleted client:** the erased "QA Delete Me", ₹6,000 kept in the books.
