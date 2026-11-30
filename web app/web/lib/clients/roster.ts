@@ -516,7 +516,9 @@ export function buildRow(
   const owedDays = dueDays.length > 0 ? Math.max(0, daysBetween(Math.min(...dueDays), now)) : 0;
 
   /* pack */
-  const livePacks = packs.filter((p) => !DEAD_PACKAGE.has(lower(p.status)));
+  /* A single session's sale is not a pack (V41's rule for the portal, and `!p.sessionId` below): counted here its "1 of 1"
+     won the minimum, so a paused client with 8 left read "1 sessions left" beside a 9/9 tile (29 Nov 2026). */
+  const livePacks = packs.filter((p) => !DEAD_PACKAGE.has(lower(p.status)) && !p.sessionId);
   const remaining = livePacks
     .map((p) => p.sessionsRemaining)
     .filter((n): n is number => typeof n === 'number');
@@ -779,7 +781,7 @@ export function buildRow(
       ? overdueBy > 0
         ? `was due back ${shortDate(back)} · ${overdueBy} day${overdueBy === 1 ? '' : 's'} ago`
         : `back ${shortDate(back)}`
-      : sessionsLeft === null ? 'no pack' : `${sessionsLeft} sessions left`;
+      : sessionsLeft === null ? 'no pack' : `${sessionsLeft} session${sessionsLeft === 1 ? '' : 's'} left`;
     line = `Paused ${shortDate(client.pausedAt ?? now)} · ${tail}`;
   } else if (status === 'invited') {
     line = `Invited ${inviteDays === 0 ? 'today' : `${inviteDays} days ago`}`;

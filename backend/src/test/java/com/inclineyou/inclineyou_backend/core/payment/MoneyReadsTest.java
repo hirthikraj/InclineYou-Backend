@@ -201,6 +201,10 @@ class MoneyReadsTest {
         assertEquals("3000.00", s.total().refunded());
         assertEquals("6000.00", s.total().takeHome(), "what was kept");
         assertEquals("6000.00", s.months().get(0).takeHome());
+        // The Reports and Overview charts read the practice report: the same take-home, the same gross collected.
+        var month = practice.practice(trainer, 1).months().get(0);
+        assertEquals("9000.00", month.collected());
+        assertEquals("6000.00", month.takeHome());
     }
 
     private void run(String from, String to) {

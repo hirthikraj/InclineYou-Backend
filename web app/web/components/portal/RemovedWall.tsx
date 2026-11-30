@@ -44,6 +44,21 @@ export function RemovedWall({ trainerName, by, on, seen }: { trainerName: string
         </Card.Body>
       </Card>
 
+      {/* YOUR DATA LEAVES WITH YOU (29 Nov 2026). The backend's export says "reachable from the removed wall" and the PRD asks
+          this screen to offer it (UC-CP-05, UC-CP-26), but the only button was on the portal's Privacy page — which a
+          client who has left cannot open. The route answers for a removed client (V25's client_export). */}
+      <Card style={{ marginTop: 12 }}>
+        <Card.Body>
+          <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--tx-ink)' }}>Your data is still yours</p>
+          <p className="small" style={{ marginTop: 8 }}>
+            Your workouts, assessments and payments with {trainerName}, as one file.
+          </p>
+          <Button variant="secondary" style={{ marginTop: 10 }} href="/api/portal/export">
+            Download my data
+          </Button>
+        </Card.Body>
+      </Card>
+
       <div aria-live="polite">{failure ? <Message tone="err" className="mt3">{failure}</Message> : null}</div>
 
       {seen ? null : (
