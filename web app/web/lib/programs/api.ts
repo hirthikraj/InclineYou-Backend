@@ -202,9 +202,9 @@ export interface CertifiedMetaWire {
   summary: string;
   level: 'beginner' | 'intermediate' | 'advanced';
   equipment: 'full-gym' | 'dumbbells' | 'bodyweight';
-  /** When a human last checked it. Printed on the preview header — a blueprint
-   *  with no review date is an assertion; one with a date is a claim. */
-  reviewedAt: number;
+  /** When a qualified trainer last checked it, or null when nobody has. Printed only when it exists (30 Nov 2026,
+   *  F-9): all twelve shipped with no review, and a null read as 0 printed "Reviewed Jan" (1970) on every card. */
+  reviewedAt: number | null;
   /** How many trainers have copied it. A fact, in place of a rating. */
   usedCount: number;
 }
@@ -350,7 +350,7 @@ function certifiedOf(p: PlanProgramWire): CertifiedWire {
           summary: p.certified.summary,
           level: p.certified.level,
           equipment: equipmentOf(p.certified.equipment),
-          reviewedAt: p.certified.reviewedAt ?? 0,
+          reviewedAt: p.certified.reviewedAt ?? null,
           usedCount: p.certified.usedCount,
         }
       : null,

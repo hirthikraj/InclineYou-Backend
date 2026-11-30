@@ -198,6 +198,8 @@ export interface RosterRow {
   gender: GenderFilter;
   /** V48: the prospect's next follow-up (ISO date), for the *Follow-up date* sort. Null when none. */
   followUpOn: string | null;
+  /** The last lead contact's outcome, so the row menu's Archive can start at the reason it already gave (P-1). */
+  lastLeadOutcome: string | null;
 }
 
 export interface Tally {
@@ -852,6 +854,7 @@ export function buildRow(
     batch: readBatch(client.slots),
     gender: asGender(client.gender) ?? 'unset',
     followUpOn: status === 'prospect' ? lead?.nextFollowUpOn ?? null : null,
+    lastLeadOutcome: lead?.lastOutcome ?? null,
   };
 }
 

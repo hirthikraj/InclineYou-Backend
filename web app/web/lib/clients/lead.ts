@@ -72,6 +72,30 @@ export const LEAD_OUTCOMES: { id: LeadOutcome; label: string; closes: boolean; d
   { id: 'not_interested', label: 'Not interested', closes: true },
 ];
 
+/**
+ * THE ARCHIVE REASON A CLIENT'S LEAD ALREADY GAVE (30 Nov 2026, P-1). Archiving a prospect whose last call ended
+ * "Not interested" offered "Reached their goal" — a reason that cannot be true of somebody who never trained, and one
+ * the trainer had to notice and change. A closing outcome names its reason; a prospect with none still never "reached
+ * their goal", so they start at *Not interested*; everyone else keeps the old default. The trainer can change it.
+ */
+const LOST_REASON: Partial<Record<LeadOutcome, 'not_interested' | 'cost' | 'switched_trainer' | 'no_time'>> = {
+  not_interested: 'not_interested',
+  too_expensive: 'cost',
+  went_elsewhere: 'switched_trainer',
+  timing_location: 'no_time',
+};
+
+export function defaultArchiveReason<F extends string>(
+  status: string,
+  lead: Pick<LeadWire, 'lastOutcome'> | undefined,
+  /** What the caller started at before (the client file: goal_reached; the roster's row menu: other). */
+  fallback: F,
+): F | 'not_interested' | 'cost' | 'switched_trainer' | 'no_time' {
+  const fromLead = lead?.lastOutcome ? LOST_REASON[lead.lastOutcome as LeadOutcome] : undefined;
+  if (fromLead) return fromLead;
+  return status === 'prospect' ? 'not_interested' : fallback;
+}
+
 export const NOTE_MAX = 280;
 
 const SOURCE_LABEL = new Map(LEAD_SOURCES.map((s) => [s.id, s.label]));

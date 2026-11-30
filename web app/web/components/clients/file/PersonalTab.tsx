@@ -28,6 +28,7 @@ import {
   undeleteNote,
 } from '@/lib/clients/notes-actions';
 import { inviteClient, revokeInvite } from '@/lib/clients/invite-actions';
+import { defaultArchiveReason } from '@/lib/clients/lead';
 import { savePortalPrefs } from '@/lib/clients/portal-actions';
 import type { InviteCreatedWire } from '@/lib/clients/invite-types';
 import { InviteSheet } from '@/components/clients/InviteSheet';
@@ -1025,7 +1026,8 @@ function ArchivedCard({ client }: { client: ClientDetailWire }) {
  */
 function ManageCard({ client }: { client: ClientDetailWire }) {
   const [action, setAction] = useState<null | 'pause' | 'archive'>(null);
-  const [reason, setReason] = useState<ArchiveReason>('goal_reached');
+  /* From the lead when it already said why (P-1): "Not interested" archives as not interested, not "Reached their goal". */
+  const [reason, setReason] = useState<ArchiveReason>(() => defaultArchiveReason(client.status, client.lead, 'goal_reached'));
   const [note, setNote] = useState('');
   const [backOn, setBackOn] = useState('');
   const [error, setError] = useState<string | null>(null);

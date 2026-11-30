@@ -95,7 +95,8 @@ export function CertifiedShelf({
             trusts a blueprint somebody else wrote. */}
         <PageHeader
           title="Templates"
-          sub="Written and reviewed by certified trainers. Copy one and it is yours to edit — nothing you change reaches anybody else&rsquo;s copy."
+          /* No review claim until one is true (30 Nov 2026, F-9): none of these has been checked by a qualified trainer. */
+          sub="Ready-made programs from InclineYou. Copy one and it is yours to edit — nothing you change reaches anybody else&rsquo;s copy."
           className="ph--pglist"
         >
           {/* THE SAME STRIP AS `/programs`, FROM THE SAME LIST. This screen was
