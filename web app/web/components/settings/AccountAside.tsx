@@ -66,6 +66,13 @@ export function AccountAside({
             {clientCount} {clientCount === 1 ? 'client' : 'clients'}
           </FactList.Row>
         ) : null}
+        {/* Which release this is (`package.json`, via next.config). When a trainer reports a problem, this is the first
+            thing to ask; RELEASES.md says what each version contains. */}
+        {process.env.NEXT_PUBLIC_APP_VERSION ? (
+          <FactList.Row k="App version">
+            <span className="mono">v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
+          </FactList.Row>
+        ) : null}
       </FactList>
 
       {/* The profile back-links to Settings and Settings linked nowhere. A WHOLE-ROW link, not a 28px pill drawn like a

@@ -1,7 +1,14 @@
 import type { NextConfig } from "next";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/** The release this build is (`package.json`), shown on Settings → Account so a trainer's report names it. */
+const APP_VERSION: string = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")).version;
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Inlined at build time; RELEASES.md is the list of what each version holds.
+  env: { NEXT_PUBLIC_APP_VERSION: APP_VERSION },
   // No `X-Powered-By: Next.js`: it tells a scanner which CVE list to try first.
   poweredByHeader: false,
 

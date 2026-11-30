@@ -29,6 +29,14 @@ design set is `web app/Design/webapp/webapp/`. The gym admin console and the
 client portal are slated to live in that same project, which is why it is Next
 rather than a static bundle.
 
+## Releases and versions
+
+**`RELEASES.md` is the list of production releases and the numbering rules: read it before cutting one.**
+- **Current release:** `v1.0.0` (30 Nov 2026), tag `v1.0.0` on branch `release/v1.0.0`.
+- **Numbering:** MAJOR.MINOR.PATCH. The version in `backend/pom.xml` and `web app/web/package.json` must match. The web shows it on Settings → Account.
+- **Not related:** the app release, the API path `/v1`, the contract document `v1.2` and migration numbers `V{n}` are independent of each other.
+- **The old branch `v1.0` is not a release.**
+
 ## Shipping the web first
 
 `WEB_LAUNCH.md` at this level is the launch book for the web half — the
