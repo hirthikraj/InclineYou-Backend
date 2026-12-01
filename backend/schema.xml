@@ -3389,6 +3389,39 @@
       </indexes>
       <triggers />
     </table>
+
+    <table name="ops_breakglass_log" group="Ungrouped">
+      <description>One row per break-glass session: somebody opened the production database by hand through deploy/breakglass.sh (launch guide Step 15). Opened before the psql prompt (who, why, read or write, from where), closed once with the whole session text and its SHA-256. Append-only by trigger (no delete, no truncate, no edit after closing). No tenant_id, no RLS and no grant to inclineyou_app: the running app never reads or writes it. V53.</description>
+      <columns>
+        <column name="id" type="uuid" nullable="false" default="gen_random_uuid()" primaryKey="true" />
+        <column name="opened_at" type="timestamptz" nullable="false" default="now()" />
+        <column name="closed_at" type="timestamptz" nullable="true" />
+        <column name="operator" type="varchar(120)" nullable="false" />
+        <column name="reason" type="varchar(500)" nullable="false" />
+        <column name="mode" type="varchar(5)" nullable="false" />
+        <column name="client_ip" type="inet" nullable="true" />
+        <column name="log_text" type="text" nullable="true" />
+        <column name="log_sha256" type="character(64)" nullable="true" />
+      </columns>
+      <primaryKey name="ops_breakglass_log_pkey" columns="id" />
+      <foreignKeys />
+      <referencedBy count="0" />
+      <checks>
+        <check name="ops_breakglass_log_closed_after">((closed_at IS NULL) OR (closed_at &gt;= opened_at))</check>
+        <check name="ops_breakglass_log_closed_pair">(((closed_at IS NULL) AND (log_text IS NULL) AND (log_sha256 IS NULL)) OR ((closed_at IS NOT NULL) AND (log_text IS NOT NULL) AND (log_sha256 ~ '^[0-9a-f]{64}$'::text)))</check>
+        <check name="ops_breakglass_log_mode">((mode)::text = ANY ((ARRAY['read'::character varying, 'write'::character varying])::text[]))</check>
+        <check name="ops_breakglass_log_operator">(length(btrim((operator)::text)) &gt; 0)</check>
+        <check name="ops_breakglass_log_reason">(length(btrim((reason)::text)) &gt; 0)</check>
+      </checks>
+      <indexes>
+        <index name="ops_breakglass_log_pkey" columns="id" unique="true" primary="true" />
+        <index name="idx_ops_breakglass_log_opened" columns="opened_at DESC" unique="false" />
+      </indexes>
+      <triggers>
+        <trigger name="trg_ops_breakglass_log_guard" timing="BEFORE" event="DELETE OR UPDATE" function="ops_breakglass_log_guard()" />
+        <trigger name="trg_ops_breakglass_log_no_truncate" timing="BEFORE" event="TRUNCATE" function="ops_breakglass_log_guard()" />
+      </triggers>
+    </table>
   </tables>
   <review date="2026-09-24" migration="V21">
     <summary>A whole-schema review on 24 Sep 2026 against the v1 scope (the trainer web app alone) and the three releases after it. Every finding below was checked against the live catalogue and the code that writes each table, not against the documentation. Those marked `fixed · V21` are closed by `V21__schema_review_hardening.sql` and the three small code changes that shipped with it (`TenantContext.SYSTEM` for the exercise seeder, `OtpRequestSweeper`, the new `subscription` table's trigger). The rest are application code or product decisions that a migration cannot make, and are listed so they are not lost.</summary>
