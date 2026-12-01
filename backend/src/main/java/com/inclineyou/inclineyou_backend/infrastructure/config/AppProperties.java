@@ -347,6 +347,13 @@ public class AppProperties {
          */
         private boolean devCodesInLog = true;
 
+        /**
+         * The one code every sign-in accepts when {@code delivery} is {@code fixed} — the end-to-end stack's fake sender
+         * (launch guide Step 3), which sends nothing so a browser test can sign in. Six digits, and blank otherwise.
+         * {@code ProductionGuard} refuses to boot with any sender but a real provider, so this can never reach a trainer.
+         */
+        private String fixedCode = "";
+
         /** Maximum wrong attempts before the phone is locked. */
         private int maxAttempts = 3;
 

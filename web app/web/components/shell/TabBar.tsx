@@ -347,6 +347,7 @@ export function TabBar({
           aria-expanded={open}
           aria-controls={open ? sheetId : undefined}
           {...(inMore ? { 'aria-current': 'page' as const } : {})}
+          data-testid="more-menu"
           onClick={() => (open ? closeMore() : setOpen(true))}
         >
           <span className="tabs__ic">
@@ -771,7 +772,7 @@ function MoreSheet({
               <ThemeSwitch />
             </div>
             <form action={signOut}>
-              <button className="sheet__i sheet__i--danger" type="submit">
+              <button className="sheet__i sheet__i--danger" type="submit" data-testid="sign-out">
                 <Out size={17} />
                 <span className="sheet__l">Sign out</span>
               </button>

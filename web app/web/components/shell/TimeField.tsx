@@ -205,6 +205,18 @@ export function TimeField({
    * keypress rather than each needing their own.
    */
   const [buf, setBuf] = useState<{ seg: 'h' | 'm'; text: string } | null>(null);
+  /*
+   * THE PENDING DIGITS ARE READ IN THE SAME EVENT THAT CHANGES THEM (fixed 1 Dec 2026). The digit that completes a
+   * segment moves focus on (`focusSeg`), and that blur runs `settle` synchronously, before React has re-rendered, so `buf`
+   * in its closure was still the half-typed value. Typing 3 then 0 into the minute committed 30, then the blur committed
+   * the stale "3" over it: 7:30 was booked as 7:03, 45 as 04, 15 as 01 (found by the browser tests, e2e/schedule.spec.ts).
+   * So the handlers keep their own record on the input itself, `data-pending`, which they write and read at once; `buf`
+   * stays only to draw the box. The element and not a ref, because these handlers are made during render and the
+   * hooks lint (rightly) refuses a ref read there.
+   */
+  const pendingOf = (el: HTMLElement) => el.dataset.pending ?? '';
+  const setPending = (el: HTMLElement | null | undefined, text: string) => { if (el) el.dataset.pending = text; };
+
 
   /** What a segment shows: its own pending digits, else the committed value. */
   const shown = (seg: 'h' | 'm', committed: number) =>
@@ -251,7 +263,8 @@ export function TimeField({
     else set(h12, (((min + delta * step) % 60) + 60) % 60, pm);
   };
 
-  const onKey = (which: 'h' | 'm') => (e: React.KeyboardEvent) => {
+  const onKey = (which: 'h' | 'm') => (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) setPending(e.currentTarget, '');
     if (e.key === 'ArrowUp') { e.preventDefault(); bump(which, 1); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); bump(which, -1); }
     else if (e.key === 'Home') {
@@ -282,17 +295,19 @@ export function TimeField({
        committed value back, and that is the behaviour a cleared segment wants
        anyway. The guard stays because it costs a line and is the correct
        reading wherever a real `beforeinput` is delivered. */
-    if (ev.inputType?.startsWith('delete')) { setBuf(null); return; }
+    if (ev.inputType?.startsWith('delete')) { setPending(from, ''); setBuf(null); return; }
 
     const digits = (ev.data ?? '').replace(/[^0-9]/g, '');
     if (!digits) return;
 
     let st: Typing = {
-      h12, min, at: which, pending: buf && buf.seg === which ? buf.text : '',
+      h12, min, at: which, pending: pendingOf(from),
     };
     for (const d of digits) st = feedDigit(st, d);
 
     if (st.h12 !== h12 || st.min !== min) set(st.h12, st.min, pm);
+    // Before focus moves: the blur that follows must find this segment settled, not the digit typed before this one.
+    setPending(from, st.at === which ? st.pending : '');
     setBuf(st.pending && st.at !== 'mer' ? { seg: st.at as 'h' | 'm', text: st.pending } : null);
     if (st.at !== which) focusSeg(from, st.at);
   };
@@ -303,8 +318,9 @@ export function TimeField({
    * dropped, which puts the committed value back on screen rather than leaving
    * a box that looks like an answer and is not one.
    */
-  const settle = (which: 'h' | 'm') => () => {
-    const d = buf && buf.seg === which ? buf.text : '';
+  const settle = (which: 'h' | 'm') => (e: React.FocusEvent<HTMLInputElement>) => {
+    const d = pendingOf(e.currentTarget);
+    setPending(e.currentTarget, '');
     setBuf(null);
     if (d === '') return;
     const n = Number(d);
@@ -316,6 +332,7 @@ export function TimeField({
      starts it empty — otherwise a `1` left behind in the hour would combine
      with the first digit typed in the minute. */
   const onSegFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    setPending(e.target, '');
     setBuf(null);
     e.target.select();
   };
@@ -350,7 +367,7 @@ export function TimeField({
         // `textInput` polyfill is insert-only. Dropping the buffer restores the
         // committed value, which is what clearing a segment should show: the
         // time that is still set, not an empty box that looks like an answer.
-        onChange={() => setBuf(null)}
+        onChange={(e) => { setPending(e.currentTarget, ''); setBuf(null); }}
         onKeyDown={onKey('h')}
         onFocus={onSegFocus}
         onBlur={settle('h')}
@@ -366,7 +383,7 @@ export function TimeField({
         aria-label={`${label ?? 'Time'}, minute`}
         value={shown('m', min)}
         onBeforeInput={onInput('m')}
-        onChange={() => setBuf(null)}
+        onChange={(e) => { setPending(e.currentTarget, ''); setBuf(null); }}
         onKeyDown={onKey('m')}
         onFocus={onSegFocus}
         onBlur={settle('m')}

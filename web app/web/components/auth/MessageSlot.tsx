@@ -15,7 +15,7 @@ export function MessageSlot({ message }: { message: Message | null }) {
   const tone = message ? ` msg--${message.tone}` : '';
 
   return (
-    <div className={`msg${tone}`} aria-live="polite">
+    <div className={`msg${tone}`} aria-live="polite" data-testid="auth-message">
       {message ? (
         <>
           <MessageIcon icon={message.icon} />

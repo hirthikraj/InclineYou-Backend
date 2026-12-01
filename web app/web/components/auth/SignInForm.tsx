@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { sendCode } from '@/lib/auth/actions';
 import { type Message, sendMessage } from '@/lib/auth/copy';
-import { GOOGLE_SIGN_IN_ENABLED, PHONE_PATTERN } from '@/lib/auth/policy';
+import { GOOGLE_SIGN_IN_ENABLED, PHONE_PATTERN, nationalDigits } from '@/lib/auth/policy';
 import { IconGoogle } from './Icons';
 import { MessageSlot } from './MessageSlot';
 import { TrustLine } from './TrustLine';
@@ -143,6 +143,7 @@ export function SignInForm({ notice = null }: { notice?: Message | null }) {
             <input
               className="ctl"
               id="ph"
+              data-testid="phone-input"
               style={{
                 height: 44,
                 fontSize: 16,
@@ -156,7 +157,7 @@ export function SignInForm({ notice = null }: { notice?: Message | null }) {
               value={phone}
               disabled={pending}
               onChange={(e) => {
-                setPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
+                setPhone(nationalDigits(e.target.value));
                 // The message described the number that was refused. It stops
                 // describing the one being typed the moment a key is pressed.
                 if (message) setMessage(null);
@@ -171,7 +172,7 @@ export function SignInForm({ notice = null }: { notice?: Message | null }) {
           <MessageSlot message={message} />
         </div>
 
-        <Button variant="primary" size="lg" type="submit" wide disabled={!ready || pending}>
+        <Button variant="primary" size="lg" type="submit" wide disabled={!ready || pending} data-testid="send-code">
           {pending ? 'Sending…' : 'Send me a code'}
         </Button>
       </form>

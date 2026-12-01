@@ -167,6 +167,23 @@ class SignUpGateTest {
     }
 
     @Test
+    @DisplayName("removing a signed-in trainer from the allowlist refuses their very next request, session and all")
+    void removeEndsALiveSession() throws Exception {
+        String admin = signUpAdmin();
+        String phone = randomPhone();
+        String id = JsonPath.read(add(admin, phone, null).andReturn().getResponse().getContentAsString(), "$.id");
+        String trainer = signUp(phone);
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + trainer).header(WEB, "web")).andExpect(status().isOk());
+
+        mvc.perform(delete("/v1/admin/allowlist/" + id).header("Authorization", "Bearer " + admin).header(WEB, "web"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + trainer).header(WEB, "web"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/v1/clients").header("Authorization", "Bearer " + trainer).header(WEB, "web"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("an invited number gets through verify to its invite, but cannot open a trainer account on it")
     void invitedClientIsNotATrainer() throws Exception {
         String admin = signUpAdmin();

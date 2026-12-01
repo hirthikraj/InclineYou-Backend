@@ -14,7 +14,7 @@ import {
   requestOtp,
   verifyOtp,
 } from './api';
-import { CODE_LENGTH, PHONE_PATTERN } from './policy';
+import { CODE_LENGTH, PHONE_PATTERN, nationalDigits } from './policy';
 import {
   clearActiveClient,
   clearPendingPhone,
@@ -51,7 +51,7 @@ import type {
  * none, and the browser never learns the API's address.
  */
 export async function sendCode(phoneInput: string): Promise<RequestResult> {
-  const phone = phoneInput.replace(/\D/g, '');
+  const phone = nationalDigits(phoneInput);
 
   // The same regex as the server's `SendOtpRequest.PHONE_PATTERN`, less the +91.
   // Checked here as well as on the server because a number outside the 6–9

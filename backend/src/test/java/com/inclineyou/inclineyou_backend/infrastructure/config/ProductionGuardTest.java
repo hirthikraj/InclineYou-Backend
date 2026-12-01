@@ -56,6 +56,38 @@ class ProductionGuardTest {
     }
 
     @Test
+    void theLogOtpSenderAloneIsRefused() {
+        // Launch guide Step 2: the fake sender can never reach real trainers. Every other setting is safe here.
+        var p = safe();
+        p.getOtp().setDelivery("log");
+        assertThat(new ProductionGuard(p, rls(true)).problems()).singleElement().asString().contains("OTP_DELIVERY");
+        assertThatThrownBy(() -> new ProductionGuard(p, rls(true)).check()).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void theFixedCodeTestSenderIsRefused() {
+        // Launch guide Step 3: the end-to-end stack's sender lets anyone in with one known code.
+        var p = safe();
+        p.getOtp().setDelivery("fixed");
+        p.getOtp().setFixedCode("246810");
+        assertThat(new ProductionGuard(p, rls(true)).problems()).singleElement().asString().contains("OTP_DELIVERY");
+    }
+
+    @Test
+    void anUnknownSenderIsRefused() {
+        var p = safe();
+        p.getOtp().setDelivery("sms");
+        assertThat(new ProductionGuard(p, rls(true)).problems()).singleElement().asString().contains("OTP_DELIVERY");
+    }
+
+    @Test
+    void codesInTheLogAloneAreRefused() {
+        var p = safe();
+        p.getOtp().setDevCodesInLog(true);
+        assertThat(new ProductionGuard(p, rls(true)).problems()).singleElement().asString().contains("OTP_DEV_CODES_IN_LOG");
+    }
+
+    @Test
     void aShortSecretIsRefused() {
         var p = safe();
         p.getJwt().setSecret("short");

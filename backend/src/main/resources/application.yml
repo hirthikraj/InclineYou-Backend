@@ -180,8 +180,10 @@ app:
     policy-version: ${PRIVACY_POLICY_VERSION:2026-09}
   otp:
     expiry-minutes: 10
-    # log | whatsapp | pingtochat | eazyotp. `log` is development only; see dev-codes-in-log below.
+    # log | whatsapp | pingtochat | eazyotp | fixed. `log` is development only; see dev-codes-in-log below. `fixed` is the
+    # end-to-end stack's (e2e/): it sends nothing and accepts OTP_FIXED_CODE. ProductionGuard refuses both.
     delivery: ${OTP_DELIVERY:log}
+    fixed-code: ${OTP_FIXED_CODE:}
     whatsapp:
       api-version: ${WHATSAPP_API_VERSION:v21.0}
       phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}

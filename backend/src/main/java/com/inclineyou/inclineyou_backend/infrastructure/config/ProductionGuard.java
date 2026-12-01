@@ -33,6 +33,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ProductionGuard {
 
+    /** The OTP senders that deliver to a real phone. Anything else is a development or test sender. */
+    static final java.util.Set<String> REAL_SENDERS = java.util.Set.of("eazyotp", "pingtochat", "whatsapp");
+
+
     /** The yml fallback for JWT_SECRET. It is in the repository, so a token signed with it is a token anyone can sign. */
     static final String DEFAULT_JWT_SECRET = "dev-only-secret-change-before-production-32chars";
     /** The yml fallback for APP_DB_PASSWORD, likewise public. */
@@ -70,9 +74,13 @@ public class ProductionGuard {
             out.add("JWT_SECRET is shorter than 32 bytes. Use `openssl rand -base64 48`.");
         }
 
-        if ("log".equalsIgnoreCase(props.getOtp().getDelivery())) {
-            out.add("OTP_DELIVERY is `log`: no code would reach anyone. Set it to eazyotp (or pingtochat / whatsapp) "
-                    + "with that sender's credentials.");
+        // A real provider, or refuse: `log` reaches nobody, and `fixed` (the end-to-end stack's sender) lets ANYONE in
+        // with one known code. Named by what is allowed rather than what is not, so a future test sender is refused too.
+        String delivery = props.getOtp().getDelivery();
+        if (delivery == null || !REAL_SENDERS.contains(delivery.toLowerCase(java.util.Locale.ROOT))) {
+            out.add("OTP_DELIVERY is `" + delivery + "`: that is not a real sender, so codes would reach nobody or one "
+                    + "known code would let anyone in. Set it to eazyotp (or pingtochat / whatsapp) with that sender's "
+                    + "credentials.");
         }
         if (props.getOtp().isDevCodesInLog()) {
             out.add("OTP_DEV_CODES_IN_LOG is true: every sign-in code would be written to the log. Set it to false.");

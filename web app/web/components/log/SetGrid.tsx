@@ -776,7 +776,7 @@ export function SetGrid({
             column is still saying it for every exercise on the plan, and a
             second copy in this header would be the duplication `.ph--named`
             and `.mny__dup` were each written to remove. */}
-        <span className="small setg__sum">{view.summary}</span>
+        <span className="small setg__sum" data-testid="set-summary">{view.summary}</span>
 
         {/* ── THE TWO PER-EXERCISE ACTIONS, IN THE HEADER ───────────────────
             Both are about the exercise rather than about a set, so they belong

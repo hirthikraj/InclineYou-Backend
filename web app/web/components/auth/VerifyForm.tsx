@@ -268,6 +268,7 @@ export function VerifyForm({
           size="sm"
           onClick={resend}
           disabled={cooldown > 0 || pending}
+          data-testid="resend-code"
         >
           {cooldown > 0 ? `Resend in ${mmss(cooldown)}` : 'Resend the code'}
         </Button>
@@ -288,6 +289,7 @@ export function VerifyForm({
           // and one keystroke fixes them. It is dead only while a lock is
           // running, when pressing it could do nothing but spend nothing.
           disabled={code.length !== CODE_LENGTH || pending || locked}
+          data-testid="verify-code"
         >
           {pending ? 'Checking…' : 'Verify'}
         </Button>

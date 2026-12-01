@@ -37,6 +37,20 @@ export const ATTEMPTS_WARN_FROM = 3;
 export const PHONE_PATTERN = /^[6-9]\d{9}$/;
 
 /**
+ * The ten national digits of whatever was typed, pasted or autofilled into a phone box that already shows +91.
+ *
+ * Keeping the FIRST ten digits was wrong: a pasted "+91 98765 43210" is 919876543210, whose first ten (9198765432) are a
+ * well-formed number that belongs to somebody else — the code went to a stranger. More than ten digits can only come from
+ * a paste or autofill, so a leading 91 (country code) or 0 (trunk prefix) is dropped first; typing never gets past ten.
+ */
+export function nationalDigits(input: string): string {
+  let d = input.replace(/\D/g, '');
+  if (d.length > 10 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length > 10 && d.startsWith('0')) d = d.slice(1);
+  return d.slice(0, 10);
+}
+
+/**
  * The second IDENTITY, and it is further off than the second delivery path.
  *
  * WhatsApp above needs a BSP wired to an endpoint that already exists. This

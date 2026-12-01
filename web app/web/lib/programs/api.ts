@@ -821,11 +821,29 @@ export interface ProgramSummaryWire {
  * Give a client a copy of a template (Programs A5, R81).
  *
  * Apply takes no schedule any more, so when the trainer changed the week in the
- * panel this saves it first — `PUT /v1/clients/{id}/schedule`, conditional on
- * the version the summary carries, `programDay` per slot — and only then applies.
- * If apply fails after the week saved, a retry with the same `id` is safe.
+ * panel it is saved too — `PUT /v1/clients/{id}/schedule`, conditional on the
+ * version the summary carries, `programDay` per slot.
+ *
+ * APPLY FIRST, THEN THE WEEK (30 Nov 2026). It used to be the other way round, and
+ * the server checks each slot's `programDay` against the client's ACTIVE plan: a
+ * client on a 2-day plan re-assigned a 3-day template was refused "Their program has
+ * 2 days a week; programDay 3 is past that", and nothing was assigned (found by the
+ * browser tests, e2e/programs.spec.ts). Applied first, the new plan is the active one
+ * when the week is checked, and the PUT links the sessions it books to that plan
+ * itself. If the week fails after apply succeeded, a retry with the same `id` is safe.
  */
 export async function postApply(id: string, body: ApplyPayload): Promise<ProgramSummaryWire> {
+  const made = await call<PlanProgramWire>(`/v1/programs/${encodeURIComponent(id)}/apply`, {
+    method: 'POST',
+    body: {
+      id: body.id ?? newId(),
+      clientId: body.clientId,
+      name: body.name ?? null,
+      goal: body.goal ? goalIdOf(body.goal) : null,
+      startDate: body.startDate || null,
+      endDate: body.endDate || null,
+    },
+  });
   if (body.schedule.length > 0) {
     const client = (await clients()).find(c => c.id === body.clientId);
     const current = (client?.weeklySchedule ?? [])
@@ -848,17 +866,6 @@ export async function postApply(id: string, body: ApplyPayload): Promise<Program
       });
     }
   }
-  const made = await call<PlanProgramWire>(`/v1/programs/${encodeURIComponent(id)}/apply`, {
-    method: 'POST',
-    body: {
-      id: body.id ?? newId(),
-      clientId: body.clientId,
-      name: body.name ?? null,
-      goal: body.goal ? goalIdOf(body.goal) : null,
-      startDate: body.startDate || null,
-      endDate: body.endDate || null,
-    },
-  });
   return {
     id: made.id,
     clientId: made.clientId ?? body.clientId,
