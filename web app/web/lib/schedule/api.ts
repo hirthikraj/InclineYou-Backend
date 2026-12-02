@@ -286,20 +286,37 @@ export const getSchedule = cache(
   },
 );
 
+/** This week's sessions that started and are still unmarked, and whose they are. */
+export type UnmarkedWeek = {
+  count: number;
+  /** clientId → how many of the `count` are theirs. */
+  byClient: Record<string, number>;
+};
+
 /**
  * How many of THIS week's sessions have started and are still unmarked — the
  * Schedule week's `late` rule (`toSession`), counted for the Clients screen's
  * notice bar (28 Nov 2026). One windowed `/v1/sessions` read, the same window
  * the Schedule's week fetches.
  *
+ * WHOSE, AS WELL AS HOW MANY (2 Dec 2026). The notice used to say *some "no
+ * session logged" flags may be wrong* whenever anybody on the roster was quiet,
+ * without knowing whether that client had any of these sessions. An unmarked
+ * session only makes a flag wrong for the client it belongs to, so the notice
+ * now names the quiet clients who have one, and says nothing about flags when
+ * none does.
+ *
  * Optional, like the roster's nudge read: null when the read fails, and the
  * roster draws without the bar. Its clock is its own, as `requireClients`'s is.
  */
-export async function unloggedThisWeek(): Promise<number | null> {
+export async function unmarkedThisWeek(): Promise<UnmarkedWeek | null> {
   const now = Date.now();
   try {
     const { rows } = await fetchWindow('week', now);
-    return rows.filter((r) => toSession(r, undefined, now).late).length;
+    const late = rows.map((r) => toSession(r, undefined, now)).filter((s) => s.late);
+    const byClient: Record<string, number> = {};
+    for (const s of late) if (s.clientId) byClient[s.clientId] = (byClient[s.clientId] ?? 0) + 1;
+    return { count: late.length, byClient };
   } catch (error) {
     if (error instanceof ScheduleApiError) return null;
     throw error;

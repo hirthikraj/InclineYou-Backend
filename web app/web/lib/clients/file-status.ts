@@ -6,7 +6,7 @@ import type { ClientDetailWire, ClientPackageWire } from './client-api';
  * WHAT THE ROSTER WOULD SAY ABOUT THIS CLIENT, on the client's own file.
  *
  * The roster calls somebody *At risk* or *Expiring* and prints the reason beside
- * it (*No workout logged in 12 days*); the file used to open on a green *Active*
+ * it (*No session in 12 days*); the file used to open on a green *Active*
  * for the same person, because its header drew the membership status and nothing
  * derived. A trainer who clicked through to find out why landed on a page that
  * said all was well.

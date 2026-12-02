@@ -28,7 +28,7 @@ import { Check } from '@/components/shell/Icons';
  *
  * ── THE TIME GUTTER IS OPTIONAL NOW ─────────────────────────────────────────
  *
- * `Unmarked from last week` is the same row with a different first column: a
+ * `Unmarked from the last 7 days` is the same row with a different first column: a
  * past session is identified by the person, and its date is a fact ABOUT it,
  * drawn as `meta`. Leaving `time` out drops the gutter and puts the avatar
  * first, which is the reference's own shape for that card. One row, two
@@ -132,7 +132,7 @@ export function AgendaRow({
 /**
  * A DAY HEADING INSIDE THE LIST (revamp review, 26 Nov 2026).
  *
- * *Unmarked from last week* printed *Mon 23 Nov* on six rows in a row. A
+ * *Unmarked from the last 7 days* printed *Mon 23 Nov* on six rows in a row. A
  * trainer remembers a past week by DAY — "Monday everyone came" — so the date
  * is said once, as a heading, with the day's own verb beside it (*Mark the day
  * done*), and the rows under it carry only their times. It is an item of the

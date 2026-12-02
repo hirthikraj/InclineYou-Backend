@@ -23844,7 +23844,7 @@ button.pchk__r:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2
 .cfpin__e:hover{background-color:var(--w-hover);color:var(--tx-ink)}
 .cfpin__e:focus-visible{outline:2px solid var(--tx-focus);outline-offset:1px}
 
-/* THE ROSTER'S REASON, under the name: *No workout logged in 12 days*. */
+/* THE ROSTER'S REASON, under the name: *No session in 12 days*. */
 .cfhd__why{margin:2px 0 0;font-size:12.5px;line-height:1.4;color:var(--tx-ink-2)}
 
 /* And the grid uses a wide window: 1240 was set when "past ~1530 there is nothing to spend

@@ -776,9 +776,10 @@ export function OverviewTab({
         </Card.Body>
         <Card.Band>
           <span className="small">
+            {/* The newest session marked done — the roster's and Today's "No session in N days" fact, in their words. */}
             {lastDoneAt
-              ? `Last logged ${dateStr(lastDoneAt)}`
-              : 'No session logged yet'}
+              ? `Last session ${dateStr(lastDoneAt)}`
+              : 'No session yet'}
           </span>
         </Card.Band>
       </Card>

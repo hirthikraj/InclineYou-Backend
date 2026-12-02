@@ -539,7 +539,9 @@ export function packLine(remaining: number): string {
 }
 
 export function quietLine(days: number): string {
-  return `No workout logged in ${days} days`;
+  /* "No session", not "No workout logged" (2 Dec 2026): what it counts is days since a session was marked done, and
+     *logged* is the workout console's word for recording sets. One wording with the Clients figure, *No session in 7+ days*. */
+  return `No session in ${days} days`;
 }
 
 /**

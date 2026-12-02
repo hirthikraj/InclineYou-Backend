@@ -22,7 +22,8 @@ import { useMarkRows } from './useMarkRows';
  * ── THE REVAMP (26 Nov 2026) ────────────────────────────────────────────────
  *
  * Redrawn as the reference's card: the title says WHICH sessions (*Unmarked
- * from last week* — it was *Close out the last week*, a verb for a card of
+ * from the last 7 days*, 2 Dec; first *Unmarked from last week*, which named a
+ * Monday of this week wrongly — and before that *Close out the last week*, a verb for a card of
  * answers), the lead says what it costs, and the rows are the same `AgendaRow`
  * the day's list draws, with the date as the row's `meta`. Approved removals:
  * the *Diary* column (the same word on every row) and *· −1* on *No-show*
@@ -72,7 +73,9 @@ export function CloseOut({ sessions }: { sessions: CloseOutSession[] }) {
 
   return (
     <Slab
-      title="Unmarked from last week"
+      /* "the last 7 days", not "last week" (2 Dec 2026): the list is every unmarked session in the seven days before
+         today, so on a Wednesday it is this Monday and Tuesday, which "last week" named wrongly. */
+      title="Unmarked from the last 7 days"
       count={open.length}
       flush
       lead="Pack balances are off until these are marked. A no-show still uses one session from the pack."
@@ -84,7 +87,7 @@ export function CloseOut({ sessions }: { sessions: CloseOutSession[] }) {
         ) : undefined
       }
     >
-      <Agenda label="Unmarked sessions from last week">
+      <Agenda label="Unmarked sessions from the last 7 days">
         {days.flatMap((day) => {
           const open = dayAnswerable(day.at);
           const total = dayTotal(day.at);

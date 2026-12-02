@@ -21,7 +21,7 @@ export function AgendaEntry() {
             is not marked. The row is a <code>div</code> now and the NAME is the link, stretched over
             the row, so <code>actions</code> can hold buttons (an anchor may not). Leave out{' '}
             <code>time</code> and pass <code>meta</code> for a past session identified by its person
-            — <i>Unmarked from last week</i>. On `/today` the rows are 70px with 36px avatars
+            — <i>Unmarked from the last 7 days</i>. On `/today` the rows are 70px with 36px avatars
             (§R in app.css, scoped); this bench shows the base.
           </>
         }

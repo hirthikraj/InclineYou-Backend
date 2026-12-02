@@ -10,7 +10,7 @@ import { useToast } from '@/lib/toast/store';
  * ONE SESSION, TWO ANSWERS — AND *MARK ALL*, WHICH IS THE FIRST ANSWER MANY TIMES.
  *
  * Shared by the two cards on Today that ask about sessions nobody marked:
- * *Log today's sessions* and *Unmarked from last week*. They were one card's
+ * *Log today's sessions* and *Unmarked from the last 7 days*. They were one card's
  * private state; a second caller is the moment it becomes a hook rather than
  * a copy.
  *

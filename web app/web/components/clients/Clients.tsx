@@ -72,6 +72,7 @@ import { PackGauge } from '@/web-components/ui/PackGauge';
 import { Table, Row, type Column } from '@/web-components/ui/Table';
 import { DateField } from '@/web-components/ui/DateField';
 import { newId } from '@/lib/ids';
+import type { UnmarkedWeek } from '@/lib/schedule/api';
 
 /* ────────────────────────────────────────────────────── inline-only icons ── */
 
@@ -1444,11 +1445,11 @@ export function Clients({
   newClientData,
   lastContact,
   joiningCount = null,
-  unlogged = null,
+  unmarked = null,
 }: {
   data: RosterData;
-  /** This week's sessions that started and are still unmarked — the notice bar. Null when it could not be read. */
-  unlogged?: number | null;
+  /** This week's sessions that started and are still unmarked, and whose — the notice bar. Null when it could not be read. */
+  unmarked?: UnmarkedWeek | null;
   now: number;
   /** Join requests waiting on the trainer's answer, for the Joining tab's badge. Null when it could not be read. */
   joiningCount?: number | null;
@@ -1558,7 +1559,7 @@ export function Clients({
     { key: 'overdue', label: 'Overdue', value: rupees(tally.overdueAmt), sub: `${clientCount(tally.overdueCount)}, over 7 days late`, count: tally.overdueCount, tone: 'clst__b--danger' },
     { key: 'due', label: 'Due soon', value: rupees(tally.dueAmt), sub: `${clientCount(tally.dueCount)}, not late yet`, count: tally.dueCount },
     { key: 'ending', label: 'Packs ending', value: tally.ending, sub: 'Renew before they lapse', count: tally.ending },
-    { key: 'quiet', label: 'Gone quiet', value: tally.quiet, sub: 'No session logged in 7+ days', count: tally.quiet },
+    { key: 'quiet', label: 'Gone quiet', value: tally.quiet, sub: 'No session in 7+ days', count: tally.quiet },
   ];
 
   /* A second press clears it, and picking a tile closes whatever is open —
@@ -1573,6 +1574,39 @@ export function Clients({
     setOpenRowId(null);
     setFilters(f => ({ ...f, focus: f.focus === key ? null : key }));
   }, []);
+
+  /* THE UNMARKED-SESSIONS NOTICE (2 Dec 2026). What it reports is sessions this week whose hour has passed and that
+     are neither done nor a no-show — *marked*, Today's own word (*Not marked*, *Mark the day done*); *logged* is the
+     workout console's, and said something else. Its consequence is stated only where it is true: an unmarked session
+     makes a *gone quiet* flag wrong for the client it belongs to and nobody else, so the notice names those clients
+     and otherwise says what does follow for everyone — the pack counts, charged at Mark done. */
+  const notice = useMemo(() => {
+    if (!unmarked || unmarked.count === 0) return null;
+    const n = unmarked.count;
+    const quiet = roster.rows.filter(r => r.raised.includes('quiet') && (unmarked.byClient[r.id] ?? 0) > 0);
+    const head = `${n} ${n === 1 ? 'session' : 'sessions'} this week ${n === 1 ? 'isn’t' : 'aren’t'} marked yet`;
+    if (quiet.length === 1) {
+      const q = quiet[0];
+      const k = unmarked.byClient[q.id];
+      return {
+        head,
+        desk: `${k === n ? (n === 1 ? 'It’s' : 'All of them are') : k === 1 ? 'One is' : `${k} are`} ${q.name}’s, who shows as gone quiet.`,
+        phone: `so ${q.name} may not really be quiet`,
+      };
+    }
+    if (quiet.length > 1) {
+      return {
+        head,
+        desk: `${quiet.length} clients shown as gone quiet have some of them, so those flags may be wrong.`,
+        phone: `so ${quiet.length} “gone quiet” flags may be wrong`,
+      };
+    }
+    return {
+      head,
+      desk: `Pack counts update once ${n === 1 ? 'it’s' : 'they’re'} marked.`,
+      phone: 'so pack counts may be behind',
+    };
+  }, [unmarked, roster.rows]);
 
   /* An empty list's one way out, the undo of whatever emptied it: the search first (it is what was just typed),
      then the chip, then the filters. Shared by the desk table and the phone list. */
@@ -1696,7 +1730,7 @@ export function Clients({
                   actually have. */}
               <div className="rsxband">
                 {/* What leaves the figures below wrong until it is answered: sessions run this week and not marked. */}
-                {unlogged != null && unlogged > 0 && (
+                {notice && (
                   <NoticeBar
                     tone="warn"
                     className="rsx__ntc"
@@ -1705,25 +1739,17 @@ export function Clients({
                       /* On a phone the label is clipped (still its name) and the button stretches over the whole bar,
                          with a chevron: the reference's tappable banner. */
                       <Button href="/today" variant="secondary" size="sm" className="rsx__ntc-go">
-                        <span className="rsx__ntc-l">Log sessions first</span>
+                        <span className="rsx__ntc-l">Mark sessions</span>
                         <Chevron size={16} />
                       </Button>
                     )}
                   >
                     <b>
-                      {unlogged} {unlogged === 1 ? 'session' : 'sessions'}
-                      <span className="rsx__ntc-d"> from this week</span> {unlogged === 1 ? 'isn’t' : 'aren’t'} logged
+                      {notice.head}
                       <span className="rsx__ntc-d">.</span>
                     </b>
-                    <span className="rsx__ntc-d">
-                      {' '}
-                      {tally.quiet > 0
-                        ? 'Several “no session logged” flags below will clear once they are.'
-                        : 'Pack balances update once they are.'}
-                    </span>
-                    <span className="rsx__ntc-p">
-                      {tally.quiet > 0 ? ', so some “no session logged” flags may be wrong.' : ', so pack balances may be behind.'}
-                    </span>
+                    <span className="rsx__ntc-d"> {notice.desk}</span>
+                    <span className="rsx__ntc-p">, {notice.phone}.</span>
                   </NoticeBar>
                 )}
 
