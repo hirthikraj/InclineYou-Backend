@@ -28,6 +28,7 @@ import {
   BILLING_CHOICES, coverage, coverageLine, defaultBilling, isProspect, noPackLine, readPrice, serviceOf, type Billing,
 } from '@/lib/schedule/billing';
 import { Avatar } from '@/web-components/ui/Avatar';
+import { newId } from '@/lib/ids';
 
 /**
  * NEW SESSION — AND THE CLICK ANSWERED THREE OF THE FIVE QUESTIONS.
@@ -329,7 +330,7 @@ export function BookPanel({
    */
   const attempt = useRef<{ key: string; id: string } | null>(null);
   const attemptFor = (key: string): string => {
-    if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
+    if (attempt.current?.key !== key) attempt.current = { key, id: newId() };
     return attempt.current.id;
   };
 

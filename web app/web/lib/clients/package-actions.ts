@@ -20,6 +20,7 @@ import {
   type SaleInput,
   type UnchargedSessionWire,
 } from './client-api';
+import { newId } from '@/lib/ids';
 
 /**
  * THE PACKAGE WRITE PATH — a pack's life and the corrections to its money book.
@@ -48,7 +49,7 @@ import {
  * ── AND EVERY CREATE CARRIES AN ID THE BROWSER MINTED ───────────────────────
  *
  * A sale, a renewal, a write-off and a refund each make a row, and each takes
- * the id its sheet minted when it opened (`crypto.randomUUID()`), kept across
+ * the id its sheet minted when it opened (`newId()`), kept across
  * retries. A double tap or a timeout-then-retry answers the row the first
  * attempt made (200) rather than selling or refunding twice (Conventions).
  */

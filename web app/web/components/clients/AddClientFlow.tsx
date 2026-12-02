@@ -32,6 +32,7 @@ import {
 import { InviteButton } from './InviteButton';
 import { GENDERS, asGender, type Gender } from '@/lib/clients/gender';
 import { addDaysIso, LEAD_SOURCES, shortDay, todayIso, type LeadSource } from '@/lib/clients/lead';
+import { newId } from '@/lib/ids';
 
 /* ─────────────────────────────────────────────────── icons ── */
 
@@ -583,10 +584,10 @@ export function AddClientFlow({
      server answers with the row the first attempt made, so nothing is made
      twice. */
   const [ids] = useState(() => ({
-    client: crypto.randomUUID(),
-    pack: crypto.randomUUID(),
-    plan: crypto.randomUUID(),
-    demo: crypto.randomUUID(),
+    client: newId(),
+    pack: newId(),
+    plan: newId(),
+    demo: newId(),
   }));
   /* One plan id per program picked (18 Nov 2026): a retried Apply of the same
      program replays its id, and picking another program after an answer was
@@ -597,7 +598,7 @@ export function AddClientFlow({
   const planIdFor = (templateId: string) => {
     let id = planIds.current.get(templateId);
     if (!id) {
-      id = planIds.current.size === 0 ? ids.plan : crypto.randomUUID();
+      id = planIds.current.size === 0 ? ids.plan : newId();
       planIds.current.set(templateId, id);
     }
     return id;

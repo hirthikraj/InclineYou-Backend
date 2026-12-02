@@ -1,6 +1,6 @@
 'use client';
 
-import { useTheme, type Theme } from './theme';
+import { useThemePreference, type ThemePreference } from './theme';
 
 /**
  * Theme switch — dark or light, as a two-option group.
@@ -36,27 +36,34 @@ import { useTheme, type Theme } from './theme';
  * changed. app.css §THEME SWITCH draws it; `theme.ts` crossfades the palette
  * underneath on the same press.
  */
-const OPTIONS: { value: Theme; label: string }[] = [
+/* THREE SINCE 1 Dec 2026: *Auto* follows the device (`theme.ts`). Its word is
+   "Auto", not "System": it is shorter in a 200px menu and it says what happens
+   rather than naming an OS setting a trainer may never have opened. The full
+   meaning rides in its accessible name and tooltip. */
+const OPTIONS: { value: ThemePreference; label: string; name?: string }[] = [
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
+  { value: 'system', label: 'Auto', name: 'Auto, match this device' },
 ];
 
 export function ThemeSwitch({ className }: { className?: string }) {
-  const [theme, set] = useTheme();
+  const [pref, set] = useThemePreference();
 
   return (
     <div
       className={['btngroup', 'themesw', className].filter(Boolean).join(' ')}
       role="group"
       aria-label="Colour theme"
-      data-sel={theme}
+      data-sel={pref}
     >
       {OPTIONS.map((o) => (
         <button
           key={o.value}
           type="button"
           className="btn btn--sm"
-          aria-pressed={theme === o.value}
+          aria-pressed={pref === o.value}
+          aria-label={o.name}
+          title={o.name}
           onClick={() => set(o.value)}
         >
           {o.label}

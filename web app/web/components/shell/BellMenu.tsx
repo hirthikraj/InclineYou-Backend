@@ -11,6 +11,7 @@ import { describe, type BellItem, type BellWire } from '@/lib/notifications/type
 
 import { Bell, Check, Dumbbell, User } from './Icons';
 import { useWorkspace } from './WorkspaceHost';
+import { useExclusiveSurface } from '@/lib/ui/surface';
 
 /**
  * THE BELL — what the client portal did while the trainer was on the floor (api-contract 1.2, tr-b1).
@@ -53,11 +54,28 @@ function dayOf(ms: number, now: number): string {
   const days = Math.round((midnight(new Date(now)) - midnight(d)) / 86_400_000);
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
-  return d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
+  /* "Sat 28 Nov" (2 Dec 2026): the day is a label over a group, and "Monday, 30
+     Nov" was the widest one on the panel for the least information. */
+  const weekday = d.toLocaleDateString('en-IN', { weekday: 'short' });
+  const day = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return `${weekday} ${day}`;
+}
+
+/**
+ * THE ONE THING AN EVENT ASKS FOR, as a button under its line (2 Dec 2026). The row
+ * itself still opens the client's file; these go one step further, to where the
+ * event is answered. Only the kinds with a real destination get one — a self-run
+ * workout is the client's own session, which the trainer's session page refuses
+ * (R107), so it has none.
+ */
+function actionFor(item: BellItem): { label: string; href: string } | null {
+  if (item.kind === 'assessment_submitted') return { label: 'Review', href: `/clients/${item.client.id}/assessments` };
+  if (item.kind === 'feedback_hard' && item.sessionId) return { label: 'Open the session', href: `/sessions/${item.sessionId}` };
+  return null;
 }
 
 function timeOf(ms: number): string {
-  return new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
+  return new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
 }
 
 export function BellMenu() {
@@ -108,6 +126,8 @@ export function BellMenu() {
     setOpen(false);
     if (restoreFocus) trigger.current?.focus();
   }, []);
+  /* One shell surface at a time (`lib/ui/surface.ts`). */
+  useExclusiveSurface(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
@@ -169,6 +189,10 @@ export function BellMenu() {
 
       {open &&
         createPortal(
+          <>
+          {/* Phone only (app.css): the panel is a bottom sheet there, and a sheet
+              dims what it covers. A button, so tapping away is a real way out. */}
+          <button className="ntf__scrim" type="button" aria-label="Close notifications" onClick={() => close()} />
           <div
             className="ntf"
             style={{ position: 'fixed' }}
@@ -176,8 +200,16 @@ export function BellMenu() {
             aria-label="Notifications"
             ref={panel}
           >
+            <div className="ntf__grip" aria-hidden="true" />
             <div className="ntf__hd">
               <span className="ntf__t">Notifications</span>
+              {/* Opening already cleared the count on the server; this clears the
+                  dots on the rows that were new as the panel opened. */}
+              {items.some(isNew) && (
+                <button className="btn btn--ghost btn--sm ntf__all" type="button" onClick={() => setSince(Date.now())}>
+                  Mark all read
+                </button>
+              )}
             </div>
 
             <div className="ntf__list">
@@ -194,8 +226,9 @@ export function BellMenu() {
                   const showDay = n === 0 || dayOf(items[n - 1].at, now) !== day;
                   const line = describe(item);
                   const Icon = ICONS[line.icon];
+                  const act = actionFor(item);
                   return (
-                    <div key={item.key}>
+                    <div key={item.key} className="ntf__row">
                       {showDay ? <p className="ntf__day">{day}</p> : null}
                       <Link
                         className={`ntf__i${isNew(item) ? ' ntf__i--unread' : ''}`}
@@ -214,14 +247,21 @@ export function BellMenu() {
                         </span>
                         <span className="ntf__w">{timeOf(item.at)}</span>
                       </Link>
+                      {act && (
+                        <Link className="btn btn--secondary btn--sm ntf__act" href={act.href} onClick={() => close(false)}>
+                          {act.label}
+                        </Link>
+                      )}
                     </div>
                   );
                 })
               )}
+              {/* Inside the list now, at its end: on a phone the panel is a sheet and
+                  a pinned foot took a row's height from it on every scroll. */}
+              <p className="ntf__foot">The last fourteen days. Opening this clears the count.</p>
             </div>
-
-            <p className="ntf__foot">The last fourteen days. Opening this clears the count.</p>
-          </div>,
+          </div>
+          </>,
           document.body,
         )}
     </>

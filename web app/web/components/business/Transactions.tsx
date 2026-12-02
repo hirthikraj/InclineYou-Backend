@@ -206,6 +206,7 @@ export function Transactions({
           }
           onExport={handleExport}
           exportOnPhoneOnly
+          setup
         />
 
         <div className="body">

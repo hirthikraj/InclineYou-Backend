@@ -1,7 +1,7 @@
 import { useNavFlags, visiblePages } from './NavFlags';
 import Link from 'next/link';
 
-import { activePageKey, type Destination } from './nav';
+import { activePageKey, groupPages, type Destination } from './nav';
 
 /**
  * THE SECOND NAVIGATION COLUMN — a section's pages, beside the rail.
@@ -164,27 +164,36 @@ export function SectionPane({
       </div>
 
       <div className="pane__body">
-        {pages.map((page) => (
-          <Link
-            key={page.key}
-            className="pane__i"
-            href={page.href}
-            {...(page.key === active ? { 'aria-current': 'page' as const } : {})}
+        {groupPages(pages).map((bucket) => (
+          <div
+            className="pane__grp"
+            key={bucket.group ?? ''}
+            {...(bucket.group ? { role: 'group', 'aria-label': bucket.group } : {})}
           >
-            {page.icon}
-            {/* The label is the link's only text — unlike `.rail__i` there is no
-                `title=` to fall back on — and there is no longer a second copy
-                of it beside this one. The tip span that used to sit here was the
-                56px state's visible label, and MEASURED it cost this link its
-                accessible name twice over: `textContent` came back
-                *ProgramsPrograms* until it was marked `aria-hidden`. A state
-                that no longer exists does not need either half. */}
-            <span className="pane__l">
-              <span>{page.label}</span>
-              {/* What is behind the page, said before the click. */}
-              {page.hint && <small className="pane__h">{page.hint}</small>}
-            </span>
-          </Link>
+            {bucket.group && <p className="pane__gk" aria-hidden="true">{bucket.group}</p>}
+            {bucket.pages.map((page) => (
+              <Link
+                key={page.key}
+                className="pane__i"
+                href={page.href}
+                {...(page.key === active ? { 'aria-current': 'page' as const } : {})}
+              >
+                {page.icon}
+                {/* The label is the link's only text — unlike `.rail__i` there is no
+                    `title=` to fall back on — and there is no longer a second copy
+                    of it beside this one. The tip span that used to sit here was the
+                    56px state's visible label, and MEASURED it cost this link its
+                    accessible name twice over: `textContent` came back
+                    *ProgramsPrograms* until it was marked `aria-hidden`. A state
+                    that no longer exists does not need either half. */}
+                <span className="pane__l">
+                  <span>{page.label}</span>
+                  {/* Names only (1 Dec 2026). The one-line hints made six rows read
+                      as documentation; `hint` stays on the data for the palette. */}
+                </span>
+              </Link>
+            ))}
+          </div>
         ))}
       </div>
     </nav>

@@ -14,6 +14,7 @@ import { Modal, ModalHost } from '@/web-components/ui/Modal';
 import { RowMenu } from '@/web-components/ui/RowMenu';
 import { Tag } from '@/web-components/ui/Tag';
 import { Textarea } from '@/web-components/ui/Textarea';
+import { newId } from '@/lib/ids';
 
 /**
  * MESSAGES TO THE CLIENT — a line in the trainer's own voice, read in the portal (api-contract 1.2, tr-a7).
@@ -52,7 +53,7 @@ export function MessagesCard({
   const [text, setText] = useState('');
   const [weekly, setWeekly] = useState(false);
   // Minted when the composer opens and kept until the send lands, so a retry answers the message the first press made.
-  const [draftId, setDraftId] = useState(() => crypto.randomUUID());
+  const [draftId, setDraftId] = useState(() => newId());
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [retracting, setRetracting] = useState<ClientMessageWire | null>(null);
@@ -70,7 +71,7 @@ export function MessagesCard({
       }
       setText('');
       setWeekly(false);
-      setDraftId(crypto.randomUUID());
+      setDraftId(newId());
     });
   }
 

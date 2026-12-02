@@ -9,6 +9,7 @@ import { longDateStr } from './shared';
 import { Button } from '@/web-components/ui/Button';
 import { TextField } from '@/web-components/ui/Field';
 import { DateField } from '@/web-components/ui/DateField';
+import { newId } from '@/lib/ids';
 
 /**
  * THE THREE MESSY REALITIES — pause, resume, extend.
@@ -69,7 +70,7 @@ export function PackLife({
   /* One id per Extend form (18 Nov 2026): a retry after a lost answer sends it
      again and the server answers the pack as it is, instead of giving the days
      twice. A new form is a new extension, so opening it mints a fresh one. */
-  const [extendId, setExtendId] = useState(() => crypto.randomUUID());
+  const [extendId, setExtendId] = useState(() => newId());
   const [pending, startTransition] = useTransition();
 
   /* FOCUS FOLLOWS THE FORM. The buttons unmounted when a form opened, so focus fell to <body>; Cancel did
@@ -181,7 +182,7 @@ export function PackLife({
               variant="ghost"
               size="sm"
               onClick={() => {
-                setExtendId(crypto.randomUUID());
+                setExtendId(newId());
                 setMode('extend');
               }}
             >

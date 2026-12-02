@@ -39,6 +39,7 @@ import { Textarea } from '@/web-components/ui/Textarea';
 import { Timeline } from '@/web-components/ui/Timeline';
 
 import { MessageIcon, PhoneIcon } from './shared';
+import { newId } from '@/lib/ids';
 
 /**
  * FOLLOWING UP — a prospect's enquiry, on their overview (V48, 23 Nov 2026).
@@ -219,7 +220,7 @@ function Composer({
   const today = todayIso(now);
   /* Minted when the composer opens and kept until the save lands, so a retried Save answers the contact the first
      attempt made rather than writing two. */
-  const [id] = useState(() => crypto.randomUUID());
+  const [id] = useState(() => newId());
   const [channel, setChannel] = useState<LeadChannel>(initialChannel);
   const [outcome, setOutcome] = useState<LeadOutcome | null>(null);
   const [note, setNote] = useState('');

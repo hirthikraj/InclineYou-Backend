@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { ApiError, api } from '@/lib/http/client';
 
 import type { AnswerWire, AssessDetailWire } from './assess-api';
+import { newId } from '@/lib/ids';
 
 /**
  * The two writes the assessments tab makes (api-contract 1.2, pa-a1 and pa-a2). The server owns every sentence a refusal needs; a write that
@@ -36,7 +37,7 @@ export async function saveEntry(id: string, version: string, entry: { readings: 
 
 /** Start one of the templates the trainer offers. The browser mints the id; a retry or a second tap opens the one already waiting. */
 export async function startAssessment(templateId: string): Promise<Result<{ id: string }>> {
-  const res = await run(() => api<AssessDetailWire>('/v1/portal/assessments', { method: 'POST', body: { id: crypto.randomUUID(), templateId } }));
+  const res = await run(() => api<AssessDetailWire>('/v1/portal/assessments', { method: 'POST', body: { id: newId(), templateId } }));
   if (!res.ok) return res;
   revalidatePath('/me/progress/assessments');
   return { ok: true, value: { id: res.value.id } };

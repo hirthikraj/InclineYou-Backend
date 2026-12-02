@@ -1,9 +1,11 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { usePathname } from 'next/navigation';
 
 import type { AttentionItem, DeckSession } from '@/lib/today/deck';
 import { Palette, type PaletteClient } from '@/components/today/Palette';
+import { useExclusiveSurface } from '@/lib/ui/surface';
 
 /**
  * The command palette, mounted once, for every screen inside the shell.
@@ -103,6 +105,17 @@ export function PaletteHost({
   const [rows, setRows] = useState<Rows | null>(null);
 
   const openPalette = useCallback(() => setOpen(true), []);
+  /* One shell surface at a time (`lib/ui/surface.ts`): the bar stays live under
+     search on a phone, so *More* or the + pressed from here replaces it. */
+  useExclusiveSurface(open, () => setOpen(false));
+  /* On a phone the tab bar stays live under search (2 Dec 2026), so a tab press
+     is a way out of it: whatever changes the route closes the palette. */
+  const pathname = usePathname();
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (pathname !== seenPath) {
+    setSeenPath(pathname);
+    setOpen(false);
+  }
 
   /*
    * ⌘K / Ctrl-K. Suppressed while the palette is already open, where `Palette`

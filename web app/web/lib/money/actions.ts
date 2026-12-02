@@ -12,6 +12,7 @@ import {
 } from '@/lib/clients/client-api';
 
 import { MoneyApiError, post } from './api';
+import { newId } from '@/lib/ids';
 
 export interface MoneyWriteResult {
   ok: boolean;
@@ -98,7 +99,7 @@ export async function recordPayment(input: {
   const method = v1Method(input.method);
   try {
     await recordV1(input.packageId, {
-      id: input.id ?? crypto.randomUUID(),
+      id: input.id ?? newId(),
       amount: input.amount.toFixed(2),
       method,
       reference: method && method !== 'cash' ? input.upiReference ?? null : null,
@@ -234,7 +235,7 @@ export async function sendReminder(clientId: string): Promise<MoneyWriteResult &
     // 1.1: the MESSAGING-tier draft route; the id makes a retry answer the stored row.
     const res = await post<{ id: string; whatsappUrl: string; message: string }>(
       `/v1/clients/${encodeURIComponent(clientId)}/nudges`,
-      { id: crypto.randomUUID(), template: 'payment_reminder' },
+      { id: newId(), template: 'payment_reminder' },
     );
     refresh();
     return { ok: true, whatsappUrl: res?.whatsappUrl };

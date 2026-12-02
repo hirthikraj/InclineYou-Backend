@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/http/client';
 /* HOLD_SECONDS, HELD_VERBS and ActionResult live next door because a 'use server'
    module may export only async functions — see lib/today/hold.ts. */
 import type { ActionResult } from './hold';
+import { newId } from '@/lib/ids';
 
 /**
  * The verbs on the queue — and the one design decision that separates this screen
@@ -121,7 +122,7 @@ type NudgeTemplateName = 'payment_reminder' | 'check_in' | 'missed_session' | 'w
 function draft(clientId: string, template: NudgeTemplateName, requestId?: string): Promise<NudgeWire> {
   return api<NudgeWire>(`/v1/clients/${encodeURIComponent(clientId)}/nudges`, {
     method: 'POST',
-    body: { id: requestId ?? crypto.randomUUID(), template },
+    body: { id: requestId ?? newId(), template },
   });
 }
 
@@ -461,8 +462,8 @@ export async function renew(
       // The browser's attempt id (see `draft`): a retry of a renew that landed
       // answers 200 with the same package instead of 409 already-renewed.
       body: chargeSessionIds && chargeSessionIds.length > 0
-        ? { id: requestId ?? crypto.randomUUID(), chargeSessionIds }
-        : { id: requestId ?? crypto.randomUUID() },
+        ? { id: requestId ?? newId(), chargeSessionIds }
+        : { id: requestId ?? newId() },
     });
     revalidatePath('/today');
     revalidatePath('/clients');   // the roster's action column renews too

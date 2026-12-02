@@ -12,6 +12,8 @@ import { useWorkspace } from './WorkspaceHost';
 import { WorkspaceMenu } from './WorkspaceMenu';
 import { usePaletteOpener } from './PaletteHost';
 import { ShortcutKeys } from './ShortcutKeys';
+import { PhoneAccountButton } from './AccountSheet';
+import { PRIMARY } from './nav';
 
 /**
  * Breadcrumb · search.
@@ -133,6 +135,19 @@ export function TopBar({
   const workspace = useWorkspace();
   /* The client portal has no workspace to switch, and its bell is its own: the client's notices, not the trainer's. */
   const inPortal = usePathname().startsWith('/me');
+  /* PAGE OVER SECTION, ON A PHONE (2 Dec 2026). Payments said *Business* and
+     nothing else, so a trainer on any of five pages saw the same word. When the
+     crumb starts with a section that has pages, the bar now says the PAGE and,
+     under it, the section — `Business / Payments` reads *Payments* over
+     *Business*. A screen that passes its own subtitle (Today's date) keeps it. */
+  const parts = crumb.split(/\s*[/·]\s*/).map((p) => p.trim()).filter(Boolean);
+  const inSection = parts.length > 0 && PRIMARY.some((d) => (d.pages?.length ?? 0) > 1 && d.label === parts[0]);
+  let shownTitle = title ?? screenTitle(crumb);
+  let shownSub = subtitle;
+  if (!subtitle && inSection) {
+    if (parts.length > 1 && (!title || title === parts[0])) shownTitle = parts[parts.length - 1];
+    if (shownTitle !== parts[0]) shownSub = parts[0];
+  }
   /*
    * No search outside the shell — `/sign-in` and `/setup` draw no palette. The
    * box is dropped rather than drawn inert, which is the whole argument of this
@@ -226,9 +241,9 @@ export function TopBar({
           {title ?? screenTitle(crumb)}
         </Link>
       ) : (
-        <p className={`top__title${subtitle ? ' top__title--sub' : ''}`} aria-hidden="true">
-          <span className="top__tt">{title ?? screenTitle(crumb)}</span>
-          {subtitle && <span className="top__ts">{subtitle}</span>}
+        <p className={`top__title${shownSub ? ' top__title--sub' : ''}`} aria-hidden="true">
+          <span className="top__tt">{shownTitle}</span>
+          {shownSub && <span className="top__ts">{shownSub}</span>}
         </p>
       )}
 
@@ -305,6 +320,7 @@ export function TopBar({
       {workspace && (
         <div className="top__acts">
           <BellMenu />
+          <PhoneAccountButton />
         </div>
       )}
       {!workspace && inPortal && (

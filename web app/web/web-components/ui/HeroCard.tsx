@@ -91,9 +91,10 @@ export function HeroCard({
   foot?: ReactNode;
   live?: boolean;
   /** Accepted, and deliberately not read. `HeroCard` used it to add
-      `card--lead`; the hero pair is ranked by FILL now, so there is nothing
-      for a weight modifier to do. It stays in the type so the eight call-sites
-      in `Hero.tsx` did not have to change when they moved over. */
+      `card--lead`. The lead's corner wash came back on 2 Dec 2026, but from
+      CSS (`.today__hero > .hro--quiet:first-child` in app.css), because the
+      first card is a fact of `Hero`'s order and not every first card passes
+      this. It stays in the type so the call-sites did not have to change. */
   lead?: boolean;
   figure?: ReactNode;
   unit?: string;

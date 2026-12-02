@@ -47,6 +47,7 @@
  */
 
 import type { SetDetailWire, TemplateExerciseWire } from './api';
+import { newId } from '@/lib/ids';
 
 /* ══════════════════════════════════════════════════════════ goals ══ */
 
@@ -206,16 +207,10 @@ export function newWorkoutId(): string {
   return newGroupId();
 }
 
-/** A correlation id for a superset. `crypto.randomUUID` where it exists — the
- *  server stores it as a uuid, so a short local string would 500 on save. */
+/** A correlation id for a superset. A real uuid — the server stores it as one, so a short local string would 500 on
+ *  save. `newId` has the fallback for a phone on the dev server's LAN address, where `crypto.randomUUID` is absent. */
 export function newGroupId(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
-  // A last resort for a runtime without it. Same shape, weaker entropy, and it
-  // only ever has to be unique inside one blueprint.
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-    const r = (Math.random() * 16) | 0;
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
+  return newId();
 }
 
 export function toEntries(wire: TemplateExerciseWire[]): Entry[] {

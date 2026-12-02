@@ -11,6 +11,7 @@ import type { ScheduleView } from './view';
 /* WriteResult and the three constants live in ./result for the rule in
    lib/today/hold.ts: a 'use server' module may export only async functions. */
 import type { WriteResult } from './result';
+import { newId } from '@/lib/ids';
 
 /**
  * THE FOUR THINGS THIS SCREEN WRITES, AND ONE RULE THEY ALL SHARE.
@@ -146,7 +147,7 @@ export async function bookSession(input: {
     const res = await api<SessionWire>('/v1/sessions', {
       method: 'POST',
       body: {
-        id: input.requestId ?? crypto.randomUUID(),
+        id: input.requestId ?? newId(),
         clientId: input.clientId,
         scheduledAt: input.scheduledAt,
         durationMinutes: input.durationMinutes,

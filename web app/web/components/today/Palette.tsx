@@ -320,6 +320,12 @@ export function Palette({
               fontSize: 15,
             }}
           />
+          {/* Cancel, drawn only on a phone (app.css): search is a whole screen
+              there, and a screen needs a visible way back that is not a gesture.
+              Escape and the scrim stay the desk's ways out. */}
+          <button className="pal__x" type="button" onClick={onClose}>
+            Cancel
+          </button>
         </div>
         {/*
           THE OPTIONS ARE DIRECT CHILDREN OF THE LISTBOX, and the group headers

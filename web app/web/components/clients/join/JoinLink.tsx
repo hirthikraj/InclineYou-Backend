@@ -170,7 +170,7 @@ export function JoinLink({ data }: { data: JoinLinkData }) {
       <TopBar crumb="Clients" title="Join link" />
       <main className="main body--flush jl" id="main-content">
         <PageHeader
-          className="ph--pglist"
+          className="ph--pglist ph--clients"
           title="Join link"
           sub="One link for your bio, your status and the gym wall. People ask to train with you; you say yes."
         >

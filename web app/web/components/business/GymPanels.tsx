@@ -12,6 +12,7 @@ import { ScreenSheet } from '@/web-components/ui/ScreenSheet';
 import { DateField } from '@/web-components/ui/DateField';
 import { Button } from '@/web-components/ui/Button';
 import { Select } from '@/web-components/ui/Select';
+import { newId } from '@/lib/ids';
 
 /**
  * THE TWO FORMS ON THE GYM PAGE, AS PANELS.
@@ -159,7 +160,7 @@ export function TermsPanel({
   onSave: (v: { id: string; baseKind: 'minimum' | 'basic' | null; baseAmount: number; startsMonth: string; note: string | null }) => void;
   onClose: () => void;
 }) {
-  const [id] = useState(() => crypto.randomUUID());
+  const [id] = useState(() => newId());
   const [kind, setKind] = useState<TermsKind>(fixing?.baseKind ?? (fixing ? 'share' : 'minimum'));
   const [amount, setAmount] = useState(fixing && fixing.baseAmount > 0 ? String(fixing.baseAmount) : '');
   const [month, setMonth] = useState(fixing?.startsMonth ?? defaultMonth);
@@ -266,7 +267,7 @@ export function PayoutPanel({
   onSave: (v: PayoutInput, id: string) => void;
   onClose: () => void;
 }) {
-  const [id] = useState(() => crypto.randomUUID());
+  const [id] = useState(() => newId());
   const day = (ms: number) => {
     const d = new Date(ms);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# playwright: saved sign-in sessions (live tokens) and run output — never committed
+/e2e/.auth/
+/playwright-report/
+/test-results/

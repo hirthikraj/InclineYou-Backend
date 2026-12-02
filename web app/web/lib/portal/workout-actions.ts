@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { ApiError, api } from '@/lib/http/client';
 
 import type { AltWire, FeedbackWire, FinishedWire, LogExerciseWire, SetWire, TotalsWire } from './workout-api';
+import { newId } from '@/lib/ids';
 
 /**
  * Every write the client's workout makes (api-contract 1.2, pw-a1 … pw-a6). One result shape, and the server owns the sentence: a refusal
@@ -27,7 +28,7 @@ async function run<T>(call: () => Promise<T>): Promise<Result<T>> {
 
 /** Start, or resume: the browser mints the id, so a double tap or a second tab cannot make two logs. */
 export async function startWorkout(workoutId: string): Promise<Result<{ sessionId: string }>> {
-  const id = crypto.randomUUID();
+  const id = newId();
   const res = await run(() => api<{ session: { id: string } }>('/v1/portal/sessions', { method: 'POST', body: { id, workoutId } }));
   if (!res.ok) return res;
   revalidatePath('/me/today');
@@ -50,7 +51,7 @@ export async function addSet(sessionId: string, exerciseRowId: string, body: { l
   return run(() =>
     api<{ set: SetWire; totals: TotalsWire }>(`/v1/portal/sessions/${sessionId}/exercises/${exerciseRowId}/sets`, {
       method: 'POST',
-      body: { id: crypto.randomUUID(), ...body },
+      body: { id: newId(), ...body },
     }),
   );
 }

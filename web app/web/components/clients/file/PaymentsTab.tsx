@@ -43,6 +43,7 @@ import { Stat, Stats } from '@/web-components/ui/Stat';
 import { SubscriptionBar } from '@/web-components/ui/SubscriptionBar';
 import { Table, Row } from '@/web-components/ui/Table';
 import { Tag } from '@/web-components/ui/Tag';
+import { newId } from '@/lib/ids';
 
 /**
  * PAYMENTS — WHAT THIS PERSON OWES, WHAT THEY HAVE PAID, AND WHAT YOU DO NEXT.
@@ -284,7 +285,7 @@ export function PaymentsTab({
   const [busy, setBusy] = useState(false);
   /* One id per reminder attempt, kept until it lands, so a retry logs no second
      nudge (the cooldown reads that log). */
-  const [reminderId, setReminderId] = useState(() => crypto.randomUUID());
+  const [reminderId, setReminderId] = useState(() => newId());
 
   /* ── the standings ──────────────────────────────────────────────────────── */
 
@@ -369,7 +370,7 @@ export function PaymentsTab({
     const result = await draftReminder(clientId, reminderId);
     setBusy(false);
     if (result.ok) {
-      setReminderId(crypto.randomUUID());
+      setReminderId(newId());
       /* The link is the delivery. `window.open` after an `await` can be refused
          by a popup blocker and `noopener` makes the return value null either
          way, so the toast always carries a real link — a confirm that says

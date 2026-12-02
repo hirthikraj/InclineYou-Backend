@@ -15,6 +15,7 @@ import { useDismiss } from '@/lib/ui/dismiss';
 import { Button } from '@/web-components/ui/Button';
 import { Field, TextField } from '@/web-components/ui/Field';
 import { DateField } from '@/web-components/ui/DateField';
+import { newId } from '@/lib/ids';
 
 /**
  * SELL A PACK, OR RENEW ONE — on the client's own file.
@@ -111,7 +112,7 @@ export function PackPanel({ clientId, clientName, clientType, priceList, renewin
 
   /* Minted when the sheet opens and kept across retries: a double tap or a
      retried timeout answers the package the first attempt made. */
-  const [saleId] = useState(() => crypto.randomUUID());
+  const [saleId] = useState(() => newId());
   const { show } = useToast();
   const receipt = (title: string, packageId?: string) => packReceipt(show, {
     title,

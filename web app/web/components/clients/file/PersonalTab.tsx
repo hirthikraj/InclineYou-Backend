@@ -55,6 +55,7 @@ import { Switch } from '@/web-components/ui/Switch';
 import { Tag, type TagTone } from '@/web-components/ui/Tag';
 import { TextField } from '@/web-components/ui/Field';
 import { Message } from '@/web-components/ui/Message';
+import { newId } from '@/lib/ids';
 
 /**
  * PERSONAL INFORMATION — THE RECORD, AND THE RELATIONSHIP LAYER BESIDE IT.
@@ -1333,7 +1334,7 @@ export function PersonalTab({
   const [shareNew, setShareNew] = useState(false);
   /* Minted when the composer opens and kept until the save lands, so a retry
      answers the note the first attempt made instead of writing two. */
-  const [noteId, setNoteId] = useState(() => crypto.randomUUID());
+  const [noteId, setNoteId] = useState(() => newId());
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const { id: clientId, name: clientName, phone: clientPhone } = client;
@@ -1391,7 +1392,7 @@ export function PersonalTab({
     start(async () => {
       const result = await addNote(clientId, noteId, draft, pinNew, canShare && shareNew);
       if (result.ok) {
-        setNoteId(crypto.randomUUID());
+        setNoteId(newId());
         setDraft('');
         setPinNew(false);
         setShareNew(false);

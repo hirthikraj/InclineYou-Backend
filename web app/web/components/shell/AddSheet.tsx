@@ -238,7 +238,9 @@ export function AddSheet({
           <div className="sheet__g sheet__g--first">
             {ADD_ACTIONS.map((a) => (
               <Link key={a.key} className="sheet__i add__i" href={a.href} onClick={onClose}>
-                {a.icon}
+                {/* On a soft square, like the launcher's tiles, so the two sheets
+                    the bar opens read as one set (2 Dec 2026). */}
+                <span className="add__ic" aria-hidden="true">{a.icon}</span>
                 <span className="add__l">
                   <b>{a.title}</b>
                   <i>{a.hint}</i>

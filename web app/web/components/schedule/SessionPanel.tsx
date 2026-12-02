@@ -21,6 +21,7 @@ import { Field } from '@/web-components/ui/Field';
 import { KeyValueRow } from '@/web-components/ui/KeyValue';
 import { Avatar } from '@/web-components/ui/Avatar';
 import { Tag } from '@/web-components/ui/Tag';
+import { newId } from '@/lib/ids';
 
 /**
  * ONE SESSION — AND ITS LENGTH.
@@ -236,7 +237,7 @@ export function SessionPanel({
   const refundAfter = async (res: WriteResult): Promise<WriteResult> => {
     if (!res.ok || !sale || refund === 'keep' || salePaid <= 0) return res;
     const back = await refundPack(session.clientId, sale.packageId, {
-      id: crypto.randomUUID(), amount: sale.paid, method: refund,
+      id: newId(), amount: sale.paid, method: refund,
     });
     return back.ok
       ? { ...res, message: `${rupees(salePaid)} refunded by ${refund === 'cash' ? 'cash' : 'UPI'}.` }

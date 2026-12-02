@@ -44,6 +44,7 @@ import { BookPanel } from './BookPanel';
 import { WarnTriangle } from './Icons';
 import { Button } from '@/web-components/ui/Button';
 import { NoticeBar } from '@/web-components/ui/NoticeBar';
+import { newId } from '@/lib/ids';
 
 /**
  * One figure in the page header's band. `figure` is the `<b>`, `label` the words
@@ -420,7 +421,7 @@ export function Schedule({ data }: { data: ScheduleData }) {
         return;
       }
       const first = move.clientName.split(' ')[0] || move.clientName;
-      const requestId = crypto.randomUUID();
+      const requestId = newId();
       show({
         tone: 'ok',
         variant: 'receipt',

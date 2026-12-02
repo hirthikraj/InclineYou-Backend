@@ -29,6 +29,7 @@ import { Tag } from '@/web-components/ui/Tag';
 import { Avatar } from '@/web-components/ui/Avatar';
 import { Slab } from '@/web-components/ui/Slab';
 import { useFlipRows } from '@/lib/ui/flip-rows';
+import { newId } from '@/lib/ids';
 
 /**
  * NEEDS YOU TODAY — the ranked queue, and the three things it can do to a row.
@@ -188,7 +189,7 @@ export function AttentionQueue({
   const commit = useCallback(
     async (item: AttentionItem, chargeSessionIds?: string[]) => {
       setState(item.key, { kind: 'working' });
-      const attemptId = attempts.current.get(item.key) ?? crypto.randomUUID();
+      const attemptId = attempts.current.get(item.key) ?? newId();
       attempts.current.set(item.key, attemptId);
       const result = await runVerb(item, renewTerms, openLogs, attemptId, chargeSessionIds);
 

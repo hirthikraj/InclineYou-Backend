@@ -434,6 +434,17 @@ export function TodayList({
 
   const logging = dayOver && toLog.length > 0;
 
+  /* THE ROW TO ANSWER NEXT (2 Dec 2026) takes the lime wash. While anything
+     is waiting for *Done · No-show*, it is the first such row on screen —
+     answer it and the wash moves down to the next one. Otherwise it is the
+     next session to start, which during the day is usually the hero's and
+     so not in this list at all. */
+  const markNext = visible.find((s) => {
+    const k = stateOf(s.id).kind;
+    return answerable(s) && (k === 'rest' || k === 'failed');
+  });
+  const nextId = markNext?.id ?? deck.next?.id;
+
   return (
     <Slab
       title={logging ? 'Log today’s sessions' : dayOver ? 'Today’s sessions' : 'The rest of today'}
@@ -507,7 +518,7 @@ export function TodayList({
               ? 'now'
               : s.done || state.kind === 'done'
                 ? 'done'
-                : s.id === deck.next?.id
+                : s.id === nextId
                   ? 'next'
                   : 'idle';
             return (

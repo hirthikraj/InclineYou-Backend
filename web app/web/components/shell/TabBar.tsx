@@ -5,20 +5,19 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import type { DeckSession } from '@/lib/today/deck';
-import { initials } from '@/lib/today/time';
-import { formatPhone } from '@/lib/auth/policy';
 import { useDismiss } from '@/lib/ui/dismiss';
-import { signOut } from '@/lib/auth/actions';
+import { closeOpenSurface, useExclusiveSurface } from '@/lib/ui/surface';
+import { rupees } from '@/lib/today/time';
+import { loadLauncherFigures, type LauncherFigures } from '@/lib/shell/actions';
 import {
-  ACCOUNT, BAR, HIDDEN_FROM_BAR, PRIMARY,
+  BAR, HIDDEN_FROM_BAR, PRIMARY,
   type Destination, type RailBadge, type RailCounts, type RailKey,
-  activePageKey, moreBadge,
+  activePageKey, groupPages, moreBadge,
 } from './nav';
-import { Check, Dots6, Out, Plus } from './Icons';
+import { Check, Dots6, Plus } from './Icons';
 import { AddSheet } from './AddSheet';
 import { useNavFlags, visiblePages } from './NavFlags';
 import { Avatar } from '@/web-components/ui/Avatar';
-import { ThemeSwitch } from '@/web-components/ui/ThemeSwitch';
 
 /**
  * THE RAIL, AT 390px — three destinations, a raised +, and a door to the other two.
@@ -145,6 +144,7 @@ function Tab({
     <Link
       className="tabs__i"
       href={dest.href}
+      onClick={closeOpenSurface}
       {...(dest.key === current ? { 'aria-current': 'page' as const } : {})}
     >
       <span className="tabs__ic">
@@ -165,14 +165,13 @@ function Tab({
 
 export function TabBar({
   current,
-  trainerName,
-  trainerPhone = null,
   tabs,
   counts = {},
   pins = [],
   firstRun = false,
 }: {
   current: RailKey;
+  /** Kept for the callers; the account now lives in `AccountSheet.tsx`. */
   trainerName: string;
   trainerPhone?: string | null;
   /**
@@ -250,6 +249,13 @@ export function TabBar({
     if (!next) addTrigger.current?.focus();
   }, []);
 
+  /* And one at a time across the whole shell (`lib/ui/surface.ts`): either of
+     these opening closes the account sheet, the bell or search, and any of those
+     opening closes these — with the plain setters, so focus stays with the
+     surface that is arriving. */
+  useExclusiveSurface(open, () => setOpenState(false));
+  useExclusiveSurface(added, () => setAdded(false));
+
   /**
    * EACH SHEET'S OWN WAY OUT, BORROWED BY THE BUTTON THAT OPENED IT.
    *
@@ -288,6 +294,9 @@ export function TabBar({
   // test is "does the bar draw a tab for where I am", and it does not draw one for
   // the two primaries it dropped.
   const inMore = !BAR.some((d) => d.key === current);
+  const moreLabel = HIDDEN_FROM_BAR.includes(current)
+    ? (PRIMARY.find((d) => d.key === current)?.label ?? 'More')
+    : 'More';
 
   /* The client's bar. Returned before any of the trainer's state is used —
      the hooks above still run, which is what the rules of hooks require, and
@@ -324,7 +333,7 @@ export function TabBar({
           className="tabs__i tabs__i--add"
           type="button"
           ref={addTrigger}
-          aria-label="Add"
+          aria-label={added ? 'Close' : 'Add'}
           aria-haspopup="dialog"
           aria-expanded={added}
           aria-controls={added ? addId : undefined}
@@ -353,7 +362,11 @@ export function TabBar({
             <Dots6 />
             <Dot badge={behind} />
           </span>
-          <span className="tabs__t">More</span>
+          {/* THE SLOT SAYS WHERE YOU ARE (2 Dec 2026). Inside Business or Fitness it
+              reads that section's name, lit, instead of a lit *More* that told a
+              trainer on Payments nothing. The grid glyph never changes, so it is
+              still recognisably the same button; only the word under it does. */}
+          <span className="tabs__t" key={moreLabel}>{moreLabel}</span>
         </button>
       </nav>
 
@@ -365,8 +378,6 @@ export function TabBar({
           current={current}
           counts={shown}
           pins={firstRun ? [] : pins}
-          trainerName={trainerName}
-          trainerPhone={trainerPhone}
           onClose={() => setOpen(false)}
           onReady={moreReady}
         />
@@ -397,8 +408,6 @@ function MoreSheet({
   current,
   counts,
   pins,
-  trainerName,
-  trainerPhone,
   onClose,
   onReady,
 }: {
@@ -406,8 +415,6 @@ function MoreSheet({
   current: RailKey;
   counts: RailCounts;
   pins: DeckSession[];
-  trainerName: string;
-  trainerPhone: string | null;
   onClose: () => void;
   /**
    * Hands the bar a way to dismiss this sheet WITH its exit motion.
@@ -492,142 +499,112 @@ function MoreSheet({
     return () => document.removeEventListener('keydown', onKey);
   }, [dismiss, panel]);
 
-  const name = trainerName || 'Your account';
-  // `formatPhone` always returns a string — handed '' it answers a bare `+91 `,
-  // which is the blank line this header is supposed to drop. Decided here,
-  // before the formatter sees it. Same call as `AccountMenu.tsx`.
-  const phone = trainerPhone ? formatPhone(trainerPhone) : null;
-
-  const dropped = PRIMARY.filter((d) => HIDDEN_FROM_BAR.includes(d.key));
-
-  /**
-   * Every section, not just the dropped ones — and the hrefs the bar already
-   * reaches, so a page is never drawn twice.
-   *
-   * ── THE DEFECT THIS CLOSES ─────────────────────────────────────────────
-   *
-   * This read `dropped.filter((d) => d.pages …)`, which is the right list for
-   * *why the sheet exists* and the wrong one for *what a phone can reach*. A
-   * section's pages are drawn in the rail's pane, the pane is `display:none`
-   * under 900px, and the sheet was the only replacement — but it only drew the
-   * pages of the two destinations the BAR dropped. A section the bar KEEPS
-   * still loses its pane at 390px, and its pages went nowhere.
-   *
-   * *Clients* is that section. `PRIMARY` gives it two pages, and the second is
-   * **Assessments** — added in the pass whose own note in `nav.tsx` says "the
-   * cost of adding *Assessments* was one row". It cost one row on a desk and it
-   * cost the whole page on a phone: `/clients/assessments` had no door in the
-   * bar, none in the sheet and none in a pane that is not drawn, so the only
-   * way to it was typing the URL. REPORTED as missing from *More*.
-   *
-   * ── AND `/clients` IS NOT DRAWN TWICE ──────────────────────────────────
-   *
-   * The block below already refuses to put a destination's own row above its
-   * pages, because the row and the first page lead to the same screen. The
-   * same duplication arrives from the other direction here: *All clients* is a
-   * page of this section AND the bar's third tab, 60px below the sheet, so
-   * drawing it would put two controls for one screen on the phone at once.
-   *
-   * Tested against the BAR's hrefs rather than against `HIDDEN_FROM_BAR`,
-   * because the question is "can a thumb already reach this screen", and the
-   * bar is the list of screens a thumb can already reach. It is derived for the
-   * usual reason: *Assessments* is not named here, so a third page under
-   * Clients appears in this sheet on the commit that adds it.
-   */
+  /* THE LAUNCHER (2 Dec 2026). The sheet was a column of ~16 rows — the section
+     pages, then the pins, then the account, theme and sign out — two and a half
+     screens of scrolling. It is places only now (the account is behind the
+     initials in the top bar, `AccountSheet.tsx`), each page a tile, and the
+     SECTION YOU ARE IN COMES FIRST: on Payments, Business's pages are the first
+     row, which is the row nearest the thumb that opened the sheet. Elsewhere
+     Business leads, for the reason the old sort gave — the money book is the
+     retention hook and already a tap further away on a phone than at a desk. */
   const flags = useNavFlags();
   const reachable = new Set(BAR.map((b) => b.href));
-  /* BUSINESS FIRST. The sheet used to follow the rail's column — Clients,
-     Fitness, Business — which put the money book, the retention hook, under two
-     other headings on the one surface where it is already a tap further away
-     than at a desk. A stable sort on one key, so the other sections keep the
-     rail's relative order and nothing else here is stated twice. */
-  const sections = PRIMARY.filter((d) => (d.pages?.length ?? 0) > 1).sort(
-    (a, b) => Number(b.key === 'biz') - Number(a.key === 'biz'),
-  );
 
-  /**
-   * A SECTION, DRAWN AS A HEADING AND ITS PAGES — and the row for it goes away.
-   *
-   * The rail's pane is `display:none` under 900px, so this sheet is the ONLY
-   * surface a section's pages can be reached from at phone width. Before this
-   * block, *Fitness* was one row leading to `/programs` and the other three pages
-   * — Workouts, Templates, the exercise library — had no door on a phone at all:
-   * the horizontal strip that used to carry them was removed in the same pass
-   * that built the pane, and the pane is not drawn here.
-   *
-   * The destination's own row is REPLACED rather than kept above the pages. Its
-   * href is the first page's href — `nav.tsx` says why they are the same
-   * navigation — so keeping both would put two rows one line apart leading to the
-   * identical screen under two different names, which is the duplication
-   * `CLIENT_ACCOUNT`'s docstring rejected for exactly this surface.
-   *
-   * What is lost with the row is the `purpose` line, and it is the right thing to
-   * lose: *what the clients do* describes the section, and a heading over four
-   * rows is already doing that job with the label the rail uses.
-   */
+  /* THE MONEY FIGURES, read as the sheet opens (`lib/shell/actions.ts` says why
+     not in the layout). Until they land — or if they cannot be read — a tile
+     shows its one-line description, so nothing jumps and nothing says ₹0 falsely. */
+  const [figures, setFigures] = useState<LauncherFigures | null>(null);
+  useEffect(() => {
+    let alive = true;
+    loadLauncherFigures().then((f) => { if (alive) setFigures(f); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  type Figure = { text: string; tone?: 'alert' | 'strong' };
+  const figureFor = (pageKey: string): Figure | null => {
+    if (!figures) return null;
+    if (pageKey === 'transactions') {
+      /* A client's "I've paid" waiting on the trainer outranks the debt: it is the
+         one figure here the trainer can clear in a tap. */
+      if (figures.toConfirm) return { text: `${figures.toConfirm} to confirm`, tone: 'strong' };
+      if (figures.owed > 0) return { text: `${rupees(figures.owed)} owed`, tone: figures.overdue > 0 ? 'alert' : 'strong' };
+      return { text: 'Nothing owed' };
+    }
+    /* "₹14,400 in Dec", not "this month": a tile holds ~18 characters at 390px and
+       "₹14,400 this month" is 18, so it ellipsised exactly where the word mattered. */
+    if (pageKey === 'overview' && figures.collected > 0) {
+      return { text: `${rupees(figures.collected)} in ${new Date().toLocaleString('en-IN', { month: 'short' })}` };
+    }
+    return null;
+  };
+  /* Red only when something is past its grace: owed-but-not-late is ink, the
+     never-shame rule applied to the trainer's own book. */
+  const headFor = (key: RailKey): Figure | null =>
+    key === 'biz' && figures && figures.owed > 0
+      ? { text: `${rupees(figures.owed)} owed`, tone: figures.overdue > 0 ? 'alert' : undefined }
+      : null;
+
+  const lead: RailKey = PRIMARY.some((d) => d.key === current && (d.pages?.length ?? 0) > 1) ? current : 'biz';
+  const sections = PRIMARY.filter((d) => (d.pages?.length ?? 0) > 1).sort(
+    (a, b) => Number(b.key === lead) - Number(a.key === lead),
+  );
+  const dropped = PRIMARY.filter((d) => HIDDEN_FROM_BAR.includes(d.key) && (!d.pages || d.pages.length <= 1));
+
   const section = (d: Destination) => {
-    const pages = visiblePages(d.pages ?? [], flags).filter((p) => !reachable.has(p.href));
-    /* A section whose every page is a bar tab has nothing to add here, and a
-       heading over nothing is a heading over nothing. Cannot happen today —
-       Clients keeps *Assessments* — and it is the shape of this list changing
-       under the sheet rather than an impossible state. */
+    /* A page the bar already reaches (*All clients* is the Clients tab) is not
+       drawn twice — except in the section you are standing in, where the full
+       set is the honest map of where you can go from here. */
+    const pages = visiblePages(d.pages ?? [], flags).filter((p) => d.key === current || !reachable.has(p.href));
     if (pages.length === 0) return null;
     const active = activePageKey(pages, pathname);
+    const badge = counts[d.key as keyof RailCounts];
+    const head = headFor(d.key);
     return (
-      <div key={d.key} className="sheet__g sheet__g--first">
-        <p className="sheet__gk">{d.label}</p>
-        {pages.map((page) => (
-          <Link
-            key={page.key}
-            className="sheet__i"
-            href={page.href}
-            onClick={onClose}
-            {...(page.key === active ? { 'aria-current': 'page' as const } : {})}
-          >
-            {page.icon}
-            <span className="sheet__l">{page.label}</span>
-          </Link>
+      <div key={d.key} className="sheet__g launch" role="group" aria-label={d.label}>
+        <p className="launch__h">
+          <b>{d.label}</b>
+          {head ? (
+            <span className={`launch__n${head.tone ? ` launch__n--${head.tone}` : ''}`}>{head.text}</span>
+          ) : badge && (
+            <span className={`launch__n${badge.tone ? ` launch__n--${badge.tone}` : ''}`} aria-label={badge.label}>
+              {badge.text}
+            </span>
+          )}
+        </p>
+        {groupPages(pages).map((bucket) => (
+          <div key={bucket.group ?? ''} {...(bucket.group ? { role: 'group', 'aria-label': `${d.label}: ${bucket.group}` } : {})}>
+            {bucket.group && <p className="sheet__sg" aria-hidden="true">{bucket.group}</p>}
+            <div className="launch__tiles">
+              {bucket.pages.map((page) => {
+                const fig = figureFor(page.key);
+                return (
+                <Link
+                  key={page.key}
+                  className="launch__t"
+                  href={page.href}
+                  onClick={onClose}
+                  {...(page.key === active && d.key === current ? { 'aria-current': 'page' as const } : {})}
+                >
+                  {page.icon}
+                  <span className="launch__l">
+                    <b>{page.label}</b>
+                    {fig ? (
+                      <i className={`launch__f${fig.tone ? ` launch__f--${fig.tone}` : ''}`}>{fig.text}</i>
+                    ) : (
+                      page.hint && <i>{page.hint}</i>
+                    )}
+                  </span>
+                </Link>
+                );
+              })}
+            </div>
+          </div>
         ))}
       </div>
     );
   };
 
-  const row = (d: Destination) => (
-    <Link
-      key={d.key}
-      className="sheet__i sheet__i--two"
-      href={d.href}
-      onClick={onClose}
-      {...(d.key === current ? { 'aria-current': 'page' as const } : {})}
-    >
-      {d.icon}
-      {/* Two lines here where the rail has one and a tooltip. The rail hangs the
-          purpose on `title=`, and a tooltip does not exist under a thumb — so on
-          the surface where the destination is one tap FURTHER away, the reason to
-          make the tap is drawn rather than hovered. */}
-      <span className="sheet__l sheet__l--two">
-        <b>{d.label}</b>
-        <i>{d.purpose}</i>
-      </span>
-      {counts[d.key as keyof RailCounts] && (
-        <span
-          className={`rail__n${
-            counts[d.key as keyof RailCounts]!.tone
-              ? ` rail__n--${counts[d.key as keyof RailCounts]!.tone}`
-              : ''
-          }`}
-          aria-label={counts[d.key as keyof RailCounts]!.label}
-        >
-          {counts[d.key as keyof RailCounts]!.text}
-        </span>
-      )}
-    </Link>
-  );
-
   return (
     <>
-      {/* A button rather than a div with an onClick, for `Palette.tsx`'s reason:
-          tapping away is a real way out and it should be one for a keyboard too. */}
       <button
         className={`scrim scrim--top${closing ? ' scrim--out' : ''}`}
         type="button"
@@ -635,50 +612,34 @@ function MoreSheet({
         onClick={dismiss}
       />
       <div
-        className={`sheet${closing ? ' sheet--out' : ''}`}
+        className={`sheet sheet--launch${closing ? ' sheet--out' : ''}`}
         id={id}
         role="dialog"
         aria-modal="true"
-        aria-label="More sections"
+        aria-label={HIDDEN_FROM_BAR.includes(current) ? `${PRIMARY.find((d) => d.key === current)?.label ?? 'More'} and more` : 'More sections'}
         ref={panel}
       >
-        {/* The grab handle is decoration and says so. There is no drag-to-dismiss
-            — a gesture with no visible affordance and no keyboard equivalent is
-            not a way out, so the scrim, Escape and the bar's own button are the
-            three that are. */}
         <div className="sheet__grip" aria-hidden="true" />
-
         <div className="sheet__b">
-          {/*
-            WHAT THE BAR DROPPED, FIRST IN THE SHEET, AND WITH NO HEADING.
-
-            Built from `HIDDEN_FROM_BAR` rather than written out, so the sheet
-            cannot fall out of step with the bar: a destination the bar stops
-            drawing appears here on the same commit, and one that is promoted back
-            disappears from here without anybody editing this block.
-
-            There were three headed groups here — *Daily*, *Build*, *Grow* — and
-            they went the same way the rail's did, for the same reason: two rows do
-            not need a taxonomy above them. What is left is the two primary
-            destinations the row had no room for, and the pins and the account
-            keep their headings because they are a different KIND of thing, not a
-            different frequency of the same thing.
-          */}
-          {/* Sections first, each as its own headed group, then whatever the bar
-              dropped that is a single screen. Written as two passes over two
-              lists rather than one pass that branches, so the sheet's ORDER is
-              stated here instead of falling out of `PRIMARY`'s.
-
-              WITHIN the first pass the order is `PRIMARY`'s — the rail's column
-              top to bottom, so the two widths agree — except that Business is
-              lifted to the front (see `sections` above). */}
           {sections.map(section)}
-          {dropped.filter((d) => !d.pages || d.pages.length <= 1).length > 0 && (
-            <div className="sheet__g sheet__g--first">
-              {dropped.filter((d) => !d.pages || d.pages.length <= 1).map(row)}
+          {dropped.length > 0 && (
+            <div className="sheet__g launch">
+              <div className="launch__tiles">
+                {dropped.map((d) => (
+                  <Link
+                    key={d.key}
+                    className="launch__t"
+                    href={d.href}
+                    onClick={onClose}
+                    {...(d.key === current ? { 'aria-current': 'page' as const } : {})}
+                  >
+                    {d.icon}
+                    <span className="launch__l"><b>{d.label}</b><i>{d.purpose}</i></span>
+                  </Link>
+                ))}
+              </div>
             </div>
           )}
-
           {pins.length > 0 && (
             <div className="sheet__g">
               <p className="sheet__gk">
@@ -710,76 +671,6 @@ function MoreSheet({
               ))}
             </div>
           )}
-
-          <div className="sheet__g sheet__g--acct">
-            <div className="sheet__acct">
-              <span className="av av--sm" style={{ background: 'var(--tx-av-4)' }} aria-hidden="true">
-                {initials(trainerName || 'X')}
-              </span>
-              <span>
-                <b>{name}</b>
-                {phone && <i>{phone}</i>}
-              </span>
-            </div>
-            {/* Your profile and Settings, from `ACCOUNT` — the same two rows, in
-                the same order, that `AccountMenu.tsx` draws in the rail's foot.
-                Written once in `nav.tsx` so the two widths cannot disagree about
-                what is on the account shelf.
-
-                It was three. *Team* came off the shelf entirely when a team
-                became a WORKSPACE rather than a permissions screen — it is the
-                top bar's switcher now, which this half draws at every width, so
-                the phone loses nothing by the row going. `nav.tsx` carries the
-                argument. */}
-            {ACCOUNT.map((d) => (
-              <Link
-                key={d.key}
-                className="sheet__i sheet__i--two"
-                href={d.href}
-                onClick={onClose}
-                {...(d.key === current ? { 'aria-current': 'page' as const } : {})}
-              >
-                {d.icon}
-                <span className="sheet__l sheet__l--two">
-                  <b>{d.label}</b>
-                  <i>{d.purpose}</i>
-                </span>
-              </Link>
-            ))}
-            {/*
-              A `<form>` posting the server action, `AccountMenu.tsx`'s reason
-              unchanged: the response IS the navigation, so nothing here can
-              leave a half-signed-out browser sitting on /today.
-
-              And there is NO confirm step here, which is a deliberate difference
-              from the rail's menu. That confirm exists because the rail's row is
-              on screen on every screen, two rows below a client's name, where a
-              misclick ends the session. This row is three taps deep — open the
-              sheet, scroll to the foot, press it — so the accident it defends
-              against cannot happen, and the cost is still named in the line
-              underneath rather than in a step.
-            */}
-            {/* THE THEME SWITCH, and it was reachable from the desk only: it lived
-                in `AccountMenu`'s panel, which is the rail's foot and is hidden
-                with the rail under 900px. A phone trainer under gym strip-lights
-                or in a bright car park had no way to the light palette, and the
-                phone is where the ambient light changes most. Same control, same
-                group name, same save-on-press; a row of its own so it is not
-                read as one of the account's links. */}
-            <div className="sheet__row">
-              <span>Theme</span>
-              <ThemeSwitch />
-            </div>
-            <form action={signOut}>
-              <button className="sheet__i sheet__i--danger" type="submit">
-                <Out size={17} />
-                <span className="sheet__l">Sign out</span>
-              </button>
-            </form>
-            <p className="sheet__note">
-              Getting back in needs a fresh code on WhatsApp. Nothing on your account changes.
-            </p>
-          </div>
         </div>
       </div>
     </>

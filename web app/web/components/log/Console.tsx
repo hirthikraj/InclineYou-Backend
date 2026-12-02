@@ -35,6 +35,7 @@ import { Chip } from '@/web-components/ui/Chip';
 import { Strip } from '@/web-components/ui/Strip';
 import { PageHeader } from '@/web-components/ui/PageHeader';
 import { Why } from '@/web-components/ui/Why';
+import { newId } from '@/lib/ids';
 
 /**
  * THE WORKOUT CONSOLE — THE DESK HALF OF A FLOOR SCREEN.
@@ -509,7 +510,7 @@ export function Console({ data }: { data: ConsoleDataX }) {
       // No row behind this slot: it is an extra set.
       if (nothing) return { ok: false, message: NOTHING };
       const res = await addSet(sessionId, exercise.sxId, {
-        id: crypto.randomUUID(),
+        id: newId(),
         ...(input.load !== null && hasLoad ? { loadValue: input.load } : {}),
         ...(input.effort !== null ? { effortValue: input.effort } : {}),
         ...(input.rpe !== null ? { rpe: input.rpe } : {}),
@@ -746,7 +747,7 @@ export function Console({ data }: { data: ConsoleDataX }) {
         if (res.ok) update((l) => settle(applySetWrite(l, res.data)));
       } else {
         const res = await addSet(sessionId, held.sxId, {
-          id: crypto.randomUUID(), ...values, done: true, loadKind: held.loadKind, effortKind: held.effortKind,
+          id: newId(), ...values, done: true, loadKind: held.loadKind, effortKind: held.effortKind,
         });
         if (res.ok) update((l) => settle(applySetAdded(l, held.sxId, res.data)));
       }
@@ -841,7 +842,7 @@ export function Console({ data }: { data: ConsoleDataX }) {
     const position = batch.base + batch.ids.length;
     /* The new row's id is minted here, and it IS the new card's id — so `?ex=` can name it before
        the server answers, even when the same movement is already on the card. */
-    const rowId = crypto.randomUUID();
+    const rowId = newId();
     batch.ids.push(rowId);
     /* `scope` is sent only for the plan: a today-only add is the request it always was, so it
        works against any build of the server. The panel waits on the answer before saying *Added*. */

@@ -7,6 +7,7 @@ import { clearToken } from '@/lib/auth/session';
 import { ApiError, api } from '@/lib/http/client';
 
 import type { PrefsWire } from './settings-api';
+import { newId } from '@/lib/ids';
 
 /**
  * The writes of the client's settings and the way out (api-contract 1.2, ps-a1 … ps-a4). One result shape; the server owns every sentence a refusal
@@ -67,7 +68,7 @@ export async function deleteAccount(ticket: string) {
 }
 
 export async function savePushSubscription(sub: { endpoint: string; keys: { p256dh: string; auth: string }; userAgent: string }) {
-  return run(() => api<{ id: string }>('/v1/portal/push-subscriptions', { method: 'POST', body: { id: crypto.randomUUID(), ...sub } }));
+  return run(() => api<{ id: string }>('/v1/portal/push-subscriptions', { method: 'POST', body: { id: newId(), ...sub } }));
 }
 
 export async function removePushSubscription(id: string) {

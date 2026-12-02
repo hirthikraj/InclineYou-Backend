@@ -71,6 +71,7 @@ import { Avatar } from '@/web-components/ui/Avatar';
 import { PackGauge } from '@/web-components/ui/PackGauge';
 import { Table, Row, type Column } from '@/web-components/ui/Table';
 import { DateField } from '@/web-components/ui/DateField';
+import { newId } from '@/lib/ids';
 
 /* ────────────────────────────────────────────────────── inline-only icons ── */
 
@@ -365,7 +366,8 @@ function FilterPanel({
         aria-label="Filter and sort clients"
       >
         <div className="panel__hd">
-          <span className="panel__t">Filter</span>
+          {/* On a phone the sheet also sorts (`crd-fsort` below), so its title says so; the desk's sort is on the tools row. */}
+          <span className="panel__t">Filter<span className="crd-fsort crd-fsort--t"> and sort</span></span>
           <span style={{ flex: 1 }} />
           <Button
             variant="ghost"
@@ -609,7 +611,7 @@ function ArchivedList({ rows }: { rows: Roster['archivedRows'] }) {
 function RenewButton({ clientId, name, packageId, label }: {
   clientId: string; name: string; packageId: string; label: string;
 }) {
-  const [attempt] = useState(() => crypto.randomUUID());
+  const [attempt] = useState(() => newId());
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   /* OPTION B (V32), the same question Today's Renew asks: sessions this client
@@ -1009,7 +1011,7 @@ function emptyCopy(searching: boolean, query: string, segment: Segment, filterCo
   if (searching) return `Nobody on the roster matches “${query.trim()}”`;
   if (segment !== 'all') {
     const label = SEGMENTS.find((x) => x.key === segment)?.label ?? segment;
-    return `Nobody is in “${label}” right now. Choose All to see everyone.`;
+    return `Nobody is in “${label}” right now.`;
   }
   return filterCount > 0 ? 'No clients match these filters.' : 'No clients match';
 }
@@ -1044,11 +1046,14 @@ function ClientRow({
   now,
   openRowId,
   setOpenRowId,
+  inBand = false,
 }: {
   row: RosterRow;
   now: number;
   openRowId: string | null;
   setOpenRowId: (id: string | null) => void;
+  /** The row sits under a band named for its own tag (see `tagIsBand`), so the tag is left off. */
+  inBand?: boolean;
 }) {
   const router = useRouter();
   const menuOpen = openRowId === row.id;
@@ -1087,7 +1092,7 @@ function ClientRow({
           <span className="rsx__id">
             <span className="rsx__nm">
               <b>{row.name}</b>
-              <StatusTag tag={row.tag} />
+              {!inBand && <StatusTag tag={row.tag} />}
             </span>
             {/* The number stays on every row: it is half of what this screen searches. In person is the default, so
                 only *Online* is printed. */}
@@ -1208,6 +1213,14 @@ const BANDS: { key: Band; label: string }[] = [
   { key: 'lapsed', label: 'Lapsed' },
   { key: 'paused', label: 'Paused' },
 ];
+/**
+ * A tag that only repeats its band's heading (2 Dec 2026): seven green *Active* tags under *Active* said nothing the
+ * heading had not, and made the one tag that does speak — *At risk*, *Expiring* under Needs attention — one of many.
+ * Needs attention keeps every tag, because there the tag is the reason the row is in the band.
+ */
+function tagIsBand(r: RosterRow, band: string): boolean {
+  return band !== 'attention' && bandOf(r) === band && r.tag === band;
+}
 function bandOf(r: RosterRow): Band {
   if (r.tag === 'prospect') return 'prospect';
   if (r.tag === 'paused') return 'paused';
@@ -1229,7 +1242,7 @@ function lastLine(at: number | null, now: number): string {
  * the pack and the last session on one quiet line — with the verb on the right. Two siblings, because a button may
  * not contain a button: the OPEN control (everything on the left) and the verb.
  */
-function PhoneRow({ row, now }: { row: RosterRow; now: number }) {
+function PhoneRow({ row, now, inBand = false }: { row: RosterRow; now: number; inBand?: boolean }) {
   const router = useRouter();
   const pack = row.pack;
   return (
@@ -1244,7 +1257,7 @@ function PhoneRow({ row, now }: { row: RosterRow; now: number }) {
         <span className="pcr__text">
           <span className="pcr__top">
             <b>{row.name}</b>
-            <StatusTag tag={row.tag} />
+            {!inBand && <StatusTag tag={row.tag} />}
           </span>
           <span className="pcr__line">
             {row.line}
@@ -1561,6 +1574,16 @@ export function Clients({
     setFilters(f => ({ ...f, focus: f.focus === key ? null : key }));
   }, []);
 
+  /* An empty list's one way out, the undo of whatever emptied it: the search first (it is what was just typed),
+     then the chip, then the filters. Shared by the desk table and the phone list. */
+  const emptyWayOut = searching ? (
+    <Button variant="secondary" onClick={() => setQuery('')}>Clear search</Button>
+  ) : segment !== 'all' ? (
+    <Button variant="secondary" onClick={() => setSegment('all')}>Show everyone</Button>
+  ) : fc > 0 ? (
+    <Button variant="secondary" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>
+  ) : null;
+
   /* The bands (desk and phone): the default order over everybody. Each band counts what is ON SCREEN. */
   const banded = sort === 'attention' && segment === 'all';
   const groups = (banded
@@ -1803,13 +1826,15 @@ export function Clients({
                               now={now}
                               openRowId={openRowId}
                               setOpenRowId={setOpenRowId}
+                              inBand={banded && tagIsBand(row, g.key)}
                             />
                           )),
                         ])}
                       {visible.length === 0 && (
                         <tr>
                           <td colSpan={2} className="rsx__empty">
-                            {emptyCopy(searching, query, segment, fc)}
+                            <span>{emptyCopy(searching, query, segment, fc)}</span>
+                            {emptyWayOut}
                           </td>
                           <td className="rsx__c-left" />
                           <td className="rsx__c-last" />
@@ -1856,12 +1881,12 @@ export function Clients({
                         </h2>
                       )}
                       <div className="pcl__list">
-                        {g.rows.map(row => <PhoneRow key={row.id} row={row} now={now} />)}
+                        {g.rows.map(row => <PhoneRow key={row.id} row={row} now={now} inBand={banded && tagIsBand(row, g.key)} />)}
                       </div>
                     </section>
                   ))}
                   {visible.length === 0 && (
-                    <p className="pcl__empty">{emptyCopy(searching, query, segment, fc)}</p>
+                    <div className="pcl__empty"><p>{emptyCopy(searching, query, segment, fc)}</p>{emptyWayOut}</div>
                   )}
                 </div>
               </div>

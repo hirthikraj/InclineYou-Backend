@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { api, ApiError } from '@/lib/http/client';
 import type { AnswerEntry, AssessmentDetailWire } from './detail';
 import type { AssessmentWire, QuestionWire, ScheduleWire, TemplateWire } from './vocab';
+import { newId } from '@/lib/ids';
 
 /**
  * THE ASSESSMENT WRITE PATH.
@@ -198,7 +199,7 @@ export async function scheduleAssessment(input: {
   try {
     const row = await api<AssessmentWire>('/v1/assessments', {
       method: 'POST',
-      body: { ...input, id: input.id ?? crypto.randomUUID() },
+      body: { ...input, id: input.id ?? newId() },
     });
     refresh(input.clientId);
     return { ok: true, data: row };
@@ -253,7 +254,7 @@ export async function startCycle(input: {
   try {
     const row = await api<ScheduleWire>('/v1/assessment-schedules', {
       method: 'POST',
-      body: { ...input, id: input.id ?? crypto.randomUUID() },
+      body: { ...input, id: input.id ?? newId() },
     });
     refresh(input.clientId);
     return { ok: true, data: row };

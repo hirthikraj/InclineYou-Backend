@@ -15,6 +15,7 @@ import { TextField } from '@/web-components/ui/Field';
 import { Modal, ModalHost } from '@/web-components/ui/Modal';
 import { Select } from '@/web-components/ui/Select';
 import { DateField } from '@/web-components/ui/DateField';
+import { newId } from '@/lib/ids';
 
 /**
  * THE MONEY BOOK'S CORRECTING WRITES (api-contract 1.1 R73).
@@ -64,7 +65,7 @@ export function WriteOffOwedSheet({
   onClose: () => void;
 }) {
   const toast = useToast();
-  const [id] = useState(() => crypto.randomUUID());
+  const [id] = useState(() => newId());
   const [note, setNote] = useState('');
   const owed = num(pkg.amountDue);
   const { busy, run } = useWrite(onClose, (ok, message) =>
@@ -121,7 +122,7 @@ export function RefundSheet({
 }) {
   const toast = useToast();
   const gym = clientType === 'gym';
-  const [id] = useState(() => crypto.randomUUID());
+  const [id] = useState(() => newId());
   const paid = num(pkg.amountPaid);
   /* Pre-filled with the unused share of what was paid; the server only checks
      the bounds (> 0, ≤ what was paid). */

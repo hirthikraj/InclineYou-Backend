@@ -88,6 +88,7 @@ export function AgendaRow({
     meta !== undefined ? 'agn__r--meta' : null,
     state === 'done' ? 'agn__r--done' : null,
     state === 'now' ? 'agn__r--now' : null,
+    state === 'next' ? 'agn__r--next' : null,
     className,
   ]
     .filter(Boolean)

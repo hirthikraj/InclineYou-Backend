@@ -5,6 +5,7 @@ import { listAll } from '@/lib/http/client';
 
 import type { NudgeLogEntry, NudgeTemplate } from './types';
 import { TEMPLATE_ORDER } from './types';
+import { newId } from '@/lib/ids';
 
 /**
  * THE NUDGE DATA LAYER — the only place on this half that talks to
@@ -208,7 +209,7 @@ export interface NudgeWire {
  * retry answers 200 from the stored row instead of logging a second.
  * `re_engagement` and `session_summary` answer 400 until their reasons are agreed (R64).
  */
-export async function postNudge(clientId: string, templateName: string, id: string = crypto.randomUUID()): Promise<NudgeWire> {
+export async function postNudge(clientId: string, templateName: string, id: string = newId()): Promise<NudgeWire> {
   return request<NudgeWire>(`/v1/clients/${encodeURIComponent(clientId)}/nudges`, {
     method: 'POST',
     body: JSON.stringify({ id, template: templateName }),

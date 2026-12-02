@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { getToken } from '@/lib/auth/session';
+import { newId } from '@/lib/ids';
 
 /**
  * `/v1/workout-templates` — ONE SESSION, WRITTEN ONCE.
@@ -279,7 +280,7 @@ export async function createWorkoutTemplate(
   return viewOf(
     await authed<ItemV11>('/v1/workout-templates', {
       method: 'POST',
-      body: JSON.stringify(bodyOf(body, crypto.randomUUID())),
+      body: JSON.stringify(bodyOf(body, newId())),
     }),
   );
 }

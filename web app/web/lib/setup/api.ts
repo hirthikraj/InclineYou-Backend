@@ -13,6 +13,7 @@ import type { Pack, PackType } from './money';
 import { termsFromType, typeFromTerms } from '@/lib/packs/vocab';
 import type { SetupState, SetupStep } from './steps';
 import { readSkipped } from './skipped';
+import { newId } from '@/lib/ids';
 
 /**
  * The authenticated half of the backend, reached from the Next server and never
@@ -293,7 +294,7 @@ export async function createPack(input: PackInput): Promise<void> {
   await call('/v1/packs', {
     method: 'POST',
     body: JSON.stringify({
-      id: crypto.randomUUID(),
+      id: newId(),
       name: input.name,
       ...terms,
       amount: input.amount,

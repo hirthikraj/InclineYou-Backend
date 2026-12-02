@@ -19,6 +19,7 @@ import { Avatar } from '@/web-components/ui/Avatar';
 import { Table, Row } from '@/web-components/ui/Table';
 import { EmptyState } from '@/web-components/ui/EmptyState';
 import { Segment as SegmentGroup, SegmentButton } from '@/web-components/ui/Segment';
+import { newId as mintId } from '@/lib/ids';
 
 /**
  * **The price list** — the phone's § 06 · 4b, on a desk, and since the
@@ -177,7 +178,7 @@ export function Packages({ data, startOnGym = false }: { data: PacksData; startO
     setError(null);
     setConfirming(null);
     setFormError(null);
-    if (!pack) setNewId(crypto.randomUUID());
+    if (!pack) setNewId(mintId());
     setEditing({ owner, pack, preset });
   }
 

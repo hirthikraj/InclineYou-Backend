@@ -5,15 +5,18 @@ import { usePathname } from 'next/navigation';
 
 import type { Workspace } from '@/lib/workspace/types';
 
-import { activePageKey, sectionFor, type RailKey } from './nav';
+import { activePageKey, sectionFor, type Destination, type RailKey } from './nav';
 import { PaletteHost } from './PaletteHost';
 import { Rail } from './Rail';
 import { NavFlagsProvider, visiblePages } from './NavFlags';
 import { SectionPane } from './SectionPane';
 import { SIDEBAR_KEY, usePaneCollapsed, usePaneCollapseShortcut } from './paneCollapse';
 import { usePanePreview } from './panePreview';
+import { useGoShortcuts } from './goKeys';
+import { useSidebarOpen } from './sidebarOpen';
 import { useTodayBadge } from './railCount';
 import { TabBar } from './TabBar';
+import { AccountProvider } from './AccountSheet';
 import { ToastHost } from './ToastHost';
 import { WorkspaceHost } from './WorkspaceHost';
 
@@ -141,6 +144,9 @@ export function AppShell({
      everywhere, not only where there used to be a pane. */
   usePaneCollapseShortcut(togglePane, true);
 
+  /* `G` then a letter goes to a section — the keys the palette prints. */
+  useGoShortcuts();
+
   /* AND THE OTHER WAY IN: rest on a rail row and that section's pages open
      WITHOUT NAVIGATING. Transient, never written down, and `panePreview.ts`
      holds both the state and the two delays.
@@ -188,13 +194,18 @@ export function AppShell({
   );
   /* The current section's pages, nested under its row while the sidebar is
      open — the second column's job, done in the first. */
-  const sub =
-    section && !paneCollapsed
-      ? (() => {
-          const pages = visiblePages(section.pages ?? [], { hasGym });
-          return { pages, active: activePageKey(pages, pathname) };
-        })()
-      : undefined;
+  /* The sidebar's folds, while it is open: every section's pages (so a chevron
+     can unfold one in place), the current page, and the sections unfolded by
+     hand. Absent at 64px, where the hover card answers it instead. */
+  const [openSections, toggleSection] = useSidebarOpen();
+  const sub = paneCollapsed
+    ? undefined
+    : {
+        pagesOf: (d: Destination) => visiblePages(d.pages ?? [], { hasGym }),
+        active: section ? activePageKey(visiblePages(section.pages ?? [], { hasGym }), pathname) : undefined,
+        open: openSections,
+        onToggle: toggleSection,
+      };
   const previewSection = preview.key ? sectionFor(preview.key) : undefined;
   /* What the flyout renders while it fades out — see `shown`. Falls back to the
      live one so the first open has something on frame one. */
@@ -234,6 +245,9 @@ export function AppShell({
         defaultId={defaultWorkspaceId}
       >
       <PaletteHost roster={roster}>
+      {/* The phone's account, behind the initials in every screen's TopBar (2 Dec 2026).
+          See `AccountSheet.tsx` for why it left the More sheet. */}
+      <AccountProvider value={{ trainerName, trainerPhone: null, current }}>
           {/* INSIDE `.app`, and inside every provider rather than around them.
               `.toasts` reads `--w-tabs` — the tab bar's own height token, which
               is declared on `.app` under 900px — to lift the deck clear of the
@@ -263,8 +277,14 @@ export function AppShell({
             pane={{ label: 'sidebar', collapsed: paneCollapsed, onToggle: togglePane }}
             sub={sub}
             counts={todayBadge ? { today: todayBadge } : {}}
-            onPreview={onPreview}
-            onPreviewLeave={preview.leave}
+            /* THE HOVER CARD IS FOR THE ICON SIDEBAR ONLY (1 Dec 2026). With the
+               labels showing, a section opens one way: click it, land on its
+               first page, and its pages unfold under the row — the way the
+               current one already does. Hover cards there were a second way to
+               learn, covered the page and did nothing on touch. At 64px there
+               are no labels, so the card is the honest way to a section's pages. */
+            onPreview={paneCollapsed ? onPreview : undefined}
+            onPreviewLeave={paneCollapsed ? preview.leave : undefined}
           />
           {/* AFTER the rail, which is the reading order
               and not an accident of the grid. The two columns are one navigation
@@ -295,6 +315,7 @@ export function AppShell({
           {children}
           <TabBar current={current} trainerName={trainerName} />
           </ToastHost>
+      </AccountProvider>
       </PaletteHost>
       </WorkspaceHost>
     </div>

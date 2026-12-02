@@ -12,14 +12,21 @@
    are loaded by next/font in app/layout.tsx, which hands back a CSS variable
    per family; these lines are the join.
 
-   SINCE 26 NOV 2026 TEXT AND DISPLAY ARE ONE FAMILY, Instrument Sans — the
-   Today revamp's reference face, adopted app-wide by the product owner (see
-   layout.tsx). §01's Inter and Archivo stay in the stacks as fallbacks, in
-   order, so a failed load degrades to what the design chose before. The
-   phone's tokens still name Inter; this is a web delta, like the rest here. */
+   TEXT AND DISPLAY ARE ONE FAMILY: Onest since 2 Dec 2026 (Instrument Sans
+   from 26 Nov; see layout.tsx for why it changed). §01's Inter and Archivo
+   stay in the stacks as fallbacks, in order, so a failed load degrades to what
+   the design chose before. The phone's tokens still name Inter; this is a web
+   delta, like the rest here. */
 :root{
-  --tx-font:var(--f-sans),'Instrument Sans','Inter','SF Pro Text',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-  --tx-brand:var(--f-sans),'Instrument Sans','Archivo',var(--tx-font);
+  --tx-font:var(--f-sans),'Onest','Inter','SF Pro Text',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --tx-brand:var(--f-sans),'Onest','Archivo',var(--tx-font);
+}
+/* Page titles at 700, not §03's 800 (2 Dec 2026). 800 was chosen for Archivo
+   and kept for Instrument; Onest's 800 is near-black at 22px and closes up its
+   counters, so every page's title steps down one weight to match the Today
+   reference. Same specificity as §03's rule and later, so it wins by order. */
+.ph__t{font-weight:700}
+:root{
   --tx-mono:var(--f-mono),'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
 }
 
@@ -30,7 +37,66 @@
    canvas moves; surfaces and rules keep §01's paper family. Same
    specificity as §01's light block and later in the cascade, which is the
    one place in this file that is safe (it is a token, not a selector race). */
-[data-theme="light"]{--tx-canvas:#F6F7F5}
+/* ── 1 Dec 2026: ONE HUE, THREE STEPS — frame · page · card ──────────────
+   Measured in OKLCH, #F6F7F5 sat at hue 128° (a green-grey) while every other
+   neutral on the light ramp sits at 80–95° (surface-2 91°, surface-3 85°, the
+   hairline 80°, ink-2 85°). A warm card header, a warm hover fill and a warm
+   hairline on a cool ground is the faint mismatch the light theme had. The
+   fix keeps what the 26 Nov call wanted, white cards that read WHITE and not
+   cream, by keeping the chroma low (0.004, under paper's 0.0054) while moving
+   the hue onto the ramp's own (95°).
+
+   Then the shell is given depth in the direction Polaris, Linear and Notion
+   all run it: the chrome RECEDES and the work ADVANCES.
+     frame  #F0EFEC  oklch(.952 .004 95)  the sidebar and the top bar, one L
+     page   #F7F7F4  oklch(.975 .004 95)  the ground the cards sit on
+     card   #FFFFFF                       what you read and act on
+   The white top bar had been the brightest band on the screen while carrying
+   only a search box and a bell, so it competed with the cards; one step
+   deeper, the white things are once more exactly the things to look at, and
+   the search field (white, below) reads as a place to type.
+   Text on the frame: ink-2 6.5:1, ink-3 5.3:1, the off step 3.3:1. */
+[data-theme="light"]{
+  /* 2 Dec 2026, the owner's call: the page is #F6F7F5 again, by value. The 1 Dec hue-matched #F7F7F4 above is
+     kept as the record of the argument; the frame and the card are unchanged. */
+  --tx-canvas:#F6F7F5;
+  --w-frame:#F0EFEC;
+  /* Opaque: the bell's badge ring is painted in this token (webapp.css), so it
+     must equal the bar it sits on, and nothing scrolls under the bar. */
+  --w-top-bg:var(--w-frame);
+  --w-rail-bg:var(--w-frame);
+}
+/* ── 1 Dec 2026: the same three steps on dark ────────────────────────────
+   Before: the sidebar was the canvas (L .164), its brand row the slate rail
+   (L .149, DARKER than the column under it), and the top bar the card colour
+   (L .209), so the bar read as one wide card and the logo sat in a dark notch.
+   Now dark runs the light theme's model with elevation going LIGHTER, the
+   only direction depth reads on dark:
+     frame  #0A0B0D  oklch(.149 .005 265)  sidebar, brand row, top bar, tab bar
+     page   #0F1013  oklch(.175 .006 265)  lifted from #0D0E11 so the frame
+                                           step is visible (it was .015 L)
+     card   #16181C  oklch(.209 .009 264)  unchanged, as is the rest of the ramp
+   An even ladder of ~.03 L per step (.149 · .175 · .209 · .243 · .284), all
+   on the ramp's own hue; #0D0E11 had drifted to 271°. Text on the page: ink-2
+   8.0:1, ink-3 6.1:1, the off step 4.0:1; lime 14.7:1. */
+[data-theme="dark"]{
+  --tx-canvas:#0F1013;
+  --w-frame:#0A0B0D;
+  --w-top-bg:var(--w-frame);
+  --w-rail-bg:var(--w-frame);
+}
+/* The top bar IS the frame, opaque, in both themes. §24's glass painted it
+   `--g-fill` (white .80 on light, graphite .64 on dark) with a backdrop blur,
+   which won over `--w-top-bg` and kept the bar off the frame. MEASURED: the
+   glass has nothing to blur, because `.body` scrolls in its own grid area
+   under `.top`, not beneath it; all the blur could reach is the canvas.
+   Same specificity as webapp.css's rule and later, so it wins by order. */
+[data-glass="on"] .top{
+  background:var(--w-top-bg);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+/* The search sits in the frame as the one white field. */
+[data-theme="light"] .omni{background:var(--tx-surface);border-color:var(--tx-line)}
 
 /* ── the frame becomes the window ─────────────────────────────────────────
    §01 draws every screen at a fixed 1440×900 so a reviewer can compare
@@ -6773,6 +6839,7 @@ button.ev--1l{flex-wrap:nowrap}
   .crd-ph-filter{flex:0 0 auto;min-height:44px}
   /* The sort group inside the filter panel is the phone's only door to it. */
   .crd-fsort{display:block}
+  .crd-fsort.crd-fsort--t{display:inline}
   /* "Clients" h1 + subtitle are already said by the TopBar crumb — redundant.
 
      SCOPED TO THIS SCREEN, 29 Aug 2026. It was written bare — `.ph__id{display:
@@ -6937,6 +7004,19 @@ button.ev--1l{flex-wrap:nowrap}
      `.pgsheet__ft` make. Without it the foot's two verbs — one of which is the
      primary — sit under the indicator. 14px is `.panel__foot`'s own padding. */
   .crd-fpanel .panel__foot{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+
+  /* OVER THE TAB BAR, ON THE SCREEN'S FLOOR (2 Dec 2026, the owner's call after weighing both). This sheet is modal —
+     it holds a draft until *Show N clients* or *Cancel*, and says `aria-modal` — so the tab bar must not stay live
+     under it: a tap on *Schedule* dropped the draft unannounced, and the bar's raised lime + sat 30px under the sheet's
+     own lime primary (and, anchored to `.main`, the sheet's foot clipped the top of the +). This is `cover="frame"`'s
+     arrangement (`.scrim--frame` fixed at z-60, a framed sheet fixed above it, webapp.css's `.mhost--frame`): `.app`'s
+     `container-type` resolves `fixed` against the frame, so `bottom:0` is the screen's floor, the scrim dims the bar,
+     and the foot's safe-area padding is the one that already clears the home indicator. */
+  .crd-fscrim{position:fixed;z-index:60}
+  .crd-fpanel{position:fixed;z-index:61}
+  /* Its foot is solid: with the sheet over the tab bar, the bar's lime + glowed through the glass as a green smudge
+     between *Cancel* and *Show N clients*. §24 already says controls inside glass sit on solid fills. */
+  .crd-fpanel .panel__foot{background-color:var(--tx-surface)}
 
   .crd-fscrim{
     background:var(--tx-scrim-soft);
@@ -19296,14 +19376,18 @@ a.setrow:hover{background:var(--tx-surface-2)}
   content:'';
   position:absolute;
   z-index:0;
-  /* one cell wide, full height, parked over the first column */
-  inset:0 50% 0 0;
+  /* one cell wide (of THREE since 1 Dec 2026: Dark · Light · Auto), full
+     height, parked over the first column */
+  inset:0 calc(200% / 3) 0 0;
   background:var(--tx-surface-3);
   /* NO `transition` on this rule, deliberately — the thumb is given one only
-     inside the shift window, at "the thumb moves only when the theme does". */
+     inside the shift window, at "the thumb moves only when the theme does".
+     `theme.ts` opens that window for a preference change too, so picking Auto
+     while the device already matches still slides the thumb. */
 }
 .themesw[data-sel="dark"]::before{transform:translateX(0)}
 .themesw[data-sel="light"]::before{transform:translateX(100%)}
+.themesw[data-sel="system"]::before{transform:translateX(200%)}
 
 /* The labels sit over the thumb and stop painting their own grounds. The
    divider goes with them: it was the only thing separating two cells, and a
@@ -27315,7 +27399,23 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
 .ph--today ~ .body.tdy{padding-top:24px;padding-bottom:40px}
 @media (min-width:901px){
   .ph--today{padding-top:28px;padding-bottom:22px;border-bottom:0}
-  .ph--today .ph__t{font-size:30px;line-height:1.15;letter-spacing:-.03em}
+  /* 32px · 700 · -.035em (2 Dec 2026, with Onest). Matched against the
+     reference with the title and subtitle each scaled to its measured width:
+     the reference sets its title at 2.29× its subtitle (32px over the 14px
+     line below), at 700 (800 was Instrument's weight and set Onest too
+     black), and tracked to -.035em, where Onest's letter gaps meet its own. */
+  /* 650, not 700: set beside the reference at 700 / 650 / 600, 650 matched its
+     stroke; Onest is variable, so the in-between weight is real, not faked. */
+  .ph--today .ph__t{font-size:32px;line-height:1.15;font-weight:650;letter-spacing:-.035em}
+}
+/* PROPORTIONAL DIGITS IN THE DATE (2 Dec 2026), reversing §25's tabular title.
+   Its reason was that the heading changes width when the date does; but the
+   title is left-aligned with nothing after it on its line, so a width change
+   once a day moves nothing. What tabular digits DID do, in Onest, is set "26"
+   on two wide fixed cells and open a hole on either side of the number on the
+   most-read line of the product. The diary and the money keep `tnum`. */
+.ph--today .ph__t{font-variant-numeric:proportional-nums;font-feature-settings:normal}
+@media (min-width:901px){
   .ph--today .ph__sub{margin-top:6px;font-size:14px;color:var(--tx-ink-2)}
   .ph--today .ph__acts .btn{height:44px;padding:0 18px;font-size:14px;border-radius:10px;gap:8px}
 }
@@ -27737,6 +27837,11 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
      component between two grid areas. */
   .app--side .rail{background:var(--tx-canvas);border-right:1px solid transparent}
   .app--side .rail__top{background:var(--w-rail-bg)}
+  /* 1 Dec 2026, both themes: the column and its brand row are the FRAME, one
+     tone with the top bar, and a hairline marks where the frame ends and the
+     page begins. `[data-theme]` lifts it over the rule above. */
+  [data-theme] .app--side .rail{background:var(--w-frame);border-right-color:var(--tx-line)}
+  [data-theme] .app--side .rail__top{background:transparent}
   .app--side:not(.app--rail-min) .rail__top{padding:0 18px}
   .app--side:not(.app--rail-min) .rail__body{padding:14px 12px 14px}
   /* The 64px rail keeps §03's 8px sides: `--w-rail-row` is 64 − 17 and every
@@ -27783,6 +27888,59 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
     background:var(--tx-ink);
   }
 
+  /* ── THE FOLD (1 Dec 2026) ─────────────────────────────────────────────
+     One way to open a section: its chevron unfolds the pages in place, the
+     route's own section is always unfolded, and the choice survives a reload
+     (`sidebarOpen.ts`). The motion is ONE moment: the height eases open on the
+     grid-rows trick (0fr → 1fr — no measuring, no max-height guess, so twelve
+     pages open exactly as smoothly as two), the list settles 4px into place as
+     it fades in, and the chevron turns with it on the same curve. Closing is
+     quicker than opening and fades first, so the list never hangs half-visible
+     over a shrinking box. */
+  .app--side:not(.app--rail-min) .rail__sec--folds{position:relative}
+  .app--side:not(.app--rail-min) .rail__sec--folds > .rail__i{padding-right:40px}
+  .rail__cv{display:none}
+  .app--side:not(.app--rail-min) .rail__cv{
+    position:absolute;top:6px;right:6px;width:28px;height:28px;
+    display:grid;place-items:center;border:0;border-radius:8px;padding:0;
+    background:transparent;color:var(--tx-ink-3);cursor:pointer;
+    transition:background-color 160ms var(--tx-ease),color 160ms var(--tx-ease);
+  }
+  .app--side:not(.app--rail-min) .rail__cv svg{
+    transition:transform 320ms var(--tx-ease);
+  }
+  .app--side:not(.app--rail-min) .rail__cv[data-open] svg{transform:rotate(90deg)}
+  .app--side:not(.app--rail-min) button.rail__cv:hover{background:var(--w-hover);color:var(--tx-ink)}
+  .app--side:not(.app--rail-min) button.rail__cv:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px;color:var(--tx-ink)}
+  /* The current section's chevron is a picture of the state, not a control. */
+  .app--side:not(.app--rail-min) .rail__cv--here{cursor:default;color:var(--tx-ink-3);opacity:.6;pointer-events:none}
+
+  .rail__fold{
+    display:grid;grid-template-rows:0fr;
+    transition:grid-template-rows 240ms var(--tx-ease-exit);
+  }
+  .rail__fold[data-open]{
+    grid-template-rows:1fr;
+    transition:grid-template-rows 360ms var(--tx-ease);
+  }
+  .rail__fold-in{overflow:hidden;min-height:0}
+  .rail__fold .rail__sub{
+    opacity:0;transform:translateY(-4px);
+    transition:opacity 140ms var(--tx-ease-exit),transform 240ms var(--tx-ease-exit);
+  }
+  .rail__fold[data-open] .rail__sub{
+    opacity:1;transform:none;
+    transition:opacity 260ms var(--tx-ease) 60ms,transform 360ms var(--tx-ease);
+  }
+
+  /* A section's group headings, drawn only when its pages name groups
+     (`nav.tsx`, question 3). Quieter than a page, on the guide line's indent. */
+  .rail__sg{
+    margin:8px 0 2px;padding:0 10px;font-size:11.5px;font-weight:600;
+    letter-spacing:.01em;color:var(--tx-ink-3);
+  }
+  .rail__sgrp:first-child .rail__sg{margin-top:2px}
+
   /* Collapse AND expand: one place, the foot, above the account, in both
      widths. It was the foot open and the top shut — a control that moves when
      you press it is one you have to look for to press again. */
@@ -27811,7 +27969,7 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
   .app--side .pane.pane--float{
     left:calc(var(--w-rail) + 6px);
     top:clamp(8px,calc(var(--pane-at,64px) - 10px),calc(100dvh - 340px));
-    bottom:auto;width:300px;max-height:min(420px,calc(100dvh - 16px));
+    bottom:auto;width:220px;max-height:min(420px,calc(100dvh - 16px));
     border-radius:12px;background:var(--tx-surface);
     box-shadow:0 0 0 1px var(--tx-line),var(--tx-e3);
   }
@@ -27821,13 +27979,16 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
   .app--side .pane--float .pane__top{height:auto;padding:14px 16px 6px;border-bottom:0;background:transparent}
   .app--side .pane--float .pane__t{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-ink-3)}
   .app--side .pane--float .pane__body{padding:4px 8px 10px}
-  .app--side .pane--float .pane__i{height:auto;min-height:48px;align-items:flex-start;padding:8px 10px;gap:12px;border-radius:10px}
-  .app--side .pane--float .pane__i > svg{margin-top:2px}
+  /* Names only since 1 Dec 2026 (the card is the 64px sidebar's alone, and
+     the hints made it read as documentation): a 36px row, centred, 220px wide. */
+  .app--side .pane--float .pane__i{height:auto;min-height:36px;align-items:center;padding:6px 10px;gap:12px;border-radius:10px}
   .pane__l{display:flex;flex-direction:column;gap:1px;min-width:0}
   .pane__l > span{font-size:13.5px;font-weight:600;color:var(--tx-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pane__h{font-size:12px;line-height:1.35;color:var(--tx-ink-3);white-space:normal}
   .app--side .pane--float .pane__i[aria-current="page"]{background:var(--tx-surface-2)}
   .app--side .pane--float .pane__i[aria-current="page"]::before{content:none}
+  .pane__gk{margin:8px 10px 2px;font-size:11.5px;font-weight:600;color:var(--tx-ink-3)}
+  .pane__grp:first-child .pane__gk{margin-top:2px}
 }
 @media (min-width:901px){
   /* `.rail__pc` is a grid of one cell (§03's icon square); with a label it is a row. */
@@ -29673,8 +29834,14 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
 
 .rsxband{display:flex;flex-direction:column;gap:16px;container-type:inline-size;container-name:rsx}
 .rsxband .rsx__ntc{border-radius:var(--tx-r3);padding:12px 16px;font-size:13px}
-.rsxband .rsx__ntc .btn{height:36px;border-radius:10px;padding:0 14px}
+/* The notice's verb is a plain `<Button secondary>` at the regular size (2 Dec 2026, the owner's call
+   on the button comparison): 36px and a 10px corner made it a third shape beside the rows' 34 / 9. */
+.rsxband .rsx__ntc .btn--sm{height:34px;padding:0 13px;font-size:13px}
 .rsxband .rsx__ntc svg{color:var(--tx-warn)}
+/* The sentence shrinks before it wraps under the glyph (2 Dec 2026): at 1024 it took a line of its own and left the
+   warning sign alone on the first. Now the glyph and the sentence share a line at every desk width, the sentence
+   wraps inside itself, and only the button drops below once there is no room for it beside them. */
+.rsxband .rsx__ntc > span{flex:1 1 320px;min-width:0}
 
 /* ── the four figures: one card, four cells split by hairlines ────────────── */
 .clst{
@@ -29696,7 +29863,9 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
 .clst__k{font-family:var(--tx-font);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-2)}
 .clst__b b{font-size:26px;line-height:1.1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .clst__b i{font-style:normal;font-size:12.5px;line-height:1.35;color:var(--tx-ink-2);
-  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  max-width:100%;text-wrap:pretty}
+/* The meta line wraps rather than ending in an ellipsis (2 Dec 2026): at 1024 *1 client, over 7 days la…* cut off the
+   one fact that said why the figure was red. */
 .clst__b--danger:not(:disabled) b{color:var(--tx-danger)}
 .clst__b:disabled b{color:var(--tx-ink-3)}
 @container rsx (max-width:640px){
@@ -29737,6 +29906,12 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
 .tbl.rsx tbody tr[role="link"]{cursor:pointer}
 .tbl.rsx tbody tr[role="link"]:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
 .tbl.rsx tbody tr:last-child td,.tbl.rsx tbody tr:last-child th{border-bottom:0}
+/* THE TWO TEXT COLUMNS GIVE WAY (2 Dec 2026). Under `table-layout:auto` a cell grows to its longest unbroken line, so
+   the ellipses on the name and the sentence never fired and at 1024 the table ran 57px past its card, clipping the
+   row menu. `max-width:0` lets the percentage widths act as shares of what is left once the fixed columns (pack,
+   last session, the verb, the menu) have taken theirs; the text then truncates inside its own cell. */
+.tbl.rsx .rsx__c-who,.tbl.rsx .rsx__c-up{max-width:0}
+.tbl.rsx .rsx__c-act{white-space:nowrap}
 
 /* The band: a grey rule with the group's name and its count. */
 .tbl.rsx tbody tr.rsx__band th,.tbl.rsx tbody tr.rsx__band td{
@@ -29776,11 +29951,16 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
 .rsx__c-last{width:110px;font-size:13px;color:var(--tx-ink-2)}
 .rsx__c-act{width:auto;text-align:right}
 .rsx__c-act .ndg{display:inline-flex;align-items:center;gap:8px}
-.rsx__c-act .btn{height:34px;padding:0 12px;font-size:13px;border-radius:9px;font-weight:600}
+/* The row verb is `<Button secondary>` at its regular 34px, the system's own corner and weight (2 Dec 2026):
+   a grey hairline, so seven *Renew*s read after the row's tag and sentence, never as a dark column. */
+.rsx__c-act .btn--sm{height:34px;padding:0 13px;font-size:13px}
 /* The WhatsApp glyph stays off the desk row's button: the reference's verb is a word. */
 .rsx__c-act .ndg .btn svg{display:none}
 .rsx__c-kb{width:44px;position:relative;text-align:right}
-.tbl.rsx tbody td.rsx__empty{text-align:center;padding:32px 0;color:var(--tx-ink-3);white-space:normal}
+.tbl.rsx tbody td.rsx__empty{text-align:left;padding:28px 20px;color:var(--tx-ink-2);white-space:normal;max-width:none}
+/* The sentence, then its one way out under it, on the client column's edge (it had been centred over two of six
+   columns, which put it left of the card's middle and read as misplaced). */
+.rsx__empty > span{display:block;margin-bottom:12px;font-size:13.5px}
 
 /* The pane narrows with the sidebar, so the columns answer the CARD's width (trap 4). */
 @container rsx (max-width:860px){
@@ -29851,7 +30031,8 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
     letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-2)}
   .pcl__h span{margin-left:4px;font-weight:500;color:var(--tx-ink-3)}
   .pcl__list{background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:14px;box-shadow:var(--tx-e1);overflow:hidden}
-  .pcl__empty{padding:32px 16px;text-align:center;color:var(--tx-ink-3)}
+  .pcl__empty{padding:32px 16px;text-align:center;color:var(--tx-ink-2)}
+  .pcl__empty p{margin:0 0 12px}
 
   /* The row. */
   .pcr{display:flex;align-items:flex-start;gap:10px;padding:14px 14px 14px 12px;border-top:1px solid var(--tx-line)}
@@ -29873,7 +30054,400 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
   .pcr__meta .pk b i{font-size:12.5px;font-weight:500;color:var(--tx-ink-2)}
   .pcr__meta .pk__bar{width:34px;height:4px}
   .pcr__side{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-  .pcr__side .btn{height:40px;padding:0 14px;font-size:14px;font-weight:600;border-radius:10px;
-    border:1.5px solid var(--tx-ink);background:var(--tx-surface);color:var(--tx-ink)}
+  /* The same `<Button secondary>` as the desk row (2 Dec 2026). What a phone needs is the 40px target, not an
+     ink edge: a 1.5px ink (white on slate) outline on every card was louder than the card's own tag. */
+  .pcr__side .btn{height:40px;padding:0 14px;font-size:14px}
   .pcr__side .ndg .btn svg{display:none}
+}
+
+/* The phone sheet's group headings (1 Dec 2026) — the same rule as the sidebar's,
+   at the sheet's indent. Only drawn when a section's pages name groups. */
+.sheet__sg{margin:6px 16px 2px;font-size:11.5px;font-weight:600;color:var(--tx-ink-3)}
+
+/* The fold and the chevron obey reduced motion: the state still changes, at once. */
+@media (prefers-reduced-motion:reduce){
+  .rail__fold,.rail__fold[data-open],
+  .rail__fold .rail__sub,.rail__fold[data-open] .rail__sub,
+  .rail__cv svg{transition:none}
+}
+
+/* ── TRIAL (1 Dec 2026): the brand's one touch on Today ───────────────────
+   The NOW card (the session running, or next) was already the only card with
+   a lime ground, as a flat wash. Here that wash becomes LIGHT: lime falling in
+   from the top-left corner and fading into the card's own surface, so the
+   card reads lit rather than painted. One card only, never the white cards
+   around it: DESIGN.md rejects gradient cards and lime everywhere, and the
+   whole effect depends on it being the only lit thing on the page. Text on
+   every stop is ordinary ink (light: the brightest stop is white, the deepest
+   #E3F3B8, 15:1+; dark: at most lime 16% over #16181C). `background-color`
+   and `background-image` are set apart, never the shorthand (trap 3).
+   To remove the trial, delete this block: the flat wash underneath returns. */
+.ph--today ~ .body.tdy .hro:not(.hro--quiet){
+  background-color:var(--tx-surface);
+  background-image:
+    radial-gradient(130% 150% at 0% 0%,
+      rgba(198,242,78,.16) 0%,
+      rgba(198,242,78,.07) 42%,
+      rgba(198,242,78,0) 78%);
+  border-color:var(--tx-accent-line);
+}
+[data-theme="light"] .ph--today ~ .body.tdy .hro:not(.hro--quiet){
+  background-image:
+    radial-gradient(130% 150% at 0% 0%,
+      #E3F3B8 0%,
+      #EEF7D6 34%,
+      #F8FBEF 60%,
+      #FFFFFF 86%);
+  box-shadow:var(--tx-e1);
+}
+
+/* ── THE FIRST CARD'S CORNER WASH, BACK (2 Dec 2026, owner's call) ──────────
+   The revamp gave a ground to the running session alone, so on every hour of
+   the day without one Today had no lime card at all. The first card (Next up,
+   tomorrow's first, or the clear day) takes the corner wash again, the job
+   `card--lead` did before (Hero.tsx's "AND ONE OF THEM IS THE LEAD": it says
+   which card is the next hour before either kicker is read).
+
+   Positional, not a prop: whichever card `Hero` puts first is the lead, and
+   `:first-child` reads exactly that in every branch (up next, day closed,
+   nothing booked) without threading a flag through five card components.
+   `.hro--quiet` only, so a RUNNING card (always first when there is one) keeps
+   its own wash and the card beside it stays plain.
+
+   SOFTER THAN THE LIVE ONE, on purpose: the live card is *happening*, this one
+   is *next*. Same corner and hue, a smaller and paler pool (light: #E8F5C6 at the
+   corner against the live card's #E3F3B8, owner's call 2 Dec; dark: .13 against .16), so a running
+   session still reads as the lit one. Text on every stop is ordinary ink; set
+   as background-image over the card's own colour, never the shorthand. */
+.ph--today ~ .body.tdy .today__hero > .hro--quiet:first-child{
+  background-image:
+    radial-gradient(120% 140% at 0% 0%,
+      rgba(198,242,78,.13) 0%,
+      rgba(198,242,78,.05) 40%,
+      rgba(198,242,78,0) 72%);
+  border-color:var(--tx-accent-line);
+}
+[data-theme="light"] .ph--today ~ .body.tdy .today__hero > .hro--quiet:first-child{
+  background-image:
+    radial-gradient(120% 140% at 0% 0%,
+      #E8F5C6 0%,
+      #F1F9DD 36%,
+      #FAFCF1 58%,
+      #FFFFFF 80%);
+}
+
+/* ── THE HEADER'S TWO CONTROLS, AT REST · HOVER · FOCUS · OPEN (1 Dec 2026) ──
+   Search and the bell are the two things on the frame you can press, so they
+   follow the frame's rule: the frame recedes, a control comes forward as you
+   reach for it, and one that has opened something stays forward.
+
+   Three defects this replaces, all measured off the cascade:
+   1. The search box's focus was the GLOBAL ring (2px outline, 2px off, plus a
+      4px halo), so it wore a double ring no field in the app wears, and the
+      global rule's `border-radius:var(--tx-r1)` snapped its corners from 8px
+      to 4px the instant it took focus.
+   2. The bell's ring was that same 4px-cornered rectangle around an 8px button.
+   3. The bell had no OPEN state: with its panel showing, nothing said which
+      control the panel belonged to.
+
+   The search box is a button that LOOKS like a field (TopBar.tsx says why), so
+   on a desk it focuses exactly like `.ctl`: the edge turns the focus colour
+   and a 3px halo opens around it, corners unchanged. Dark olive on light, lime
+   on dark, the system's own `--tx-focus` pair, so the ring is the brand's one
+   stroke form and never lime on a light ground. */
+
+/* hover: the field steps forward from the frame */
+@media (min-width:901px){
+  .top .omni{
+    transition:border-color 140ms var(--tx-ease),box-shadow 140ms var(--tx-ease),
+      background-color 140ms var(--tx-ease);
+  }
+  [data-theme="light"] .top .omni:hover{border-color:var(--tx-line-strong);box-shadow:var(--tx-e1)}
+  [data-theme="dark"] .top .omni:hover{background-color:var(--tx-field-hover);border-color:var(--tx-field-line-hover)}
+  .top .omni:hover{color:var(--tx-ink-2)}
+
+  /* focus: the field's own ring, never the global one */
+  .top button.omni:focus-visible{
+    outline:none;border-radius:var(--tx-r2);
+    border-color:var(--tx-focus);color:var(--tx-ink-2);
+    box-shadow:0 0 0 3px var(--tx-focus-halo);
+  }
+  [data-theme="dark"] .top button.omni:focus-visible{background-color:var(--tx-field-hover)}
+}
+
+/* The bell, and the search box on a phone (where it is a 44px icon square):
+   icon buttons, so one ring that follows THEIR corners, 2px off, no halo. A
+   halo on a 34px glyph in a bar reads as a smudge, not as focus. */
+.top .top__bell:focus-visible{
+  outline:2px solid var(--tx-focus);outline-offset:2px;
+  border-radius:var(--tx-r2);box-shadow:none;
+}
+@media (max-width:900px){
+  .top button.omni:focus-visible{
+    outline:2px solid var(--tx-focus);outline-offset:2px;
+    border-radius:var(--tx-r2);box-shadow:none;
+  }
+}
+
+/* open: the bell becomes a raised key while its panel shows, the same object
+   as the sidebar's current row (white with a hairline on light, the card step
+   on dark), so "this is where you are" has one look across the frame. The
+   badge's 2px ring is the colour BEHIND it, so it follows the key's fill. */
+.top .top__bell{--bell-bg:var(--w-top-bg)}
+.top .top__bell[aria-expanded="true"]{
+  --bell-bg:var(--tx-surface);
+  background-color:var(--bell-bg);color:var(--tx-ink);
+  box-shadow:0 0 0 1px var(--tx-line),var(--tx-e1);
+}
+[data-theme="dark"] .top .top__bell[aria-expanded="true"]{--bell-bg:var(--tx-surface-2)}
+.top .top__bell[aria-expanded="true"]:focus-visible{
+  box-shadow:0 0 0 1px var(--tx-line),var(--tx-e1);
+}
+.top .top__bell .top__n{box-shadow:0 0 0 2px var(--bell-bg)}
+.top .top__bell:hover .top__n{
+  /* `--w-hover` is translucent over the frame: the ring takes the frame
+     composited with it, so the pill never sits in a lighter halo on hover. */
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--tx-ink) 4%,var(--w-top-bg));
+}
+.top .top__bell[aria-expanded="true"]:hover .top__n{box-shadow:0 0 0 2px var(--bell-bg)}
+
+/* A notification row: focus looks like hover plus the ring, inside the row
+   and on the panel's own row radius, and it keeps the divider above it (the
+   global ring's box-shadow had been replacing the inset rule). */
+.ntf__i:focus-visible{
+  outline:2px solid var(--tx-focus);outline-offset:-2px;
+  border-radius:var(--tx-r2);background-color:var(--w-hover);box-shadow:none;
+}
+.ntf__i + .ntf__i:focus-visible{box-shadow:inset 0 1px 0 var(--tx-line)}
+
+@media (prefers-reduced-motion:reduce){ .top .omni{transition:none} }
+
+/* ── THE PALETTE'S INPUT TAKES NO RING (1 Dec 2026) ───────────────────────
+   The input already set `outline:none` inline, but §02's global
+   `:focus-visible` still added its 4px halo and 4px corners, so a box-in-a-box
+   appeared inside the palette as soon as it opened (it opens focused). The
+   palette IS the field: it is the only thing on screen, it opened because the
+   trainer asked for it, and the caret plus the highlighted row already say
+   where typing goes. `.search input` makes the same call (webapp.css §16).
+   The caret takes the brand's text step: dark lime on light, lime on dark. */
+.pal__in input:focus-visible{outline:none;box-shadow:none;border-radius:0}
+.pal__in input{caret-color:var(--tx-accent-text)}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   THE PHONE'S NAVIGATION, REWORKED (2 Dec 2026) — decided from the sample at
+   release/mobile-nav-sample.html. Five changes, each answering one measured
+   complaint about the old bar:
+
+   1. The current tab is a LIME pill with the glyph in Lime Ink (15.2:1). Lime is
+      the fill; the label under it stays ink (the Fill-Not-Stroke Rule).
+   2. The + turns to × while its sheet is open, so the button that opened the
+      sheet is visibly the one that closes it.
+   3. *More* is a launcher: places only, as tiles, the section you are in first.
+   4. The account is the initials in the top bar (`AccountSheet.tsx`).
+   5. Search is a whole screen ABOVE the bar and the bell rises from the bottom;
+      the bar stays visible and live under both.
+   ══════════════════════════════════════════════════════════════════════════ */
+.top__me{display:none}
+.pal__x{display:none}
+
+@media (max-width:900px){
+  /* 1 — (0,3,1) after §S's identical selector, so it wins by order. */
+  .tabs__i[aria-current="page"] .tabs__ic::before{background-color:var(--tx-accent)}
+  .tabs__i[aria-current="page"]:not(.tabs__i--add) .tabs__ic{color:var(--tx-accent-ink)}
+  .tabs__i[aria-current="page"] .tabs__n{border-color:var(--tx-accent)}
+
+  /* 2 */
+  .fab svg{transition:transform var(--tx-t-fast) var(--tx-ease)}
+  .tabs__i--add[aria-expanded="true"] .fab svg{transform:rotate(45deg)}
+
+  /* 3 — the launcher. Three tiles a row, 72px tall: a thumb target well past
+     SC 2.5.8 and still eleven pages inside one screen at 390×700. */
+  .sheet--launch .sheet__b{padding:4px 14px 14px}
+  .launch{margin-top:14px}
+  .launch:first-child{margin-top:4px}
+  .launch__h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 2px 8px}
+  .launch__h b{font-size:13px;font-weight:700;color:var(--tx-ink)}
+  .launch__n{font-size:12px;font-weight:600;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+  .launch__n--alert{color:var(--tx-danger)}
+  .launch__tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .launch__t{
+    min-height:68px;padding:10px;border-radius:var(--tx-r3);
+    display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:8px;
+    background:var(--tx-canvas);border:1px solid var(--tx-line);
+    color:var(--tx-ink);text-decoration:none;
+    transition:transform var(--tx-t-instant) var(--tx-ease),background-color var(--tx-t-fast) var(--tx-ease);
+  }
+  .launch__t > svg{color:var(--tx-ink-2);flex:0 0 auto}
+  .launch__t:active{transform:scale(.97)}
+  .launch__t:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+  .launch__l{display:flex;flex-direction:column;gap:2px;min-width:0;width:100%}
+  .launch__l b{font-size:13px;font-weight:600;line-height:1.2}
+  .launch__l i{
+    font-style:normal;font-size:11.5px;line-height:1.3;color:var(--tx-ink-3);
+    /* ONE line: the hint names the page, the label already did most of that, and
+       two lines a tile pushed Fitness off the screen at 780px. */
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  /* A money figure in place of the description: tabular, and red only when late. */
+  .launch__l i.launch__f{font-variant-numeric:tabular-nums;color:var(--tx-ink-2)}
+  .launch__l i.launch__f--strong{color:var(--tx-ink);font-weight:600}
+  .launch__l i.launch__f--alert{color:var(--tx-danger);font-weight:600}
+  .launch__n{color:var(--tx-ink-2)}
+  .launch__n--alert{color:var(--tx-danger)}
+
+  /* Where you are: an ink plate, never lime — a place is not an action. */
+  .launch__t[aria-current="page"]{background:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-canvas)}
+  .launch__t[aria-current="page"] > svg,
+  .launch__t[aria-current="page"] .launch__l i{color:var(--tx-canvas);opacity:.82}
+  .launch__t[aria-current="page"] .launch__l i.launch__f--alert{color:var(--tx-canvas);opacity:1}
+
+  /* 4 — the avatar. A 44px target round a 30px face, beside the bell. */
+  .top__me{
+    display:grid;place-items:center;width:44px;height:44px;flex:0 0 auto;
+    padding:0;border:0;background:none;border-radius:var(--tx-rfull);cursor:pointer;
+  }
+  .top__me .av{width:30px;height:30px;font-size:11.5px}
+  .top__me[aria-expanded="true"] .av{box-shadow:0 0 0 2px var(--tx-surface),0 0 0 4px var(--tx-line-strong)}
+  .top__me:focus-visible{outline:2px solid var(--tx-focus);outline-offset:0}
+  .top__acts{display:flex;align-items:center;gap:2px}
+  .sheet--acct .sheet__acct .av{width:40px;height:40px;font-size:14px}
+
+  /* THE BAR STAYS ABOVE ITS SHEETS. A sheet now stops at the bar's top edge and
+     the bar sits over the scrim, so the button that opened a sheet is still on
+     screen to close it — the + reads × — and a tab press goes straight there. */
+  .app .sheet{bottom:var(--w-tabs);padding-bottom:0;max-height:calc(100dvh - var(--w-tabs) - 64px)}
+  .app:has(.sheet) .tabs{z-index:55} /* over the sheet (50), so the lifted + is not cut */
+
+  /* The + sheet's verbs on soft squares, the launcher's language. */
+  .add__ic{
+    width:40px;height:40px;flex:0 0 auto;border-radius:var(--tx-r2);
+    display:grid;place-items:center;background:var(--tx-surface-2);color:var(--tx-ink-2);
+  }
+}
+
+/* 5 — search and the bell, at phone width (the palette's own phone line). */
+@media (max-width:640px){
+  .pal{
+    top:0;bottom:var(--w-tabs);left:0;right:0;margin:0;
+    border:0;border-bottom:1px solid var(--tx-line);border-radius:0;box-shadow:none;
+    display:flex;flex-direction:column;background:var(--tx-canvas);
+  }
+  .pal__in{height:auto;min-height:64px;padding:10px 8px 10px 16px;background:var(--tx-surface);flex:0 0 auto}
+  .pal__in input{font-size:16px !important} /* 16px stops iOS zooming into the field */
+  .pal__x{
+    display:inline-flex;align-items:center;height:44px;padding:0 10px;flex:0 0 auto;
+    border:0;background:none;color:var(--tx-ink);font:inherit;font-weight:600;font-size:14px;cursor:pointer;
+    border-radius:var(--tx-r2);
+  }
+  .pal__x:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+  .pal__list{flex:1 1 auto;max-height:none;padding:8px 10px 16px}
+  /* The bar stays above the scrim, so a tab press is a way out of search. */
+  .app:has(.pal) .tabs{z-index:55}
+
+  /* The bell rises from the bar instead of dropping from the header. It is
+     portalled to <body>, outside `.app`, so `--w-tabs` is written out. */
+  .ntf{
+    top:auto;left:0;right:0;bottom:calc(53px + env(safe-area-inset-bottom));
+    width:auto;max-height:72dvh;
+    border-radius:var(--tx-r4) var(--tx-r4) 0 0;border-bottom:0;
+    animation:ntf-rise var(--tx-t-base) var(--tx-ease);
+  }
+}
+/* THE BELL, REDRAWN TO THE PHONE SHEET (2 Dec 2026). The parts every width
+   gets: one action button under the events that ask for one, *Mark all read*,
+   and a hairline between rows now that each row is its own block. The grip and
+   the scrim exist only on a phone. */
+.ntf__scrim,.ntf__grip{display:none}
+.ntf__all{margin-left:auto}
+.ntf__act{margin:-4px 14px 10px 78px} /* under the line: 14 pad + 14 dot + 10 + 30 icon + 10 */
+.ntf__row + .ntf__row::before{content:'';display:block;height:1px;margin:0 14px;background:var(--tx-line)}
+.ntf__i + .ntf__i{box-shadow:none}
+.ntf__list .ntf__foot{margin-top:6px}
+
+@media (max-width:640px){
+  .ntf__scrim{
+    display:block;position:fixed;left:0;right:0;top:0;bottom:calc(53px + env(safe-area-inset-bottom));
+    z-index:34;border:0;padding:0;background:var(--tx-scrim);cursor:default;
+    animation:tx-fade var(--tx-t-fast) var(--tx-ease);
+  }
+  .ntf{border-left:0;border-right:0;box-shadow:var(--tx-e3)}
+  .ntf__grip{display:block;flex:0 0 auto;width:36px;height:4px;border-radius:4px;margin:8px auto 0;background:var(--tx-line-strong)}
+  .ntf__hd{height:54px;padding:0 10px 0 18px;border-bottom:0}
+  .ntf__t{font-size:18px}
+  .ntf__all{height:36px;padding:0 10px;font-size:13px;font-weight:600}
+  .ntf__day{position:static;padding:14px 18px 4px;font-size:12.5px;font-weight:700;background:none}
+  .ntf__i{grid-template-columns:8px 36px minmax(0,1fr) auto;gap:0 12px;padding:12px 18px 12px 8px}
+  .ntf__dot{margin:14px 0 0 0;background:var(--tx-danger)}
+  .ntf__ic{width:36px;height:36px;border-radius:10px}
+  .ntf__l{font-size:14px;line-height:1.45;color:var(--tx-ink)}
+  .ntf__l b{font-weight:700;color:var(--tx-ink)}
+  /* The name carries the weight, the dot carries "new": a whole bold line per
+     unread row made a list of nine read as one shout. */
+  .ntf__l,.ntf__i--unread .ntf__l{font-weight:400}
+  .ntf__m{font-size:12.5px}
+  .ntf__w{font-family:var(--tx-font);font-size:12px;padding-top:1px}
+  .ntf__act{margin:-2px 18px 14px 76px;height:38px;padding:0 14px;font-size:13.5px} /* 8 + 8 dot + 12 + 36 + 12 */
+  .ntf__row + .ntf__row::before{margin:0 18px}
+  .ntf__list .ntf__foot{border-top:0;background:none;padding:14px 18px 18px;margin:0}
+  /* The + overhangs the bar's top edge by 13px, into the sheet's bottom. The bell
+     is portalled to <body> at z 35 while the bar sat at 10, so the sheet painted
+     over the + (reported 2 Dec 2026). The bar goes above it while it is open, as
+     it does for the other sheets; `.app` makes no stacking context, so the two
+     z-indexes compare directly. */
+  body:has(.ntf) .tabs{z-index:55}
+}
+@keyframes ntf-rise{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .fab svg,.launch__t{transition:none}
+  .ntf{animation:none}
+}
+
+/* ── TODAY: THE ROW TO ANSWER NEXT, IN LIME WASH (2 Dec 2026) ───────────────
+   DESIGN.md's selected row on paper: Lime Wash ground, Lime Wash Line edge. On
+   Today it marks the one row that is next to answer (`TodayList`'s `nextId`):
+   the first session waiting for *Done · No-show*, or else the next to start.
+   A wash and not the spine: the 3px lime spine is the RUNNING session's
+   (`.agn__r--now`), and two rows wearing one mark would be two "nows".
+   Scoped to Today, the one screen that passes `state="next"` today.
+   Dim text steps up one level on the tint, `.card--acc`'s rule and reason:
+   --tx-ink-3 on #EDF6D6 measures under 4.5:1. */
+.ph--today ~ .body.tdy .agn__r--next{
+  background-color:var(--tx-accent-soft);
+  box-shadow:inset 0 1px 0 var(--tx-accent-line),inset 0 -1px 0 var(--tx-accent-line);
+}
+.ph--today ~ .body.tdy .agn__r--next .agn__d,
+.ph--today ~ .body.tdy .agn__r--next .agn__w em,
+.ph--today ~ .body.tdy .agn__r--next .agn__tg .tag--floor{color:var(--tx-ink-2)}
+
+/* Avatar initials, app-wide (2 Dec 2026, owner's call): full-strength ink —
+   black on the light fill, white on the dark — instead of the muted ink-2 of
+   26 Nov. `:root` lifts this past the booking panel's light-theme #3A3A37
+   (`.panel.bk .av`), which it now replaces. `.av--pending` keeps its accent:
+   it is a state, not initials. */
+:root[data-theme="light"] :is(.av:not(.av--pending), .dag__av){color:#000}
+:root[data-theme="dark"] :is(.av:not(.av--pending), .dag__av){color:#fff}
+
+/* ── THE SIDEBAR'S CURRENT ROW TAKES THE PHONE'S MARKER (2 Dec 2026) ─────────
+   One "you are here" across both layouts: a LIME tile behind the glyph, the
+   glyph in Lime Ink, the label in ink and bold — exactly the tab bar's pill
+   (§ THE PHONE'S NAVIGATION, change 1). It replaces the white card with a
+   hairline and shadow. The row itself is not filled: a 240px lime row would read
+   as a primary button (*Book session* is lime) and puts a stroke-sized label on
+   lime, which the Fill-Not-Stroke Rule forbids. The tile is drawn on the <svg>
+   with a spread shadow, so it takes no layout and the 18px glyph stays on the
+   column's axis at both widths. Nested pages keep their ink marker on the guide
+   line: they have no glyph, and a second lime shape would compete. */
+@media (min-width:901px){
+  [data-theme] .app--side .rail__i[aria-current]{background:transparent;box-shadow:none;color:var(--tx-ink);font-weight:650}
+  [data-theme] .app--side .rail__i[aria-current]:hover{background:var(--w-hover)}
+  [data-theme] .app--side .rail__i[aria-current] svg{
+    color:var(--tx-accent-ink);background:var(--tx-accent);border-radius:7px;
+    box-shadow:0 0 0 5px var(--tx-accent);
+  }
+  /* Collapsed, the row is the glyph alone, so the tile is a little wider —
+     the phone's pill proportion — and hover deepens the tile, as a lime fill
+     does everywhere (`.btn--primary:hover`), instead of greying the row. */
+  [data-theme] .app--side.app--rail-min .rail__i[aria-current] svg{border-radius:8px;box-shadow:0 0 0 7px var(--tx-accent)}
+  [data-theme] .app--side.app--rail-min .rail__i[aria-current]:hover{background:transparent}
+  [data-theme] .app--side.app--rail-min .rail__i[aria-current]:hover svg{background:var(--tx-accent-press);box-shadow:0 0 0 7px var(--tx-accent-press)}
 }

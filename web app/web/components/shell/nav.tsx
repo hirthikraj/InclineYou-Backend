@@ -6,6 +6,25 @@ import {
 } from './Icons';
 
 /**
+ * ── BEFORE YOU ADD A ROW: THE FOUR QUESTIONS (1 Dec 2026) ───────────────────
+ *
+ * The sidebar has three levels and each has a limit. Ask, in order:
+ *
+ *   1. Is it SET ONCE (an ID, a wording, a rule)? → Settings, or a button on the
+ *      page it governs (Payment setup is the Payments header's button). Never a row.
+ *   2. Is it a SLICE of a page that exists (All · Pending · Collected)? → a tab or
+ *      chip on that page. Never a row.
+ *   3. Is it a new PLACE that answers a section's question? → a page in `pages`.
+ *      Past about seven pages, give them a `group` (e.g. Money · Selling ·
+ *      Reports); the sidebar, the collapsed card and the phone sheet then draw the
+ *      headings from that one field, and a section with no groups draws none.
+ *   4. Is it a QUESTION no section answers? → a new destination, and only while the
+ *      count stays at seven or fewer. An eighth is the cue to merge two, or to give
+ *      that audience a console of its own.
+ *
+ * Every page here is also a Ctrl+K result by its label and `hint`, so a new page
+ * is findable on the day it lands.
+ *
  * THE FIVE DESTINATIONS, WRITTEN DOWN ONCE.
  *
  * ── WHAT CHANGED, AND WHY IT IS A DELETION RATHER THAN A RESHUFFLE ───────────
@@ -61,14 +80,13 @@ import {
  * The phone's tab bar draws *Home · Clients · Diary · Money*, so the two halves
  * now agree on the first two slots, which they did not before.
  *
- * ── AND THE ACCELERATORS ARE LABELS ──────────────────────────────────────────
+ * ── AND THE ACCELERATORS ARE KEYS (wired 1 Dec 2026) ────────────────────────
  *
- * `G` then a letter is drawn in the rail and is not wired to a handler anywhere
- * — grep for `accel` and the only readers are `Rail.tsx`'s `<kbd>` and the
- * palette's. They are kept because they document the intended map and because
- * the palette prints the same letters; T·C·S·P·B is now a clean mnemonic set,
- * where the old one had *H* for a screen called Today. The bar does not draw
- * them at all: a phone has no keyboard to hold them.
+ * `G` then a letter goes to a section. `goKeys.ts` binds them, reading this
+ * `accel` field, and the palette prints the same field as `G T`, `G S` … so the
+ * hint and the key are one string in one file. T·C·S·P·B is a clean mnemonic
+ * set, where the old one had *H* for a screen called Today. The bar does not
+ * draw them at all: a phone has no keyboard to hold them.
  */
 
 /**
@@ -163,6 +181,27 @@ export interface SectionPage {
    * already happened, before spending a navigation on finding out.
    */
   hint?: string;
+  /** Routes that are not rows of their own but belong to this page, so it stays lit on them
+   *  (Payment setup, opened from the Payments header, lights *Payments* rather than *Overview*). */
+  also?: string[];
+  /** A heading this page sits under inside its section. Optional, and all-or-nothing in
+   *  spirit: give every page of a section a group, or none (question 3 above). */
+  group?: string;
+}
+
+/**
+ * A section's pages, bucketed by `group` in the order the groups first appear.
+ * A section with no groups comes back as ONE bucket with `group: undefined`, which
+ * the three surfaces draw with no heading at all — so today nothing changes.
+ */
+export function groupPages(pages: SectionPage[]): { group?: string; pages: SectionPage[] }[] {
+  const buckets: { group?: string; pages: SectionPage[] }[] = [];
+  for (const page of pages) {
+    const last = buckets.find((b) => b.group === page.group);
+    if (last) last.pages.push(page);
+    else buckets.push({ group: page.group, pages: [page] });
+  }
+  return buckets;
 }
 
 export const PRIMARY: Destination[] = [
@@ -284,14 +323,15 @@ export const PRIMARY: Destination[] = [
       { key: 'overview', icon: <Grid size={17} />, label: 'Overview', href: '/business', hint: 'What came in, what is owed, what is ending' },
       /* *Transactions* until 23 Nov 2026; renamed for what it answers — every rupee by state, starting with what clients
          say they have paid (V50). `/business/transactions` redirects. */
-      { key: 'transactions', icon: <Rupee size={17} />, label: 'Payments', href: '/business/payments', hint: 'Every payment, and the ones to confirm' },
+      { key: 'transactions', icon: <Rupee size={17} />, label: 'Payments', href: '/business/payments', also: ['/business/payment-setup'], hint: 'Every payment, and the ones to confirm' },
       { key: 'packages', icon: <Stack size={17} />, label: 'Packages', href: '/business/packages', hint: 'Your price list' },
       /* Only for a trainer with a gym: the split on the gym's money and what the gym
          owes them. `NavFlags.tsx` hides the row; the route stays reachable. */
       { key: 'gym', icon: <Wallet size={17} />, label: 'Gym share', href: '/business/gym', needs: 'gym', hint: 'What you and the gym owe each other' },
       { key: 'reports', icon: <Chart size={17} />, label: 'Reports', href: '/business/reports', hint: 'Your year, in numbers' },
-      /* V50 · how clients pay: the UPI ID, its QR, part payments and (coming) Razorpay autopay. Last — set once, read rarely. */
-      { key: 'payment-setup', icon: <Gear size={17} />, label: 'Payment setup', href: '/business/payment-setup', hint: 'UPI ID, part payments, collecting at the gym' },
+      /* *Payment setup* left this list on 1 Dec 2026. It is a setting — set once, read rarely — not a place a trainer
+         goes, so it is a button on the Payments page header and a link from Settings → Business and Account. Its
+         route is unchanged, and `also` below keeps *Payments* lit while it is open. */
     ],
   },
 ];
@@ -606,10 +646,12 @@ export function activePageKey(
 ): string | undefined {
   let best: SectionPage | undefined;
   for (const page of pages) {
-    const inside = pathname === page.href || pathname.startsWith(`${page.href}/`);
+    const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+    const inside = under(page.href);
     if (inside && (!best || page.href.length > best.href.length)) best = page;
   }
-  return best?.key;
+  const claimed = pages.find((page) => page.also?.some((href) => pathname === href || pathname.startsWith(`${href}/`)));
+  return (claimed ?? best)?.key;
 }
 
 /**

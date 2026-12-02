@@ -779,9 +779,17 @@ function ClearDay({
   money,
   worksToday,
   hasAnyHours,
+  earlier = false,
 }: {
   gaps: Gap[];
   money: DayMoney;
+  /**
+   * Today HAD sessions, all of them over (2 Dec 2026). The card used to say
+   * *Nothing booked today* and *The whole day is open* under a header reading
+   * *2 sessions today*; what it means is that nothing is LEFT, and the gaps it
+   * counts are already the ones from now on (`findGaps(…, minuteOfDay(now))`).
+   */
+  earlier?: boolean;
   /** Are there working windows on THIS weekday? */
   worksToday: boolean;
   /** Has this trainer answered the working-week step at all, on any day? */
@@ -852,7 +860,7 @@ function ClearDay({
             </Button>
           </>
         }
-        label="Nothing booked today, and no working hours on record."
+        label={`Nothing ${earlier ? 'else ' : ''}booked today, and no working hours on record.`}
       />
     );
   }
@@ -860,13 +868,13 @@ function ClearDay({
   return (
     <HeroCard
       quiet
-      kicker="Nothing booked today"
+      kicker={earlier ? 'Nothing else booked today' : 'Nothing booked today'}
       figure={String(sellable)}
       unit={sellable === 1 ? 'sellable hour' : 'sellable hours'}
-      name="The whole day is open"
+      name={earlier ? 'The rest of the day is open' : 'The whole day is open'}
       detail={
         <>
-          Every hour inside your working windows is free
+          {earlier ? 'Every hour left' : 'Every hour'} inside your working windows is free
           {worth !== null && <>, {rupees(worth)} of billing if all of it went</>}.
         </>
       }
@@ -876,7 +884,7 @@ function ClearDay({
           Book a session
         </Button>
       }
-      label={`Nothing booked today. ${sellable} sellable hour${sellable === 1 ? '' : 's'} open.`}
+      label={`Nothing ${earlier ? 'else ' : ''}booked today. ${sellable} sellable hour${sellable === 1 ? '' : 's'} open.`}
     />
   );
 }
@@ -1033,6 +1041,7 @@ export function Hero({
             money={money}
             worksToday={windows.length > 0}
             hasAnyHours={hasAnyHours}
+            earlier
           />
         )}
         <DayClosed

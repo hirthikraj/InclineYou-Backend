@@ -1,6 +1,7 @@
 'use client';
 
 import { PeriodPicker } from '@/components/money/PeriodPicker';
+import { Gear } from '@/components/shell/Icons';
 import { Button } from '@/web-components/ui/Button';
 import { PageHeader } from '@/web-components/ui/PageHeader';
 import { usePeriodScope } from './PeriodScope';
@@ -45,6 +46,7 @@ export function BizHeader({
   onExport,
   exportLabel = 'Export for my CA',
   exportOnPhoneOnly = false,
+  setup = false,
 }: {
   title: string;
   subtitle: React.ReactNode;
@@ -60,6 +62,9 @@ export function BizHeader({
   exportLabel?: string;
   /** The page draws its own export beside the rows it exports; the header's is then the phone's, where that card has none. */
   exportOnPhoneOnly?: boolean;
+  /** Draw *Payment setup* beside the actions — the Payments page's way to the UPI ID and the rules, since
+   *  the page left the sidebar (1 Dec 2026): a setting set once is a button on the page it governs, not a row. */
+  setup?: boolean;
 }) {
   const { period, setPeriod, now } = usePeriodScope();
 
@@ -78,6 +83,12 @@ export function BizHeader({
       sub={subtitle}
       actions={
         <>
+          {setup && (
+            <Button variant="secondary" className="biz__export biz__setup" href="/business/payment-setup">
+              <Gear size={15} />
+              <span>Payment setup</span>
+            </Button>
+          )}
           {showPeriod && (
             <PeriodPicker period={period} nowMs={now} onChange={setPeriod} />
           )}

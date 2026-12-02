@@ -34,7 +34,23 @@ import { useSyncExternalStore } from 'react';
  */
 export type Theme = 'dark' | 'light';
 
+/**
+ * ── WHAT THE TRAINER CHOSE, AND WHAT IS PAINTED (1 Dec 2026) ─────────────────
+ *
+ * `system` follows the device: light on a laptop set to light, dark at night if
+ * the laptop switches itself. So the PREFERENCE (three values, in localStorage)
+ * and the THEME (two values, on `<html data-theme>`) are now separate things.
+ * Every stylesheet still reads only the attribute, which is still only ever
+ * `dark` or `light`, so no CSS learned a third state.
+ *
+ * Nothing stored still means dark, the product's default, so no trainer's
+ * screen changed when this shipped; they opt in to following the device.
+ */
+export type ThemePreference = Theme | 'system';
+
 export const THEME_KEY = 'inclineyou-theme';
+
+const LIGHT_QUERY = '(prefers-color-scheme: light)';
 
 /**
  * Runs before the first paint, from a `<script>` in the root layout.
@@ -47,15 +63,51 @@ export const THEME_KEY = 'inclineyou-theme';
  * legitimately client-owned, and React would otherwise log a mismatch on every
  * page a trainer loads in light.
  */
-export const NO_FLASH = `(function(){try{var t=localStorage.getItem('${THEME_KEY}');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t}}catch(e){}})()`;
+export const NO_FLASH = `(function(){try{var t=localStorage.getItem('${THEME_KEY}');if(t==='system'){t=window.matchMedia('${LIGHT_QUERY}').matches?'light':'dark'}if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t}}catch(e){}})()`;
 
 let listeners: (() => void)[] = [];
+let followingDevice = false;
+
+/**
+ * The device's own switch, heard while the preference is `system`. Installed
+ * once, on the first subscriber (a client, after hydration), and it checks the
+ * preference on every change rather than being added and removed with it, so
+ * there is exactly one listener for the life of the page.
+ */
+function followDevice() {
+  if (followingDevice || typeof window === 'undefined' || !window.matchMedia) return;
+  followingDevice = true;
+  window.matchMedia(LIGHT_QUERY).addEventListener('change', () => {
+    if (readPreference() !== 'system') return;
+    applyTheme(deviceTheme());
+    for (const notify of listeners) notify();
+  });
+}
 
 function subscribe(notify: () => void) {
+  followDevice();
   listeners.push(notify);
   return () => {
     listeners = listeners.filter((l) => l !== notify);
   };
+}
+
+function deviceTheme(): Theme {
+  return window.matchMedia?.(LIGHT_QUERY).matches ? 'light' : 'dark';
+}
+
+function readPreference(): ThemePreference {
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(THEME_KEY);
+  } catch {
+    /* blocked storage: the default below */
+  }
+  return stored === 'light' || stored === 'system' ? stored : 'dark';
+}
+
+function resolve(pref: ThemePreference): Theme {
+  return pref === 'system' ? deviceTheme() : pref;
 }
 
 const read = (): Theme => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
@@ -114,20 +166,32 @@ function openShiftWindow(root: HTMLElement) {
   }, SHIFT_MS);
 }
 
-export function setTheme(theme: Theme) {
+/** Paints a theme. Only a real change animates. */
+function applyTheme(theme: Theme) {
   const root = document.documentElement;
-
-  /* Only animate a real change. The switch is two buttons and pressing the one
-     already pressed is a normal thing to do — it must not restage a crossfade
-     between a palette and itself, which reads as a stutter for no reason. The
-     preference is still written: it is what the trainer just asked for. */
+  /* Only animate a real change. Pressing the option already pressed is a normal
+     thing to do, and it must not restage a crossfade between a palette and
+     itself, which reads as a stutter for no reason. */
   if (root.dataset.theme !== theme) {
     openShiftWindow(root);
     root.dataset.theme = theme;
   }
+}
+
+/** Sets what the trainer chose — dark, light, or follow the device — and paints it. */
+export function setThemePreference(pref: ThemePreference) {
+  const root = document.documentElement;
+  const theme = resolve(pref);
+  if (root.dataset.theme === theme && readPreference() !== pref) {
+    /* The preference moved but the paint did not (Auto picked while the device
+       already matches): open the window anyway, so the switch's thumb still
+       travels to its new cell instead of jumping. No colour changes in it. */
+    openShiftWindow(root);
+  }
+  applyTheme(theme);
 
   try {
-    localStorage.setItem(THEME_KEY, theme);
+    localStorage.setItem(THEME_KEY, pref);
   } catch {
     /* A private window, or site data blocked. The theme still works for the life
        of the page; only the memory of it is lost. */
@@ -135,19 +199,32 @@ export function setTheme(theme: Theme) {
   for (const notify of listeners) notify();
 }
 
-/** Re-applies what `NO_FLASH` already did. Idempotent, and safe to call twice. */
-export function applyStoredTheme() {
-  let stored: string | null = null;
-  try {
-    stored = localStorage.getItem(THEME_KEY);
-  } catch {
-    /* as above */
-  }
-  const next: Theme = stored === 'light' ? 'light' : 'dark';
-  if (read() !== next) setTheme(next);
+/** Kept for callers that pick a theme outright. */
+export function setTheme(theme: Theme) {
+  setThemePreference(theme);
 }
 
+/** Re-applies what `NO_FLASH` already did. Idempotent, and safe to call twice. */
+export function applyStoredTheme() {
+  const next = resolve(readPreference());
+  if (read() !== next) {
+    applyTheme(next);
+    for (const notify of listeners) notify();
+  }
+}
+
+/** The theme being painted: always `dark` or `light`. */
 export function useTheme(): [Theme, (t: Theme) => void] {
   const theme = useSyncExternalStore(subscribe, read, readOnServer);
   return [theme, setTheme];
+}
+
+/* The server cannot read localStorage; it answers the default, which is what
+   the first client render must agree with. The stored choice is read after. */
+const readPreferenceOnServer = (): ThemePreference => 'dark';
+
+/** What the trainer chose: `dark`, `light` or `system`. For the switch. */
+export function useThemePreference(): [ThemePreference, (p: ThemePreference) => void] {
+  const pref = useSyncExternalStore(subscribe, readPreference, readPreferenceOnServer);
+  return [pref, setThemePreference];
 }

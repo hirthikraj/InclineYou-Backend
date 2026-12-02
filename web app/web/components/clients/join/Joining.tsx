@@ -63,7 +63,7 @@ export function Joining({ data, view, now }: { data: JoiningData; view: JoiningV
     <>
       <TopBar crumb="Clients" title="Joining" />
       <main className="main body--flush ivn" id="main-content">
-        <PageHeader className="ph--pglist" title="Joining" sub={sub}>
+        <PageHeader className="ph--pglist ph--clients" title="Joining" sub={sub}>
           <ClientsTabs current="joining" joining={asking} />
         </PageHeader>
 

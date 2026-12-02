@@ -16,6 +16,7 @@ import {
   type PlanExerciseNameWire,
   type PlanProgramWire,
 } from './wire';
+import { newId } from '@/lib/ids';
 
 export class ProgramsApiError extends Error {
   constructor(
@@ -737,8 +738,6 @@ export interface TemplatePatch {
   dayLabels?: Record<string, string>;
   exercises?: TemplateExercisePayload[];
 }
-
-const newId = () => crypto.randomUUID();
 
 /** `id` is minted here so a retried create replays (200) instead of making two. */
 export async function postTemplate(body: TemplatePatch, id: string = newId()): Promise<TemplateWire> {

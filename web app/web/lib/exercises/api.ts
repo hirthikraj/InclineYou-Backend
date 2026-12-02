@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 
 import { getToken } from '@/lib/auth/session';
+import { newId } from '@/lib/ids';
 
 const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 const TIMEOUT_MS = 8_000;
@@ -386,7 +387,7 @@ export interface NewExercise {
 
 export async function createExercise(body: NewExercise): Promise<ExerciseWire> {
   const lists = ['secondaryTargets', 'formCues', 'aliases', 'commonMistakes', 'safety', 'equipmentNeeded'] as const;
-  const sent: Record<string, unknown> = { id: crypto.randomUUID(), name: body.name };
+  const sent: Record<string, unknown> = { id: newId(), name: body.name };
   for (const [k, v] of Object.entries(body)) {
     if (k === 'name' || v === undefined || v === '') continue;
     if ((lists as readonly string[]).includes(k) && Array.isArray(v) && v.length === 0) continue;

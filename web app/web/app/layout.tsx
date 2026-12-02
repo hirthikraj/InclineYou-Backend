@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Sans, JetBrains_Mono } from 'next/font/google';
+import { JetBrains_Mono, Onest } from 'next/font/google';
 
 import { NO_FLASH } from '@/web-components/ui/theme';
 
@@ -17,16 +17,19 @@ import './styles/app.css';
  * `--tx-mono` and none of them knows what next/font is.
  */
 /*
- * INSTRUMENT SANS, FOR TEXT AND DISPLAY (26 Nov 2026). The Today revamp's
- * reference is set in it, and the product owner asked for that face app-wide:
- * it replaced Inter (text) and Archivo (display). One family for both is the
- * reference's own arrangement — its headings are the text face at 700 with
- * tight tracking, not a second display face. Matched by rendering five
- * candidates beside the reference (straight-tailed y, narrow bowls); Geist,
- * Inter Tight, Hanken and Schibsted were each off on width or the y.
- * The mono stays JetBrains: the reference's mono is a system fallback.
+ * ONEST, FOR TEXT AND DISPLAY (2 Dec 2026). It replaced Instrument Sans, which
+ * had been picked on 26 Nov as the Today reference's face and was not it: the
+ * reference's `y` has a CURVED, u-shaped tail and every face tried then
+ * (Instrument, Geist, Inter, Inter Tight, Hanken, Schibsted) has a straight
+ * one. Re-matched by setting the reference's own line in sixteen faces at its
+ * measured width; Onest matched the y, the single-storey g, the round bowls and
+ * the subtitle's spacing. It is also the more readable face at UI sizes: a
+ * taller x-height and open apertures, drawn for screens. Tabular figures are
+ * present (`tnum`: 1111 and 0000 set the same width), which the diary and the
+ * money book depend on. Variable, 100–900, so every weight in the CSS is real.
+ * One family for text and display, as before; the mono stays JetBrains.
  */
-const instrument = Instrument_Sans({ subsets: ['latin', 'latin-ext'], display: 'swap', variable: '--f-sans' });
+const sans = Onest({ subsets: ['latin', 'latin-ext'], display: 'swap', variable: '--f-sans' });
 const mono = JetBrains_Mono({ subsets: ['latin', 'latin-ext'], display: 'swap', variable: '--f-mono' });
 
 export const metadata: Metadata = {
@@ -44,7 +47,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#0D0E11',
+  themeColor: '#0A0B0D',   // the dark frame, so the phone's browser bar continues the header
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
@@ -63,7 +66,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
          trainer loads in light. It suppresses the warning for THIS element's
          own attributes only; children still hydrate strictly. */
       suppressHydrationWarning
-      className={`${instrument.variable} ${mono.variable}`}
+      className={`${sans.variable} ${mono.variable}`}
     >
       <body>
         {/* Re-applies a remembered light theme before the first paint. Inline and

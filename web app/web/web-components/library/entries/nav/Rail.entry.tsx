@@ -26,7 +26,6 @@ import { byId } from '../../../registry';
  * `100dvh` grid and would take the bench apart. Every rule the sidebar needs
  * is a descendant of the modifiers.
  */
-const BIZ = sectionFor('biz', PRIMARY)!;
 const FIT = sectionFor('prog', PRIMARY)!;
 const today = { text: '10', label: '10 clients need you' };
 
@@ -68,7 +67,7 @@ export function RailEntry() {
               trainerPhone="98410 22119"
               counts={{ today }}
               pane={{ label: 'sidebar', collapsed: false, onToggle: () => {} }}
-              sub={{ pages: BIZ.pages ?? [], active: 'transactions' }}
+              sub={{ pagesOf: (d) => d.pages ?? [], active: 'transactions', open: ['clients'], onToggle: () => {} }}
             />
           </div>
         </Bench>
@@ -78,8 +77,8 @@ export function RailEntry() {
         title="Hover: another section's pages, beside its row"
         lede={
           <>
-            Resting on a section that is not the current one opens a card next to its row, each
-            page with a line on what is behind it. Same three timings as before (open 120ms, swap
+            Since 1 Dec 2026 this card is the ICON sidebar&rsquo;s alone (page names only); with the
+            labels showing, a section unfolds in place with its chevron instead. Same three timings as before (open 120ms, swap
             0, close grace 200ms) plus menu-aim, so the diagonal into the card survives crossing
             the row below. Focus opens it too; → steps in, ↑ ↓ move, ← and Esc go back.
           </>
@@ -93,7 +92,7 @@ export function RailEntry() {
               trainerName="Arun Prakash"
               counts={{ today }}
               pane={{ label: 'sidebar', collapsed: false, onToggle: () => {} }}
-              sub={{ pages: BIZ.pages ?? [], active: 'overview' }}
+              sub={{ pagesOf: (d) => d.pages ?? [], active: 'overview', open: [], onToggle: () => {} }}
             />
             </div>
             {/* Drawn open, the state a pointer resting on *Fitness* produces.

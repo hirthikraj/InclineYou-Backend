@@ -14,6 +14,7 @@ import { Button } from '@/web-components/ui/Button';
 import { Modal, ModalHost } from '@/web-components/ui/Modal';
 import { Select } from '@/web-components/ui/Select';
 import { TextField } from '@/web-components/ui/Field';
+import { newId } from '@/lib/ids';
 
 /**
  * MONEY IN, FROM THE SCREEN THE TRAINER IS ALREADY ON.
@@ -83,7 +84,7 @@ export function CollectSheet({
 
   /* Minted when the sheet opens, kept across retries — a retried tap answers
      the payment the first one recorded. */
-  const [paymentId] = useState(() => crypto.randomUUID());
+  const [paymentId] = useState(() => newId());
 
   const due = num(pkg.amountDue);
   const owed = settling ? num(settling.amount) : due;

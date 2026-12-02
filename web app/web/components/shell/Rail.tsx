@@ -1,10 +1,10 @@
 import Link from 'next/link';
 
 import type { DeckSession } from '@/lib/today/deck';
-import { Check, Panel } from './Icons';
+import { Check, Chevron, Panel } from './Icons';
 import { Logo } from '@/web-components/ui/Logo';
 import {
-  PRIMARY, type Destination, type RailBadge, type RailCounts, type RailKey, type SectionPage,
+  PRIMARY, groupPages, type Destination, type RailBadge, type RailCounts, type RailKey, type SectionPage,
 } from './nav';
 import { AccountMenu } from './AccountMenu';
 import { Avatar } from '@/web-components/ui/Avatar';
@@ -142,9 +142,9 @@ function Item({
           first.focus();
         }
       }}
-      /* The purpose line, as a tooltip rather than a second line of text. Five
-         rows with a subtitle each is a menu; five rows with a hover is a rail. */
-      title={dest.purpose}
+      /* No `title=` (1 Dec 2026). The browser's own tooltip opened ON TOP of the
+         hover card and covered its first row — two overlays for one hover. The
+         purpose line still reaches the palette and the tab bar's sheet. */
       /* `true`, not `page`, when the section's pages are nested under it: the
          PAGE link below is the current page, and two `page`s in one nav tell a
          screen reader the trainer is in two places. */
@@ -152,7 +152,8 @@ function Item({
     >
       {dest.icon}
       <span>{dest.label}</span>
-      <kbd className="rail__k">{dest.accel}</kbd>
+      {/* No `G`-letter key cap (1 Dec 2026): nothing binds those keys, and in
+          the badge's slot a "B" read as a count. Draw it again when they work. */}
       <Badge badge={badge} />
       {/* §06's tooltip, the collapsed rail's only label. Rendered on every row
           rather than on the hovered one — a component cannot know where the
@@ -296,7 +297,15 @@ export function Rail({
    * while the sidebar is collapsed — the hover card answers it then — and in
    * the portal, whose rows have no pages.
    */
-  sub?: { pages: SectionPage[]; active?: string };
+  sub?: {
+    /** A section's pages as this trainer sees them (`visiblePages`, so *Gym share* only with a gym). */
+    pagesOf: (dest: Destination) => SectionPage[];
+    /** The current page, inside the CURRENT section. No other section has one. */
+    active?: string;
+    /** Sections unfolded by hand with their chevron — `sidebarOpen.ts`. */
+    open: RailKey[];
+    onToggle: (key: RailKey) => void;
+  };
 }) {
   // Every count here is the trainer's own data, and a trainer with no clients has
   // none of it. Drawing zeroes would be a row of lies about how the product works.
@@ -358,9 +367,18 @@ export function Rail({
       <div className="rail__body">
         <div className="rail__group">
           {destinations.map((d) => {
-            const nested = Boolean(sub) && d.key === current;
+            /* ONE WAY TO OPEN A SECTION (1 Dec 2026). The section the route is in
+               is always unfolded; any other unfolds with its chevron, without
+               leaving the page, and stays unfolded across reloads. Clicking the
+               NAME still navigates — to the first page — which unfolds it too. */
+            const pages = sub ? sub.pagesOf(d) : [];
+            const folds = pages.length > 0;
+            const here = d.key === current;
+            const nested = folds && here;
+            const open = folds && (here || Boolean(sub?.open.includes(d.key)));
+            const foldId = `rail-fold-${d.key}`;
             return (
-              <div className="rail__sec" key={d.key}>
+              <div className={`rail__sec${folds ? ' rail__sec--folds' : ''}`} key={d.key}>
                 <Item
                   dest={d}
                   current={current}
@@ -369,18 +387,54 @@ export function Rail({
                   onLeave={onPreviewLeave}
                   nested={nested}
                 />
-                {nested && sub && (
-                  <div className="rail__sub" role="group" aria-label={`${d.label} pages`}>
-                    {sub.pages.map((page) => (
-                      <Link
-                        key={page.key}
-                        className="rail__si"
-                        href={page.href}
-                        {...(page.key === sub.active ? { 'aria-current': 'page' as const } : {})}
-                      >
-                        {page.label}
-                      </Link>
-                    ))}
+                {folds && sub && (here ? (
+                  /* The section you are in cannot fold — folding it would hide
+                     where you are — so its chevron is a picture of the state, not
+                     a control: pointed down, quieter, out of the tab order. */
+                  <span className="rail__cv rail__cv--here" data-open="" aria-hidden="true">
+                    <Chevron size={14} />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="rail__cv"
+                    aria-expanded={open}
+                    aria-controls={foldId}
+                    aria-label={`${open ? 'Hide' : 'Show'} ${d.label} pages`}
+                    {...(open ? { 'data-open': '' } : {})}
+                    onClick={() => sub.onToggle(d.key)}
+                  >
+                    <Chevron size={14} />
+                  </button>
+                ))}
+                {folds && sub && (
+                  /* ALWAYS MOUNTED, so the fold can animate both ways. Closed, it
+                     is `inert`: out of the tab order and the accessibility tree,
+                     while the height eases to nothing (`.rail__fold` in app.css). */
+                  <div className="rail__fold" id={foldId} {...(open ? { 'data-open': '' } : { inert: true })}>
+                    <div className="rail__fold-in">
+                      <div className="rail__sub" role="group" aria-label={`${d.label} pages`}>
+                        {groupPages(pages).map((bucket) => (
+                          <div
+                            className="rail__sgrp"
+                            key={bucket.group ?? ''}
+                            {...(bucket.group ? { role: 'group', 'aria-label': bucket.group } : {})}
+                          >
+                            {bucket.group && <p className="rail__sg" aria-hidden="true">{bucket.group}</p>}
+                            {bucket.pages.map((page) => (
+                              <Link
+                                key={page.key}
+                                className="rail__si"
+                                href={page.href}
+                                {...(here && page.key === sub.active ? { 'aria-current': 'page' as const } : {})}
+                              >
+                                {page.label}
+                              </Link>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>

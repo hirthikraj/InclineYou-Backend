@@ -12,6 +12,7 @@ import { Modal, ModalHost } from '@/web-components/ui/Modal';
 import { Select } from '@/web-components/ui/Select';
 import { SwitchRow } from '@/web-components/ui/Switch';
 import { DateField } from '@/web-components/ui/DateField';
+import { newId } from '@/lib/ids';
 
 /**
  * PUT A CHECK-IN ON THE BOARD — three answers and a switch.
@@ -70,7 +71,7 @@ export function ScheduleSheet({
   const idFor = (key: string) => {
     let id = ids.current.get(key);
     if (!id) {
-      id = crypto.randomUUID();
+      id = newId();
       ids.current.set(key, id);
     }
     return id;
