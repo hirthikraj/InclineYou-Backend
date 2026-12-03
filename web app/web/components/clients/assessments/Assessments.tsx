@@ -1,10 +1,10 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import type { AssessmentsData } from '@/lib/assessments/api';
+import type { AssessmentsData, ClientWire } from '@/lib/assessments/api';
 import { markReviewed } from '@/lib/assessments/actions';
 import {
   PAGE_SIZE,
@@ -13,56 +13,39 @@ import {
   refine,
   type Query,
 } from '@/lib/assessments/address';
-import {
-  STATUS_FILTERS,
-  assessmentTag,
-  blockCount,
-  toReview,
-  type AssessmentStatus,
-  type StatusFilter,
-} from '@/lib/assessments/vocab';
-import { DAY_MS, startOfDay } from '@/lib/today/time';
+import { toReview, type AssessmentWire, type StatusFilter } from '@/lib/assessments/vocab';
+import { whatsappUrl } from '@/lib/clients/billing';
 import { TopBar } from '@/components/shell/TopBar';
 import { PageTabs } from '@/components/shell/PageTabs';
 import { Avatar } from '@/web-components/ui/Avatar';
 import { Button } from '@/web-components/ui/Button';
+import { Chip } from '@/web-components/ui/Chip';
 import { EmptyState } from '@/web-components/ui/EmptyState';
-import { Facet } from '@/web-components/ui/Facet';
 import { Message } from '@/web-components/ui/Message';
 import { PageHeader } from '@/web-components/ui/PageHeader';
 import { Pager } from '@/web-components/ui/Pager';
-import { RowMenu } from '@/web-components/ui/RowMenu';
+import { RowMenu, type RowMenuItem } from '@/web-components/ui/RowMenu';
 import { SearchField } from '@/web-components/ui/SearchField';
-import { Table, Row, type Column } from '@/web-components/ui/Table';
-import { DayRule } from '@/web-components/ui/DayRule';
-import { Tag } from '@/web-components/ui/Tag';
+import { Tag, type TagTone } from '@/web-components/ui/Tag';
 import { Checklist, Plus } from './Icons';
 import { ScheduleSheet } from './ScheduleSheet';
 
 /**
  * `/clients/assessments` — WHO OWES ME TWENTY MINUTES AND A TAPE.
  *
- * The second page of the Clients section. `nav.tsx` carries why it is a page of
- * that section rather than a rail row or a tab of the roster; the short version
- * is that it is a second list of the same people asked a different question.
+ * ── A BOARD, THEN A LIST (3 Dec 2026, from the reference) ──────────────────
  *
- * ── THE FILTERS ARE IN THE URL AND THE LIST IS FETCHED WITH THEM ────────────
+ * Unfiltered, the page is a board of the questions a trainer brings to it, in the order they cost somebody: what is
+ * late, what came back and is unread, what is due today, what is booked, and what was reviewed last. Each section is
+ * its own bounded read (`getAssessments`), shows the head of its list, and links to its chip for the rest. A chip is a
+ * filter in the address and one paged list — trap 25: whatever changes which rows come back is a round trip.
  *
- * Every control on the bar changes which rows come back, so every one of them
- * is a search parameter and a server round trip — trap 25's own test. The
- * editor being open, which block inside it is folded and which measurement
- * group is expanded are all state, and none of them is in the address.
+ * ── WHAT IT DOES NOT SAY ────────────────────────────────────────────────────
  *
- * That is also why the counts on the facets come from `grandTotal` rather than
- * from the rows on screen: a chip that says *Missed 2* and then selects three
- * rows is worse than a chip that says nothing, and the rows on screen are one
- * page of a filtered list.
- *
- * ── AND THE SELECTION IS NOT ────────────────────────────────────────────────
- *
- * Ticks live here and are cleared on every page turn and every filter, keyed
- * off the address — `WorkoutTable`'s rule: a tick that outlives the list it was
- * made on names a row nobody can see.
+ * The reference says clients see the trainer's feedback once it is reviewed; the portal shows no review, so this page
+ * says nothing of the kind. *Send reminder* is a `wa.me` link the trainer reviews and sends from their own number, and
+ * there is no *Remind both*: two WhatsApp chats cannot open from one press. Late is amber, never red — red is for
+ * money overdue and for destroying things. A pronoun comes from `client.gender` and nowhere else.
  */
 export function Assessments({ data, query }: { data: AssessmentsData; query: Query }) {
   const router = useRouter();
@@ -81,54 +64,23 @@ export function Assessments({ data, query }: { data: AssessmentsData; query: Que
     });
   };
 
-  const names = useMemo(
-    () => new Map(data.clients.map((c) => [c.id, c.name])),
-    [data.clients],
-  );
+  const people = useMemo(() => new Map(data.clients.map((c) => [c.id, c])), [data.clients]);
 
-  /** Every write to the address goes through here. `refine` puts you on page one. */
   const go = (patch: Partial<Query>) => {
     router.push(assessmentsHref(refine(query, patch)));
   };
 
-  /* The search is a round trip, so it commits on Enter and on blur rather than
-     on every keystroke — a live search here would be one request per letter
-     against a route that also recounts the whole book. The field still narrows
-     nothing until it is committed, and that is the honest reading of a URL that
-     carries `?q=`. */
+  /* Commits on Enter and on blur, never per keystroke: every commit recounts the whole book. */
   const commitSearch = () => {
     if (search.trim() === query.q.trim()) return;
     go({ q: search });
   };
 
-  /* WHAT NEEDS DOING FIRST, ACROSS EVERY PAGE (23 Nov 2026): the list is read with `order=work`, so the server
-     already sends *To take* (oldest owed first) · *To review* · *Reviewed* (newest first) and the pages run
-     through the sections in that order. The split below only draws the rule between sections; it keeps the
-     server's order and never re-sorts, or a page would disagree with the one after it. */
-  /* TWO LISTS, DRAWN AS TWO (21 Nov 2026). They were concatenated into one table, so the dates ran
-     forward (11 Nov → 6 Dec) and then jumped BACK to 9 Nov and ran backwards, halfway down, with nothing
-     to say a second list had started. Each now sits under its own rule — *To take* · *Taken* — the
-     split the client file's Assessments tab already makes. Two `<Table>`s with one column model rather
-     than a spanning row: below 1200 the count columns are hidden, and a `GroupRow`'s span has to equal
-     the VISIBLE column count or `table-layout:fixed` rewrites every track (`GroupRow`'s own warning). */
-  const need = useMemo(
-    () => data.rows.filter((r) => r.state !== 'done'),
-    [data.rows],
-  );
-  /* AND TAKEN IS TWO (23 Nov 2026): what came back still has to be read. *To review* sits above *Reviewed*
-     because it is the half that asks the trainer for something. */
-  const review_ = useMemo(() => data.rows.filter(toReview), [data.rows]);
-  const reviewed = useMemo(
-    () => data.rows.filter((r) => r.state === 'done' && !toReview(r)),
-    [data.rows],
-  );
-  const rows = useMemo(() => [...need, ...review_, ...reviewed], [need, review_, reviewed]);
-  const groups = [
-    { key: 'need', title: 'To take', list: need, order: 'earliest due first' },
-    { key: 'review', title: 'To review', list: review_, order: 'newest first' },
-    { key: 'reviewed', title: 'Reviewed', list: reviewed, order: 'newest first' },
-  ].filter((g) => g.list.length > 0);
-  const split = groups.length > 1;
+  const board = query.status === 'all';
+  const ctx: RowCtx = { people, today: data.today, busy, onReview: review };
+  const filtered = query.q.trim() !== '' || query.clientId !== null;
+  const nothing = board ? data.counts.all === 0 : data.rows.length === 0;
+  const clearAll = () => { setSearch(''); router.push('/clients/assessments'); };
 
   return (
     <>
@@ -138,27 +90,12 @@ export function Assessments({ data, query }: { data: AssessmentsData; query: Que
         <PageHeader
           className="ph--pglist"
           title="Assessments"
-          sub={
-            <>
-              {data.grandTotal} in the book
-            </>
-          }
+          sub={<>Body checks and check-ins across all your clients · {data.grandTotal} in total</>}
           actions={
-            <>
-              {/* ONE PRIMARY, AND IT IS THE ONE THAT PRODUCES A ROW.
-                  The reference this was drawn from puts three verbs up here —
-                  an assistant, *Complete assessment* and *Schedule an
-                  assessment*. The assistant is not a thing this product has.
-                  *Complete* is the trainer filling one in with the client in
-                  front of them, which is a SESSION-side act: it belongs on the
-                  client's own file beside the tape, where `?measure=1` already
-                  opens a sheet, not on the list of everything outstanding. So
-                  the header carries the verb this screen owns. */}
-              <Button variant="primary" onClick={() => setScheduling(true)}>
-                <Plus size={15} />
-                Schedule an assessment
-              </Button>
-            </>
+            <Button variant="primary" onClick={() => setScheduling(true)}>
+              <Plus size={15} />
+              Schedule an assessment
+            </Button>
           }
         >
           <div className="asm__tabs">
@@ -167,270 +104,91 @@ export function Assessments({ data, query }: { data: AssessmentsData; query: Que
               current="list"
               tabs={assessmentsTabs('list', { templates: data.templates.length })}
             />
-            <SearchField
-              className="asm__q"
-              label="Search assessments"
-              placeholder="Search, then press Enter"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onBlur={commitSearch}
-              onKeyDown={(e) => { if (e.key === 'Enter') commitSearch(); }}
-              count={
-                query.q.trim()
-                  ? { shown: rows.length, total: data.grandTotal, noun: 'assessments' }
-                  : undefined
-              }
-            />
           </div>
         </PageHeader>
 
         <div className="asm__body">
           {data.clientsFailed && (
-            <Message tone="warn" style={{ marginBottom: 12 }}>
-              The client list could not be loaded just now, so names and the client filter are unavailable.
-              Everything else here is current; try again in a moment.
+            <Message tone="warn" style={{ margin: '16px 0 0' }}>
+              The client list could not be loaded just now, so names are unavailable. Everything else here is
+              current; try again in a moment.
             </Message>
           )}
           {writeError && (
-            <Message tone="warn" style={{ marginBottom: 12 }}>
+            <Message tone="warn" style={{ margin: '16px 0 0' }}>
               {writeError}
             </Message>
           )}
-          {/* The filtered result, said to a reader who cannot see the table change. */}
-          <p className="vh" role="status">
-            {rows.length} of {data.total} {data.total === 1 ? 'assessment' : 'assessments'}
-          </p>
-          <div className="asm__facets">
-            <div className="facets">
-              <Facet
-                label="Client"
-                single
-                /* THE ONE AXIS WHOSE VALUES ARE PEOPLE. The other two are four
-                   words and two words; this one is the whole roster, and a
-                   trainer opening it is looking for a name they already know.
-                   So it is the only facet with a find field, and the only one
-                   wide enough to hold one. `find` carries the phone, because
-                   the number on a message is often all they have. */
-                width={288}
-                search={{
-                  placeholder: 'Search by name or phone',
-                  empty: 'No client matches your search',
-                  noun: 'clients',
-                }}
-                selected={query.clientId ? [query.clientId] : []}
-                onChange={(next) => go({ clientId: next[0] ?? null })}
-                options={data.clients
-                  .filter((c) => c.status !== 'archived')
-                  .map((c) => ({ value: c.id, label: c.name, find: c.phone ?? undefined }))}
-              />
-              <Facet
-                label="Status"
-                /* SINGLE, with *All* in the list — `StatusFilter` carries both
-                   halves of why. The pill stays OFF on *All*: `Facet` draws
-                   `facet--on` from a non-empty selection, and a filter that
-                   lights up to say it is not filtering is a filter a trainer
-                   learns to ignore. That is also what makes the toggle read
-                   right — picking the value already set clears to *All*, which
-                   is the same answer as picking *All*. */
-                single
-                selected={query.status === 'all' ? [] : [query.status]}
-                onChange={(next) => go({ status: (next[0] as StatusFilter) ?? 'all' })}
-                defaultValue="all"
-                options={STATUS_FILTERS.map((f) => ({ ...f, count: data.counts[f.value] }))}
-              />
-            </div>
-          </div>
 
-          {rows.length === 0 ? (
-            <Empty query={query} onClear={() => { setSearch(''); router.push('/clients/assessments'); }} />
-          ) : (
-            <div className="asm__t">
-              {groups.map((g, gi) => (
-              <div key={g.key} className="asm__grp">
-              {split && (
-                <DayRule
-                  className="dayr--sec asm__rule"
-                  day={g.title}
-                  count={g.list.length}
-                  noun="assessments"
-                />
-              )}
-              <Table
-                caption={
-                  split
-                    ? `${g.title}: ${g.list.length} assessments, ${g.order}`
-                    : `${rows.length} of ${data.total} assessments, the ones to take first`
-                }
-                className={gi > 0 ? 'asm__cont' : undefined}
-                columns={COLUMNS}
+          <Summary data={data} query={query} people={people} />
+
+          <div className="asb__bar">
+            <SearchField
+              className="asb__q"
+              label="Search assessments"
+              placeholder="Search by client"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onBlur={commitSearch}
+              onKeyDown={(e) => { if (e.key === 'Enter') commitSearch(); }}
+            />
+            <nav className="asb__chips" aria-label="Show">
+              {CHIPS.map((c) => {
+                const on = query.status === c.value;
+                return (
+                  <Chip
+                    key={c.value}
+                    className="asb__chip"
+                    href={assessmentsHref({ ...query, status: c.value, page: 0 })}
+                    aria-current={on ? 'page' : undefined}
+                  >
+                    {c.label}
+                    <span className="asb__chipn">{data.counts[c.value]}</span>
+                  </Chip>
+                );
+              })}
+            </nav>
+            {query.clientId && (
+              <Chip
+                className="asb__who"
+                onRemove={() => go({ clientId: null })}
+                removeLabel="Show every client"
               >
-                {g.list.map((r) => {
-                  const client = names.get(r.clientId) ?? 'Unknown client';
-                  const when = new Date(`${r.dueOn}T00:00:00`);
-                  return (
-                    <Row
-                      key={r.id}
-                      cells={[
-                        {
-                          key: 'date',
-                          className: 'asm-c-date',
-                          label: 'Date',
-                          content: (
-                            <span className="asm__d">
-                              <b>{DATE.format(when)}</b>
-                              {r.state !== 'done' && (
-                                <em className="asm__rel">{relative(r.dueOn, data.now)}</em>
-                              )}
-                            </span>
-                          ),
-                        },
-                        {
-                          key: 'client',
-                          className: 'asm-c-who',
-                          label: 'Client',
-                          content: (
-                            <Link className="asm__who asm__who--lk" href={`/clients/${r.clientId}`}>
-                              <Avatar name={client} id={r.clientId} size="sm" />
-                              <b>{client}</b>
-                            </Link>
-                          ),
-                        },
-                        {
-                          key: 'name',
-                          className: 'asm-c-name',
-                          label: 'Assessment',
-                          /* THE ROW'S DOOR, and it is the NAME rather than the
-                             whole row: a `<tr>` cannot be an anchor, and this
-                             row already holds a checkbox and a menu — wrapping
-                             every cell in one would put two targets inside a
-                             third.
+                {people.get(query.clientId)?.name ?? 'One client'}
+              </Chip>
+            )}
+          </div>
+          <p className="vh" role="status">
+            {board ? `${data.counts.all} assessments` : `${data.rows.length} of ${data.total} assessments`}
+          </p>
 
-                             `.asm-open` is the family the Templates tab already
-                             uses for exactly this — *a line of text that is also
-                             the control that opens it* — in its navigating form.
-                             It is also the `auto` track, so it is the one that
-                             ellipsises, and `title` finishes a name the column
-                             could not. */
-                          content: (
-                            <Link
-                              className="asm-open asm-open--name"
-                              href={`/clients/assessments/${r.id}`}
-                              title={r.name}
-                            >
-                              {r.name}
-                            </Link>
-                          ),
-                        },
-                        {
-                          key: 'measurements',
-                          className: 'asm-c-n',
-                          numeric: true,
-                          label: 'Measurements',
-                          content: <Count block={r.measurements} status={r.state} />,
-                        },
-                        {
-                          key: 'questions',
-                          className: 'asm-c-n',
-                          numeric: true,
-                          label: 'Questions',
-                          content: <Count block={r.questions} status={r.state} />,
-                        },
-                        {
-                          key: 'status',
-                          className: 'asm-c-status',
-                          label: 'Status',
-                          content: (
-                            <Tag tone={assessmentTag(r.state, r.sentAt, r.reviewedAt).tone}>
-                              {assessmentTag(r.state, r.sentAt, r.reviewedAt).label}
-                            </Tag>
-                          ),
-                        },
-                        {
-                          key: 'act',
-                          className: 'asm-c-act',
-                          label: '',
-                          content: (
-                            <span className="asm__acts">
-                              {r.state !== 'done' && (
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  href={`/clients/assessments/${r.id}/take`}
-                                >
-                                  Take it
-                                </Button>
-                              )}
-                              {/* THE REVIEW VERB OPENS THE ASSESSMENT, it does not mark it: reviewing is reading,
-                                  and the mark is on the screen where the answers are. The menu keeps a quick
-                                  mark for a trainer who already read it elsewhere. */}
-                              {toReview(r) && (
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  href={`/clients/assessments/${r.id}`}
-                                >
-                                  Review
-                                </Button>
-                              )}
-                              <RowMenu
-                                label={`${client}'s ${r.name}`}
-                                items={[
-                                  {
-                                    key: 'read-it',
-                                    label: 'Open the assessment',
-                                    href: `/clients/assessments/${r.id}`,
-                                  },
-                                  ...(r.state === 'done'
-                                    ? [
-                                        {
-                                          key: 'review',
-                                          label: r.reviewedAt == null ? 'Mark as reviewed' : 'Mark as not reviewed',
-                                          disabled: busy,
-                                          onSelect: () => review(r.id, r.clientId, r.reviewedAt == null),
-                                        },
-                                      ]
-                                    : []),
-                                  {
-                                    key: 'open',
-                                    label: 'Open the client file',
-                                    href: `/clients/${r.clientId}`,
-                                  },
-                                ]}
-                              />
-                            </span>
-                          ),
-                        },
-                      ]}
-                    />
-                  );
-                })}
-              </Table>
-              </div>
-                ))}
-            </div>
+          {nothing ? (
+            <Empty query={query} filtered={filtered} onClear={clearAll} />
+          ) : board ? (
+            <Board data={data} query={query} ctx={ctx} />
+          ) : (
+            <Section
+              title={FILTER_TITLE[query.status]}
+              count={data.total}
+              sub={FILTER_SUB[query.status]}
+            >
+              {data.rows.map((r) => <AsmRow key={r.id} r={r} ctx={ctx} />)}
+            </Section>
           )}
 
-          {/* THE PHONE'S PAGER, AT THE END OF THE LIST (21 Nov 2026, asked for). Under 900px the foot
-              already pins *Schedule an assessment*; pinning the pager under it as well stacked two bars
-              (~110px) over the tab bar on every scroll position, for a control only wanted once the list
-              has been read. So on a phone it scrolls in after the last row, and only the verb is sticky.
-              Two instances, one hidden at each width — the shell's own arrangement — so each is a plain
-              `Pager` and neither branches on a measured width. */}
-          <Pager
-            className="asm__pgin"
-            page={query.page}
-            size={PAGE_SIZE}
-            total={data.total}
-            href={(p) => assessmentsHref({ ...query, page: p })}
-            label="Assessment list pages"
-            noun="assessments"
-          />
+          {!board && (
+            <Pager
+              className="asm__pgin"
+              page={query.page}
+              size={PAGE_SIZE}
+              total={data.total}
+              href={(p) => assessmentsHref({ ...query, page: p })}
+              label="Assessment list pages"
+              noun="assessments"
+            />
+          )}
         </div>
 
-        {/* THE PHONE'S PRIMARY, AT THE FOOT (21 Nov 2026) — the pinned bar `/programs/workouts` and the
-            exercise library draw, where a thumb already is. Under 900px the header's copy is hidden
-            (`.asm .ph__acts`), so the verb is drawn once at each width; on a phone it was a lime block
-            squeezed beside *50 in the book*, the one control on the screen above the tabs. */}
         <div className="pg__shelffoot asm__newfoot">
           <Button variant="secondary" size="lg" wide onClick={() => setScheduling(true)}>
             <Plus size={15} />
@@ -438,18 +196,17 @@ export function Assessments({ data, query }: { data: AssessmentsData; query: Que
           </Button>
         </div>
 
-        {/* PINNED TO THE FOOT, not scrolling with the rows — `Pager`'s own rule
-            on `/programs/workouts`: a control reached by scrolling past
-            everything it exists to save you scrolling past is not a control. */}
-        <Pager
-          className="asm__foot"
-          page={query.page}
-          size={PAGE_SIZE}
-          total={data.total}
-          href={(p) => assessmentsHref({ ...query, page: p })}
-          label="Assessment list pages"
-          noun="assessments"
-        />
+        {!board && (
+          <Pager
+            className="asm__foot"
+            page={query.page}
+            size={PAGE_SIZE}
+            total={data.total}
+            href={(p) => assessmentsHref({ ...query, page: p })}
+            label="Assessment list pages"
+            noun="assessments"
+          />
+        )}
       </main>
 
       {scheduling && (
@@ -466,54 +223,400 @@ export function Assessments({ data, query }: { data: AssessmentsData; query: Que
   );
 }
 
-/* ─────────────────────────────────────────────────────────────── the cells ── */
+/* ─────────────────────────────────────────────────────────── the vocabulary ── */
 
-/* The status words are `assessmentTag` in lib/assessments/vocab.ts, shared with the client file: a gone-by
-   assessment the trainer takes is *Not taken* in neutral ink; one SENT and not back by its date is
-   *Late · with client* in amber, the one state that asks the trainer to chase somebody. */
+/** The chips, in the board's order. *Taken* and *To take* stay valid addresses; they are simply not offered. */
+const CHIPS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'missed', label: 'Late' },
+  { value: 'review', label: 'To review' },
+  { value: 'today', label: 'Due today' },
+  { value: 'incoming', label: 'Booked' },
+  { value: 'reviewed', label: 'Reviewed' },
+];
 
-/** *Today*, *5 days ago* — against the server's instant, never `Date.now()` in a render. */
-function relative(dueOn: string, now: number): string {
-  const d = Math.round((Date.parse(`${dueOn}T00:00:00`) - startOfDay(now)) / DAY_MS);
-  if (d === 0) return 'Today';
-  if (d === 1) return 'Tomorrow';
-  if (d === -1) return 'Yesterday';
-  return d > 0 ? `in ${d} days` : `${-d} days ago`;
+const FILTER_TITLE: Record<StatusFilter, string> = {
+  all: 'Assessments',
+  missed: 'Late',
+  review: 'Waiting for your review',
+  today: 'Due today',
+  incoming: 'Booked',
+  reviewed: 'Reviewed',
+  done: 'Taken',
+};
+
+const FILTER_SUB: Record<StatusFilter, string | undefined> = {
+  all: undefined,
+  missed: 'Past their date and not filled in. Remind them on WhatsApp, or take it with them in their next session.',
+  review: 'Read what came back, then mark it reviewed. Newest first.',
+  today: undefined,
+  incoming: 'Soonest first.',
+  reviewed: 'Newest first.',
+  done: 'Newest first.',
+};
+
+const DAY = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
+const DAY_MS_ = 86_400_000;
+
+function dayOf(iso: string): Date {
+  return new Date(`${iso}T00:00:00`);
 }
 
-const DATE = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+/** Whole days from `a` to `b`, both `yyyy-MM-dd`. */
+function daysBetween(a: string, b: string): number {
+  return Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10))
+    - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / DAY_MS_);
+}
 
-/**
- * `12 / 15`, `3`, or nothing at all.
- *
- * The three states are `blockCount`'s and the argument is there: a block that
- * was never asked for answers `null` rather than a zero, because *0 / 11* is a
- * client who answered nothing and a template with its questions off is not a
- * client who did anything.
- */
-function Count({
-  block,
-  status,
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function firstName(c: ClientWire | undefined): string {
+  return (c?.name ?? 'The client').split(/\s+/)[0];
+}
+
+/** The day a row is filed under — its due date, which is also the server's order, so a list never reads out of order. */
+function rowDay(r: AssessmentWire): string {
+  return r.dueOn;
+}
+
+function lateDays(r: AssessmentWire, today: string): number {
+  return Math.max(1, daysBetween(r.dueOn, today));
+}
+
+/* ──────────────────────────────────────────────────────────── the summary ── */
+
+function Summary({
+  data,
+  query,
+  people,
 }: {
-  block: { got: number; asked: number };
-  status: AssessmentStatus;
+  data: AssessmentsData;
+  query: Query;
+  people: Map<string, ClientWire>;
 }) {
-  const count = blockCount(block, status);
-  if (!count) return <span className="asm__n asm__n--none">—</span>;
+  const { counts, board, today } = data;
+  const late = board.late.slice(0, 2)
+    .map((r) => `${firstName(people.get(r.clientId))} ${plural(lateDays(r, today), 'day')}`)
+    .join(' · ');
+  const oldest = board.review.length > 0 && board.review.length >= counts.review
+    ? board.review[board.review.length - 1]
+    : null;
+  const after = counts.incoming - counts.today;
+  const href = (status: StatusFilter) => assessmentsHref({ ...query, status, page: 0 });
+
   return (
-    <span className={count.short ? 'asm__n asm__n--short' : 'asm__n'}>{count.text}</span>
+    <ul className="asb__stats" aria-label="At a glance">
+      <Stat
+        href={href('missed')}
+        tone={counts.missed > 0 ? 'warn' : undefined}
+        label="Late"
+        value={counts.missed}
+        detail={counts.missed === 0 ? 'Nothing is late' : late}
+      />
+      <Stat
+        href={href('review')}
+        label="To review"
+        value={counts.review}
+        detail={
+          counts.review === 0
+            ? 'All read'
+            : oldest
+              ? `Oldest from ${DAY.format(dayOf(rowDay(oldest)))}`
+              : 'Newest first in the list'
+        }
+      />
+      <Stat
+        href={href('incoming')}
+        label="Coming up"
+        value={counts.incoming}
+        detail={
+          counts.incoming === 0
+            ? 'Nothing booked'
+            : counts.today > 0
+              ? `${counts.today} due today · ${after} booked after today`
+              : board.coming[0]
+                ? `Next on ${DAY.format(dayOf(board.coming[0].dueOn))} · ${after} booked`
+                : `${after} booked`
+        }
+      />
+    </ul>
   );
 }
 
-const COLUMNS: Column[] = [
-  { key: 'date', label: 'Date', className: 'asm-c-date' },
-  { key: 'client', label: 'Client', className: 'asm-c-who' },
-  { key: 'name', label: 'Assessment', className: 'asm-c-name' },
-  { key: 'measurements', label: 'Measurements', numeric: true, className: 'asm-c-n' },
-  { key: 'questions', label: 'Questions', numeric: true, className: 'asm-c-n' },
-  { key: 'status', label: 'Status', className: 'asm-c-status' },
-  { key: 'act', bare: true, label: <span className="vh">Actions</span>, className: 'asm-c-act' },
-];
+function Stat({
+  href,
+  tone,
+  label,
+  value,
+  detail,
+}: {
+  href: string;
+  tone?: 'warn';
+  label: string;
+  value: number;
+  detail: string;
+}) {
+  return (
+    <li>
+      <Link className={`asb__stat${tone ? ` asb__stat--${tone}` : ''}`} href={href}>
+        <span className="asb__sl">{label}</span>
+        <b className="asb__sv">{value}</b>
+        <span className="asb__sd">{detail}</span>
+      </Link>
+    </li>
+  );
+}
+
+/* ────────────────────────────────────────────────────────────── the board ── */
+
+/** How many rows each section shows before *See all*. */
+const HEAD = { late: 5, review: 7, today: 10, coming: 6, reviewed: 5 };
+
+function Board({ data, query, ctx }: { data: AssessmentsData; query: Query; ctx: RowCtx }) {
+  const { board, counts } = data;
+  const more = (status: StatusFilter, total: number, shown: number, noun: string) =>
+    total > shown ? (
+      <Link className="asb__more" href={assessmentsHref({ ...query, status, page: 0 })}>
+        See all {total} {noun}
+      </Link>
+    ) : null;
+  const coming = counts.incoming - counts.today;
+
+  return (
+    <div className="asb__board">
+      {counts.missed > 0 && (
+        <Section
+          title="Late"
+          count={counts.missed}
+          sub="Not filled in or not taken by their date. Remind them on WhatsApp, or take it with them in their next session."
+          foot={more('missed', counts.missed, Math.min(HEAD.late, board.late.length), 'late')}
+        >
+          {board.late.slice(0, HEAD.late).map((r) => <AsmRow key={r.id} r={r} ctx={ctx} />)}
+        </Section>
+      )}
+      {counts.review > 0 && (
+        <Section
+          title="Waiting for your review"
+          count={`${counts.review} left`}
+          sub="Read what came back, then mark it reviewed."
+          foot={more('review', counts.review, Math.min(HEAD.review, board.review.length), 'to review')}
+        >
+          {board.review.slice(0, HEAD.review).map((r) => <AsmRow key={r.id} r={r} ctx={ctx} />)}
+        </Section>
+      )}
+      {counts.today > 0 && (
+        <Section
+          title="Due today"
+          count={counts.today}
+          foot={more('today', counts.today, Math.min(HEAD.today, board.today.length), 'due today')}
+        >
+          {board.today.slice(0, HEAD.today).map((r) => <AsmRow key={r.id} r={r} ctx={ctx} />)}
+        </Section>
+      )}
+      {coming > 0 && (
+        <Section
+          title="Coming up"
+          count={coming}
+          sub="Soonest first."
+          foot={more('incoming', counts.incoming, Math.min(HEAD.coming, board.coming.length), 'booked')}
+        >
+          {board.coming.slice(0, HEAD.coming).map((r) => <AsmRow key={r.id} r={r} ctx={ctx} />)}
+        </Section>
+      )}
+      {counts.reviewed > 0 && (
+        <Section
+          title="Recently reviewed"
+          count={counts.reviewed}
+          foot={more('reviewed', counts.reviewed, Math.min(HEAD.reviewed, board.reviewed.length), 'reviewed')}
+        >
+          {board.reviewed.slice(0, HEAD.reviewed).map((r) => <AsmRow key={r.id} r={r} ctx={ctx} />)}
+        </Section>
+      )}
+    </div>
+  );
+}
+
+function Section({
+  title,
+  count,
+  sub,
+  foot,
+  children,
+}: {
+  title: string;
+  count: number | string;
+  sub?: string;
+  foot?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="asb__sec" aria-label={title}>
+      <header className="asb__sh">
+        <h3>{title}</h3>
+        <span className="asb__sc">{count}</span>
+        {sub && <p>{sub}</p>}
+      </header>
+      <div className="asb__card">
+        <ul className="asb__rows">{children}</ul>
+        {foot && <div className="asb__sf">{foot}</div>}
+      </div>
+    </section>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────────── a row ── */
+
+interface RowCtx {
+  people: Map<string, ClientWire>;
+  today: string;
+  busy: boolean;
+  onReview: (id: string, clientId: string, reviewed: boolean) => void;
+}
+
+/** What a row says about where it stands: the tag, the line beside it, and the date's second line. */
+function standing(r: AssessmentWire, c: ClientWire | undefined, today: string): {
+  tag: string;
+  tone: TagTone;
+  note: string;
+  when: string;
+  whenTone?: 'warn' | 'acc';
+} {
+  const first = firstName(c);
+  const sent = r.sentAt != null;
+  if (r.state === 'missed') {
+    const n = lateDays(r, today);
+    return {
+      tag: 'Late',
+      tone: 'warn',
+      note: sent ? `${first} hasn’t filled it in` : 'Not taken in a session',
+      when: `${plural(n, 'day')} late`,
+      whenTone: 'warn',
+    };
+  }
+  if (r.state === 'booked') {
+    const d = daysBetween(today, r.dueOn);
+    return {
+      tag: sent ? 'With client' : 'Booked',
+      tone: sent ? 'info' : 'neutral',
+      note: sent ? `Sent to ${first} to fill in` : 'In a session with you',
+      when: d <= 0 ? 'Due today' : d === 1 ? 'Tomorrow' : `In ${d} days`,
+      whenTone: d <= 0 ? 'acc' : undefined,
+    };
+  }
+  const back = rowDay(r);
+  const ago = daysBetween(back, today);
+  const when = ago <= 0 ? 'Today' : ago === 1 ? 'Yesterday' : `${ago} days ago`;
+  if (toReview(r)) {
+    return { tag: 'To review', tone: 'warn', note: sent ? `Filled in by ${first}` : 'Taken in a session', when };
+  }
+  return {
+    tag: 'Reviewed',
+    tone: 'ok',
+    note: r.reviewedAt != null ? `Reviewed ${DAY.format(new Date(r.reviewedAt))}` : 'Reviewed',
+    when,
+  };
+}
+
+/** `6 measurements · 1 question` while it is asked; what came back once it is done. */
+function contents(r: AssessmentWire): string {
+  const done = r.state === 'done';
+  const m = done ? r.measurements.got : r.measurements.asked;
+  const q = done ? r.questions.got : r.questions.asked;
+  return [
+    m > 0 ? plural(m, 'measurement') : null,
+    q > 0 ? plural(q, done ? 'answer' : 'question') : null,
+  ].filter(Boolean).join(' · ');
+}
+
+/** *Take it with her* when the client said who they are; *Take it now* otherwise. */
+function takeLabel(c: ClientWire | undefined, sent: boolean): string {
+  if (!sent) return 'Take it now';
+  if (c?.gender === 'female') return 'Take it with her';
+  if (c?.gender === 'male') return 'Take it with him';
+  return 'Take it now';
+}
+
+function reminderText(r: AssessmentWire, c: ClientWire | undefined, today: string): string {
+  const due = r.dueOn === today ? 'it’s due today' : r.dueOn < today ? `it was due on ${DAY.format(dayOf(r.dueOn))}` : `it’s due on ${DAY.format(dayOf(r.dueOn))}`;
+  return `Hi ${firstName(c)}, a quick reminder to fill in your ${r.name} — ${due}. You’ll find it under Assessments in your client portal. Thank you!`;
+}
+
+function AsmRow({ r, ctx }: { r: AssessmentWire; ctx: RowCtx }) {
+  const c = ctx.people.get(r.clientId);
+  const name = c?.name ?? 'Unknown client';
+  const s = standing(r, c, ctx.today);
+  const open = `/clients/assessments/${r.id}`;
+  const take = `/clients/assessments/${r.id}/take`;
+  const sent = r.sentAt != null;
+  const remind = r.state !== 'done' && sent ? whatsappUrl(c?.phone, reminderText(r, c, ctx.today)) : null;
+
+  /* ONE VERB PER ROW, the one its section asks for; the rest are in the menu. */
+  let verb: ReactNode;
+  if (r.state === 'missed' && remind) {
+    verb = (
+      <Button variant="secondary" size="sm" href={remind} target="_blank" rel="noopener noreferrer">
+        Send reminder
+      </Button>
+    );
+  } else if (r.state !== 'done') {
+    verb = <Button variant="secondary" size="sm" href={take}>{takeLabel(c, sent)}</Button>;
+  } else if (toReview(r)) {
+    verb = <Button variant="secondary" size="sm" href={open}>Review</Button>;
+  } else {
+    verb = <Button variant="secondary" size="sm" href={open}>Open</Button>;
+  }
+
+  const items: RowMenuItem[] = [
+    { key: 'open', label: 'Open the assessment', href: open },
+    ...(r.state === 'missed' && remind
+      ? [{ key: 'take', label: takeLabel(c, sent), href: take }]
+      : []),
+    ...(r.state === 'booked' && remind
+      ? [{ key: 'remind', label: 'Send a reminder on WhatsApp', onSelect: () => { window.open(remind, '_blank', 'noopener'); } }]
+      : []),
+    ...(r.state === 'done'
+      ? [{
+          key: 'review',
+          label: r.reviewedAt == null ? 'Mark as reviewed' : 'Mark as not reviewed',
+          disabled: ctx.busy,
+          onSelect: () => ctx.onReview(r.id, r.clientId, r.reviewedAt == null),
+        }]
+      : []),
+    { key: 'client', label: 'Open the client file', href: `/clients/${r.clientId}` },
+  ];
+
+  const what = contents(r);
+  return (
+    <li className="asb__row">
+      <span className="asb__date">
+        <b>{DAY.format(dayOf(rowDay(r)))}</b>
+        <em className={s.whenTone ? `asb__when asb__when--${s.whenTone}` : 'asb__when'}>{s.when}</em>
+      </span>
+      <Link className="asb__who" href={open} title={`${name} · ${r.name}`}>
+        <Avatar name={name} id={r.clientId} size="sm" />
+        <span className="asb__wt">
+          <b>{name}</b>
+          <span className="asb__dm">{r.name}{what ? ` · ${what}` : ''}</span>
+          {/* THE PHONE'S LINE: no date column there, so the date rides with the name of the assessment. */}
+          <span className="asb__pm">
+            {r.name} · {DAY.format(dayOf(rowDay(r)))} ·{' '}
+            <em className={s.whenTone ? `asb__when asb__when--${s.whenTone}` : 'asb__when'}>{s.when}</em>
+          </span>
+        </span>
+      </Link>
+      <span className="asb__st">
+        <Tag tone={s.tone}>{s.tag}</Tag>
+        <span className="asb__note">{s.note}</span>
+      </span>
+      <span className="asb__act">{verb}</span>
+      <RowMenu label={`More for ${name}’s ${r.name}`} items={items} />
+    </li>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────── the empties ── */
 
 /**
  * THREE EMPTY STATES, AND ONLY ONE OF THEM IS *nothing here yet*.
@@ -525,9 +628,8 @@ const COLUMNS: Column[] = [
  * last month, and `Pager` draws nothing at all when there is one page, so
  * without it the trainer gets a blank pane and no control to leave it.
  */
-function Empty({ query, onClear }: { query: Query; onClear: () => void }) {
-  const filtered =
-    query.status !== 'all' || query.clientId !== null || query.q.trim() !== '';
+function Empty({ query, filtered: scoped, onClear }: { query: Query; filtered: boolean; onClear: () => void }) {
+  const filtered = query.status !== 'all' || scoped;
 
   if (query.page > 0) {
     return (

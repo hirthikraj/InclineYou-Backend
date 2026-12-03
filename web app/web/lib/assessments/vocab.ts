@@ -194,7 +194,7 @@ export const STATUS_ORDER: AssessmentStatus[] = ['missed', 'booked', 'done'];
  * ones*. An explicit *All* then costs nothing and buys the row a trainer looks
  * for first, rather than making them find *Clear status* at the foot of a menu.
  */
-export type StatusFilter = 'all' | 'incoming' | 'missed' | 'done' | 'review' | 'reviewed';
+export type StatusFilter = 'all' | 'incoming' | 'today' | 'missed' | 'done' | 'review' | 'reviewed';
 
 /**
  * The order the facet draws them: everything, then the life of an assessment —
@@ -205,6 +205,7 @@ export type StatusFilter = 'all' | 'incoming' | 'missed' | 'done' | 'review' | '
 export const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'incoming', label: 'To take' },
+  { value: 'today', label: 'Due today' },
   { value: 'missed', label: 'Not taken' },
   { value: 'done', label: 'Taken' },
   { value: 'review', label: 'To review' },
@@ -216,21 +217,25 @@ export const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
  * down, read by the address on the way out and the wire on the way in.
  * `reviewed` is the list's `?reviewed=` (absent = either).
  */
-export const WIRE_FOR: Record<StatusFilter, { states: AssessmentStatus[]; reviewed?: boolean }> = {
+export const WIRE_FOR: Record<StatusFilter, { states: AssessmentStatus[]; reviewed?: boolean; dueToday?: boolean }> = {
   all: { states: [] },
   incoming: { states: ['booked'] },
+  /* DUE TODAY (3 Dec 2026) is booked and due on or before today — and a booked one due before today is already
+     `missed` (the state is derived), so `dueBy=today` on `booked` is exactly today's. */
+  today: { states: ['booked'], dueToday: true },
   missed: { states: ['missed'] },
   done: { states: ['done'] },
   review: { states: ['done'], reviewed: false },
   reviewed: { states: ['done'], reviewed: true },
 };
 
-/** `state=…&reviewed=…` for one filter, without the leading `&`. Empty for *All*. */
-export function wireQuery(f: StatusFilter): string {
+/** `state=…&reviewed=…` for one filter, without the leading `&`. Empty for *All*. `today` is `yyyy-MM-dd`, read by *Due today*. */
+export function wireQuery(f: StatusFilter, today?: string): string {
   const w = WIRE_FOR[f];
   const p = new URLSearchParams();
   if (w.states.length > 0) p.set('state', w.states.join(','));
   if (w.reviewed !== undefined) p.set('reviewed', String(w.reviewed));
+  if (w.dueToday && today) p.set('dueBy', today);
   return p.toString();
 }
 

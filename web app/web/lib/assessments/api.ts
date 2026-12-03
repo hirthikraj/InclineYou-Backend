@@ -18,6 +18,8 @@ export interface ClientWire {
   phone: string | null;
   status: string;
   membershipStatus?: string | null;
+  /** V43: female · male · other · prefer_not_to_say, or null. The only source of a pronoun — never the name. */
+  gender?: string | null;
   deliveryMode?: string | null;
   metadata?: Record<string, unknown> | null;
   weeklySchedule?: Array<{ templateDay: number; weekday: number; time: string }> | null;
@@ -107,11 +109,31 @@ export interface AssessmentsData {
   /** The roster read FAILED: names and the picker are unavailable, and the page says so. */
   clientsFailed: boolean;
   /** The whole book by what the trainer filters on — the Status options' counts. */
-  counts: Record<'all' | 'done' | 'missed' | 'incoming' | 'review' | 'reviewed', number>;
+  counts: Record<'all' | 'done' | 'missed' | 'incoming' | 'today' | 'review' | 'reviewed', number>;
+  /** The sections the unfiltered view draws (a filtered one draws one paged list, and reads these for the summary). */
+  board: Board;
+  /** `yyyy-MM-dd` in the workspace's zone — what *Due today* and *in 3 days* are counted from. */
+  today: string;
   now: number;
 }
 
-function listPath(q: Query): string {
+/**
+ * THE UNFILTERED VIEW IS A BOARD, NOT A PAGE (3 Dec 2026). Each section is its own read, bounded, in the order its
+ * question wants: late oldest owed first, to review newest first, coming up soonest first. A section shows the head
+ * of its list and links to its filter for the rest, which IS paged — so no section is ever a page boundary's guess.
+ */
+export interface Board {
+  late: AssessmentWire[];
+  review: AssessmentWire[];
+  today: AssessmentWire[];
+  coming: AssessmentWire[];
+  reviewed: AssessmentWire[];
+}
+
+/** How many of a section the board reads: enough to name the oldest late and the oldest to review in most books. */
+const BOARD_READ = 50;
+
+function listPath(q: Query, today: string): string {
   const p = new URLSearchParams();
   /* THE COLLAPSE IS UNDONE HERE, and only here. The address carries the
      trainer's question — *incoming* — and the wire takes the stored states it
@@ -119,7 +141,7 @@ function listPath(q: Query): string {
      that mapping; a second one in the route handler is how a filter chip comes
      to disagree with the rows it selects. `state`, not `status` — the value is
      derived, not a column (1.1). */
-  for (const [k, v] of new URLSearchParams(wireQuery(q.status))) p.set(k, v);
+  for (const [k, v] of new URLSearchParams(wireQuery(q.status, today))) p.set(k, v);
   if (q.clientId) p.set('clientId', q.clientId);
   if (q.q.trim()) p.set('q', q.q.trim());
   /* WORK ORDER (23 Nov 2026): the server pages *To take* (oldest owed first) · *To review* · *Reviewed* (newest
@@ -144,8 +166,8 @@ function listPath(q: Query): string {
  * the end used to stop on the final page and return its rows under a later page's
  * number, which hid the *past the end* state `Assessments.tsx` draws for it.
  */
-async function pageOf(q: Query): Promise<Page> {
-  const base = listPath(q);
+async function pageOf(q: Query, today: string): Promise<Page> {
+  const base = listPath(q, today);
   let page = await request<Page>(`${base}&includeTotal=true`);
   const totals = { total: page.total ?? 0, grandTotal: page.grandTotal ?? 0 };
   let walked = 0;
@@ -168,14 +190,34 @@ async function pageOf(q: Query): Promise<Page> {
  * from the other end.
  */
 export async function getAssessments(q: Query): Promise<AssessmentsData> {
+  const now = Date.now();
+  const today = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  /* The search and the client narrow every count and every section, so the chips always add up to what the board
+     and the lists below them hold. */
+  const scope = (() => {
+    const p = new URLSearchParams();
+    if (q.clientId) p.set('clientId', q.clientId);
+    if (q.q.trim()) p.set('q', q.q.trim());
+    const t = p.toString();
+    return t ? `&${t}` : '';
+  })();
   const countOf = async (filter: string) =>
-    (await lenient<Page>(`/v1/assessments?limit=1&includeTotal=true${filter ? `&${filter}` : ''}`, {
+    (await lenient<Page>(`/v1/assessments?limit=1&includeTotal=true${filter ? `&${filter}` : ''}${scope}`, {
       items: [],
       nextCursor: null,
       total: 0,
     })).total ?? 0;
-  const [page, all, templates, catalog, clients, nDone, nMissed, nIncoming, nReview, nReviewed] = await Promise.all([
-    pageOf(q),
+  const board = q.status === 'all';
+  /* The sections are read on a filtered view too: the summary cards over the list name the oldest late and the
+     oldest to review whichever list is below them. */
+  const section = (f: Parameters<typeof wireQuery>[0], limit: number) =>
+    request<Page>(`/v1/assessments?${wireQuery(f, today)}&order=work&limit=${limit}${scope}`).then((p) => p.items);
+  const [
+    page, all, templates, catalog, clients,
+    nDone, nMissed, nIncoming, nToday, nReview, nReviewed,
+    late, review, dueToday, coming, reviewed, nAll,
+  ] = await Promise.all([
+    board ? Promise.resolve<Page>({ items: [], nextCursor: null, total: 0 }) : pageOf(q, today),
     lenient<Page>('/v1/assessments?limit=1&includeTotal=true', { items: [], nextCursor: null, total: 0 }),
     lenient<Shelf>('/v1/assessment-templates', { items: [] }),
     lenient<CatalogWire | null>('/v1/assessment-catalog', null),
@@ -183,27 +225,37 @@ export async function getAssessments(q: Query): Promise<AssessmentsData> {
     countOf(wireQuery('done')),
     countOf(wireQuery('missed')),
     countOf(wireQuery('incoming')),
+    countOf(wireQuery('today', today)),
     countOf(wireQuery('review')),
     countOf(wireQuery('reviewed')),
+    section('missed', BOARD_READ),
+    section('review', BOARD_READ),
+    section('today', 20),
+    section('incoming', 20),
+    section('reviewed', 5),
+    countOf(''),
   ]);
 
   return {
     rows: page.items,
-    total: page.total ?? 0,
+    total: board ? nAll : page.total ?? 0,
     grandTotal: all.total ?? 0,
     templates: templates.items,
     catalog,
     clients: clients ?? [],
     clientsFailed: clients === null,
     counts: {
-      all: all.total ?? 0,
+      all: nAll,
       done: nDone,
       missed: nMissed,
       incoming: nIncoming,
+      today: nToday,
       review: nReview,
       reviewed: nReviewed,
     },
-    now: Date.now(),
+    board: { late, review, today: dueToday, coming: coming.filter((r) => r.dueOn > today), reviewed },
+    today,
+    now,
   };
 }
 

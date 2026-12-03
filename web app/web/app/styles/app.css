@@ -32096,3 +32096,119 @@ button.cfpg__nm:focus-visible{outline:2px solid var(--tx-accent);outline-offset:
   .cfbd__l{white-space:normal;line-height:1.3}
   .cfbd__d{display:block}
 }
+
+/* ── THE ASSESSMENTS BOARD · 3 Dec 2026 ──────────────────────────────────────
+   `/clients/assessments` from the reference: three figures, a search and the chips, then one card per question —
+   Late · Waiting for your review · Due today · Coming up · Recently reviewed. Late is amber, never red: red is money
+   overdue and destroying things. A row is a five-track grid — date · who · standing · verb · menu — that folds to
+   two lines on a phone. */
+.asb__stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 0;padding:0;list-style:none}
+.asb__stat{display:flex;flex-direction:column;gap:2px;height:100%;padding:12px 16px 13px;border:1px solid var(--tx-line);
+  border-radius:var(--tx-r3,12px);background:var(--tx-surface);color:inherit;text-decoration:none;
+  transition:border-color var(--tx-t-fast,120ms) var(--tx-ease,ease)}
+.asb__stat:hover{border-color:var(--tx-line-strong)}
+.asb__stat:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+.asb__stat--warn{background:var(--tx-warn-soft);border-color:color-mix(in srgb,var(--tx-warn) 28%,transparent)}
+.asb__sl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-3)}
+.asb__stat--warn .asb__sl,.asb__stat--warn .asb__sv{color:var(--tx-warn)}
+.asb__sv{font-size:26px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;color:var(--tx-ink)}
+.asb__sd{font-size:12px;line-height:1.4;color:var(--tx-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.asb__bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:16px 0 14px}
+.asb__q{flex:0 0 auto;width:260px}
+.asb__chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.asb__chip{gap:6px}
+.asb__chipn{font-variant-numeric:tabular-nums;color:var(--tx-ink-3);font-weight:600}
+.asb__chip[aria-current="page"]{background:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-ink-inverse)}
+.asb__chip[aria-current="page"] .asb__chipn{color:inherit;opacity:.72}
+
+.asb__board{display:flex;flex-direction:column;gap:14px}
+.asb__sec{border:1px solid var(--tx-line);border-radius:var(--tx-r3,12px);background:var(--tx-surface);overflow:hidden}
+.asb__sh{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:13px 16px 12px}
+.asb__sh h3{margin:0;font-size:14px;line-height:1.3;font-weight:700;color:var(--tx-ink)}
+.asb__sc{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--tx-ink-3)}
+.asb__sh p{flex:1 1 280px;margin:0;font-size:12px;line-height:1.45;color:var(--tx-ink-3);text-wrap:pretty}
+.asb__rows{margin:0;padding:0;list-style:none}
+.asb__row{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,290px) 136px 32px;align-items:center;
+  gap:14px;padding:11px 12px 11px 16px;border-top:1px solid var(--tx-line)}
+.asb__date{display:flex;flex-direction:column;gap:1px;min-width:0}
+.asb__date b{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--tx-ink)}
+.asb__when{font-style:normal;font-size:12px;color:var(--tx-ink-3);white-space:nowrap}
+.asb__when--warn{color:var(--tx-warn);font-weight:600}
+.asb__when--acc{color:var(--tx-ink);font-weight:600}
+.asb__who{display:flex;align-items:center;gap:10px;min-width:0;color:inherit;text-decoration:none;border-radius:8px}
+.asb__who:hover b{text-decoration:underline;text-underline-offset:2px}
+.asb__who:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+.asb__wt{display:flex;flex-direction:column;min-width:0}
+.asb__wt b{font-size:13.5px;font-weight:650;color:var(--tx-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asb__pm{display:none}
+.asb__wt span{font-size:12px;color:var(--tx-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asb__st{display:flex;align-items:center;gap:8px;min-width:0}
+.asb__st .tag{flex:0 0 auto}
+.asb__note{min-width:0;font-size:12px;color:var(--tx-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asb__act{display:flex;justify-content:flex-end}
+.asb__sf{display:flex;justify-content:center;padding:10px 16px;border-top:1px solid var(--tx-line);background:var(--tx-surface-2)}
+.asb__more{font-size:12.5px;font-weight:600;color:var(--tx-ink-3);text-decoration:none;
+  transition:color var(--tx-t-fast,120ms) var(--tx-ease,ease)}
+.asb__more:hover{color:var(--tx-ink-2);text-decoration:underline;text-underline-offset:2px}
+.asm .asb__sec + .pager,.asm .asm__pgin{margin-top:12px}
+
+@media (max-width:1100px){
+  .asb__row{grid-template-columns:88px minmax(0,1fr) minmax(0,200px) auto 32px}
+}
+@media (max-width:900px){
+  .asb__row{grid-template-columns:minmax(0,1fr) auto 32px;grid-template-areas:"who act menu" "date st st";gap:8px 10px}
+  .asb__who{grid-area:who}
+  .asb__act{grid-area:act}
+  .asb__row > .rowmenu,.asb__row > :last-child{grid-area:menu}
+  .asb__date{grid-area:date;flex-direction:row;align-items:baseline;gap:6px;padding-left:38px}
+  .asb__st{grid-area:st;justify-content:flex-end}
+}
+@media (max-width:620px){
+  /* THE PHONE, from its own reference: three figures in a row, the chips scroll, each section's heading sits above
+     its card in small capitals, and a row is avatar · name and tag · one line of what and when · the note · a
+     full-width verb. The ⋯ stays beside the tag, because mark reviewed and open the file live there. */
+  .asb__stats{gap:8px;margin-top:14px}
+  .asb__stat{padding:10px 12px 11px;gap:4px}
+  .asb__sl{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .asb__sv{font-size:22px}
+  .asb__sd{display:none}
+  .asb__bar{flex-direction:column;align-items:stretch;gap:10px;padding:14px 0 16px}
+  .asb__q{width:100%}
+  .asb__chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:0 16px 2px;scrollbar-width:none}
+  .asb__chips::-webkit-scrollbar{display:none}
+  .asb__chip{flex:0 0 auto}
+
+  .asb__board{gap:20px}
+  .asb__sec{border:0;background:none;overflow:visible;border-radius:0}
+  .asb__sh{padding:0 2px 8px;gap:2px 6px}
+  .asb__sh h3{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--tx-ink-2)}
+  .asb__sc{font-size:12px;color:var(--tx-ink-3)}
+  .asb__sc::before{content:"· "}
+  .asb__sh p{display:none}
+  .asb__card{border:1px solid var(--tx-line);border-radius:var(--tx-r3,12px);background:var(--tx-surface);overflow:hidden}
+
+  .asb__row{grid-template-columns:minmax(0,1fr) auto 28px;grid-template-areas:"who tag menu" "note note note" "act act act";
+    grid-template-rows:auto auto auto;
+    align-items:start;gap:0 6px;padding:14px 10px 14px 14px}
+  .asb__rows > .asb__row:first-child{border-top:0}
+  .asb__date{display:none}
+  /* The name block spans the whole first row, under the tag and the ⋯, so the line of what and when runs full width
+     (the reference's); only the NAME keeps clear of the tag. */
+  .asb__who{grid-column:1 / -1;grid-row:1;align-items:flex-start;gap:10px}
+  .asb__wt{width:100%}
+  .asb__wt b{padding-right:118px}
+  .asb__st .tag,.asb__row > :last-child{position:relative;z-index:1}
+  .asb__who .av--sm{flex:0 0 auto;width:36px;height:36px;font-size:12px}
+  .asb__wt b{font-size:15px;line-height:1.3;white-space:normal}
+  .asb__dm{display:none}
+  .asb__wt .asb__pm{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--tx-ink-3);white-space:normal}
+  .asb__pm .asb__when{font-size:inherit}
+  .asb__st{display:contents}
+  .asb__st .tag{grid-column:2;grid-row:1;align-self:start;margin-top:1px}
+  .asb__row > :last-child{grid-column:3;grid-row:1;align-self:start;margin-top:-4px}
+  .asb__note{grid-column:1 / -1;grid-row:2;padding-left:46px;margin-top:2px;font-size:12.5px;line-height:1.4;white-space:normal}
+  .asb__act{grid-column:1 / -1;grid-row:3;padding:12px 0 0 46px}
+  .asb__act .btn{width:100%;min-height:42px;justify-content:center}
+  .asb__sf{background:none}
+}
