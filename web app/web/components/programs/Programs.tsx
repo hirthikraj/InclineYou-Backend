@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 
@@ -16,13 +16,11 @@ import { useToast } from '@/lib/toast/store';
 import { TopBar } from '@/components/shell/TopBar';
 import { Builder } from './Builder';
 import { CertifiedCard } from './CertifiedCard';
-import { CloseIcon, PlusIcon, SearchIcon } from './Icons';
+import { CloseIcon, PlusIcon } from './Icons';
 import { ProgramSwitcher } from './ProgramSwitcher';
 import { Shelf } from './Shelf';
-import { PageTabs } from '@/components/shell/PageTabs';
-import { SubTabs } from '@/web-components/ui/SubTabs';
-import { programsTabs, templateTabs } from '@/lib/programs/tabs';
-import { useForClient, withClient } from '@/lib/programs/for-client';
+import { ShelfSwitch, TemplatesHeader } from './SectionHead';
+import { useForClient } from '@/lib/programs/for-client';
 import { Button } from '@/web-components/ui/Button';
 import { Chip } from '@/web-components/ui/Chip';
 import { TextField } from '@/web-components/ui/Field';
@@ -59,6 +57,8 @@ export function Programs({
   certifiedCount,
   now,
   forClientName = null,
+  headline = null,
+  inUse = null,
 }: {
   data: ShelfData;
   /** The template being built, when the URL names one. */
@@ -73,8 +73,14 @@ export function Programs({
   now: number;
   /** The client being chosen for, by first name (`?client=`), when the page knows it. */
   forClientName?: string | null;
+  /** The section header's figures, off the clients' copies; null when that read failed. */
+  headline?: { on: number; off: number } | null;
+  /** Clients on a running or paused copy of each template, by template id; null when that read failed. */
+  inUse?: Record<string, number> | null;
 }) {
-  const [creating, setCreating] = useState(false);
+  /* `?new=1` — the InclineYou shelf's phone foot (*New template*) lands here with the dialog open. */
+  const askedNew = useSearchParams().get('new') === '1';
+  const [creating, setCreating] = useState(() => askedNew);
   const forClient = useForClient();
   /* THE LIST'S QUERY, HELD HERE because the FIELD is drawn here — on the tab
      strip's row rather than inside the list's own header. `Shelf` takes it as
@@ -140,7 +146,7 @@ export function Programs({
           draws no title at all and the path is a path. */}
       <TopBar
         crumb={open ? `Fitness · Templates · ${open.template.name}` : 'Fitness · Templates'}
-        title="Templates"
+        title={open ? 'Templates' : 'Programs'}
         titleHref={open ? '/programs/templates' : undefined}
       />
 
@@ -177,124 +183,22 @@ export function Programs({
           />
         ) : (
           <>
-            {/* `ph--pglist` — the class per screen the stylesheet's own
-                `/today` note asks for. On a phone it stands the headline and the
-                *New program* button down: the crumb and the active tab both say
-                *Programs*, and the shelf's foot already carries a full-width
-                *New program* inside the thumb's arc. */}
-            <div className="ph ph--pglist ph--pgshelf">
-              <div className="ph__row">
-                <div>
-                  <h1 className="ph__t">Templates</h1>
-                  {/* THE SUBTITLE SAYS WHAT THE COUNT COULD NOT: how many
-                      blueprints have never been used, which is the one
-                      actionable state a shelf can be in. Dropped when it is
-                      zero — *0 not used yet* is a congratulation, and a header
-                      is not the place for one. */}
-                  <p className="ph__sub">{shelfLine(templates)}</p>
-                </div>
-                <div className="ph__acts">
-                  <Button variant="primary" onClick={() => setCreating(true)}>
-                    <PlusIcon />
-                    New template
-                  </Button>
-                </div>
-              </div>
-
-              {/* THE STRIP, AND *TEMPLATES* IS THE OTHER HALF OF IT. It was a
-                  row of the Fitness pane and is a view of this page — one
-                  question, *which blueprint do I start from*, asked of two
-                  shelves. `lib/programs/tabs.ts` carries the argument and owns
-                  the list, so this screen and the catalogue cannot disagree
-                  about what is on the strip or which of them is current.
-
-                  INSIDE `.ph`, WHICH IS NOT A TIDINESS POINT. `.ph__tabs`
-                  carries a negative inline margin so the strip scrolls edge to
-                  edge on a phone, and that margin is sized to cancel `.ph`'s
-                  own `--w-gutter`. Drawn as a SIBLING of the header it has no
-                  padding to cancel and simply overhangs: MEASURED at 390 the
-                  nav sat at −24 → 414 inside a 390px box, against 390/0 on
-                  `/business` and `/clients`, which put it where every other
-                  call-site does.
-
-                  `push`, not `replace`: the other tab is a different fetch,
-                  which is exactly the line `PageTabs` draws. */}
-              <div className="pgtabs">
-                <PageTabs
-                  label="Fitness"
-                  current="templates"
-                  tabs={programsTabs('templates', { programs: null })}
-                />
-
-                {/* THE SEARCH, ON THE STRIP'S ROW AND RANGED RIGHT — under the
-                    primary, which is the column a trainer's pointer is already
-                    in. It was the first thing inside the list's own header,
-                    which cost a full 44px band above the sort chips to hold one
-                    260px control, and put the field that narrows the list
-                    further from the tabs that CHANGE the list than from the
-                    rows themselves.
-
-                    The query lives here because the field does: `Shelf` takes
-                    `search` and then draws neither, which is the whole of that
-                    prop's contract. It stays on `/programs` only — the pane and
-                    the sheet have no strip to sit on and keep their own. */}
-                <label className="search pgtabs__q pgtabs__q--desk">
-                  <SearchIcon />
-                  <input
-                    type="search"
-                    /* *plans* was the one word on this screen for a thing the
-                       rest of it calls a PROGRAM — the heading, the tab, the
-                       column head, the primary button and the empty state all
-                       say program, and the field a trainer types into said
-                       something else. `aria-label` had it right already, which
-                       is how it survived: the two were never read together. */
-                    placeholder="Search your templates"
-                    aria-label="Search your templates"
-                    value={query}
-                    onChange={e => setQuery(e.target.value)}
-                  />
-                </label>
-              </div>
-            </div>
-
-            {/* THE SECOND LEVEL, AND IT IS OUTSIDE `.ph` ON PURPOSE. `.ph` is
-                `padding-bottom:0` so the active `.tab`'s underline lands on the
-                rule under the header — `.pgtabs`' own note — and a row drawn
-                inside would push that underline off the rule it exists to meet.
-                `c-subtabs` carries the rest of the argument, including why it
-                is pills rather than a second underline strip.
-
-                No counts on the strip. The catalogue is read only for
-                `FirstRun`, so on a shelf with templates there is nothing to
-                count it from, and THIS shelf's figure is already in the
-                subtitle six lines up. */}
-            <SubTabs
-              label="Template shelves"
+            <TemplatesHeader
+              headline={headline}
+              fallbackSub={shelfLine(templates)}
+              templates={templates}
+              forClient={forClient}
+            />
+            <ShelfSwitch
               current="mine"
-              tabs={templateTabs('mine').map((t) => ({
-                ...t,
-                href: withClient(t.href, forClient),
-              }))}
+              mineCount={templates.length}
+              certifiedCount={certifiedCount ?? null}
+              what="Yours to assign and edit."
+              query={query}
+              onQuery={setQuery}
+              forClient={forClient}
             />
 
-            {/* THE SAME FIELD, BELOW THE SHELF SWITCH, FOR A PHONE. The certified shelf reads *pick the shelf, then search
-                it*; here the field sat above the pills. Both are drawn and CSS shows one, so the order matches at every width. */}
-            <div className="pg__qphone">
-              <label className="search pgtabs__q">
-                <SearchIcon />
-                <input
-                  type="search"
-                  placeholder="Search your templates"
-                  aria-label="Search your templates"
-                  value={query}
-                  onChange={e => setQuery(e.target.value)}
-                />
-              </label>
-            </div>
-
-            {/* NO `.split` HERE ANY MORE. The pane it held was 70% of the
-                working area saying one sentence, and the sentence was an
-                instruction to do the only thing the rows already afford. */}
             <Shelf
               variant="table"
               templates={templates}
@@ -303,6 +207,7 @@ export function Programs({
               now={now}
               search={{ query, onQuery: setQuery }}
               forClientName={forClientName}
+              inUse={inUse}
             />
           </>
         )}
@@ -530,7 +435,7 @@ function NewProgram({
   const [description, setDescription] = useState('');
   const [goal, setGoal] = useState<string>('');
   const [days, setDays] = useState(3);
-  const [weeks, setWeeks] = useState(4);
+  const [weeks, setWeeks] = useState(8);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { show } = useToast();
@@ -686,6 +591,18 @@ function NewProgram({
 
   const shownDays = from ? from.days : days;
   const shownWeeks = from ? from.weeks : weeks;
+  const named = name.trim();
+  /* THE SUGGESTION IS BUILT FROM WHAT IS ALREADY PRESSED — the goal (or
+     *Full body*) and the day count — so it is never a name for a program the
+     form does not describe. It stands down once anything is typed. */
+  const suggestion = `${goal || 'Full body'} · ${days} day${days === 1 ? '' : 's'}`;
+  /* AN EXAMPLE WEEK FOR THE NOTE, one per day count: the point is that the
+     slots are paired with weekdays later, and three slots read against
+     Mon · Wed · Fri says it faster than a sentence about slots does. */
+  const exampleWeek = ['Mon', 'Mon · Thu', 'Mon · Wed · Fri', 'Mon · Tue · Thu · Fri',
+    'Mon to Fri', 'Mon to Sat', 'every day'][Math.max(0, Math.min(6, shownDays - 1))];
+  const WEEK_PRESETS = [4, 6, 8, 12];
+  const setWeeksClamped = (n: number) => setWeeks(Math.max(1, Math.min(52, n)));
 
   return (
     <ModalHost
@@ -702,11 +619,17 @@ function NewProgram({
       initialFocus="#np-name"
       covered={pickerOpen}
     >
-      <div className="pg__dialog" data-leaving={leaving ? '' : undefined} role="dialog" aria-modal="true" aria-label="New template">
+      <div
+        className="pg__dialog pg__dialog--np"
+        data-leaving={leaving ? '' : undefined}
+        role="dialog"
+        aria-modal="true"
+        aria-label="New program template"
+      >
         <DockPanel.Head
           className="pg__newhd"
-          title="New template"
-          sub="A blueprint. Every client gets their own copy."
+          title="New program template"
+          sub="Set its shape now. You'll add the workouts in the builder next."
           actions={
             <Button
               variant="ghost"
@@ -720,223 +643,271 @@ function NewProgram({
           }
         />
 
-        <DockPanel.Body className="pg__newbody">
-          {/* THE PICKER IS A `SearchSelect` AND NOT A `Select`, and the three
-              reasons are the three things a native `<option>` cannot carry: a
-              search box, a second line, and a heading that is not itself
-              pickable. The second line is the deciding information — how often
-              a blueprint trains and how often it has been reached for — and on
-              a `<select>` it was a dash-joined tail of the name that a browser
-              truncates wherever it likes. */}
-          <SearchSelect
-            label="Start from"
-            searchLabel="Search templates"
-            noun="templates"
-            placeholder="An empty template"
-            value={fromId}
-            onChange={chooseFrom}
-            /* THE POPUP OWNS ESCAPE WHILE IT IS UP. Without this the press
-               that shuts the list closes the dialog around it and takes the
-               half-filled form with it — `ModalHost`'s `covered` carries the
-               argument. */
-            onOpenChange={setPickerOpen}
-            options={[
-              {
-                value: '',
-                label: 'An empty template',
-                meta: 'Days and weeks are yours to set. Nothing in it yet.',
-                keywords: 'empty blank scratch new nothing',
-              },
-            ]}
-            groups={[
-              { label: 'Your templates', options: own.map(choiceOption) },
-              { label: 'InclineYou templates', options: catalogue.map(choiceOption) },
-            ]}
-            hint={
-              from
-                ? `A copy, yours to edit. Nothing you do to it reaches ${
-                    from.source === 'own' ? 'the original' : 'anybody else'
-                  }.`
-                : undefined
-            }
-          />
+        {/* TWO COLUMNS: what the trainer answers, and the template those
+            answers make. The right side is a picture, not a second form —
+            nothing in it can be pressed. On a phone it drops under the form. */}
+        <div className="np__grid">
+          <DockPanel.Body className="pg__newbody np__form">
+            {/* THE PICKER IS A `SearchSelect` AND NOT A `Select`: a search
+                box, a second line and a heading that is not itself pickable are
+                three things a native `<option>` cannot carry. */}
+            <SearchSelect
+              label="Start from"
+              searchLabel="Search templates"
+              noun="templates"
+              placeholder="Nothing: an empty template"
+              value={fromId}
+              onChange={chooseFrom}
+              /* THE POPUP OWNS ESCAPE WHILE IT IS UP — `ModalHost`'s `covered`. */
+              onOpenChange={setPickerOpen}
+              options={[
+                {
+                  value: '',
+                  label: 'Nothing: an empty template',
+                  meta: 'Days and weeks are yours to set. Nothing in it yet.',
+                  keywords: 'empty blank scratch new nothing',
+                },
+              ]}
+              groups={[
+                { label: 'Your templates', options: own.map(choiceOption) },
+                { label: 'InclineYou templates', options: catalogue.map(choiceOption) },
+              ]}
+              hint={
+                from
+                  ? `A copy, yours to edit. Nothing you do to it reaches ${
+                      from.source === 'own' ? 'the original' : 'anybody else'
+                    }.`
+                  : undefined
+              }
+            />
 
-          <TextField
-            id="np-name"
-            label="Name"
-            value={name}
-            placeholder="Push / Pull / Legs · 3 day"
-            autoComplete="off"
-            error={nameError}
-            onChange={e => {
-              setName(e.target.value);
-              /* Re-validated on change once it has refused — the form rule is
-                 never to validate the first entry on every keystroke, and
-                 always to clear a refusal the moment it stops being true. */
-              if (nameError) setNameError(null);
-            }}
-            onKeyDown={e => {
-              /* Enter commits from the one field where a trainer expects it to. */
-              if (e.key === 'Enter') void submit();
-            }}
-          />
-
-          <Textarea
-            label={
-              <>
-                Description <span className="fld__opt">optional</span>
-              </>
-            }
-            value={description}
-            rows={2}
-            placeholder="Two upper days and one lower, for somebody training around a desk."
-            onChange={e => setDescription(e.target.value)}
-          />
-
-          {/* THE COPY IS SHORT ON PURPOSE, and it was not on the first pass:
-              every field carried a two-line hint and the dialog stood 760px
-              tall on a 900px screen — capped, scrolling, with the row it
-              writes below the fold. The preview at the foot says what the
-              description and the goal are FOR better than a sentence about
-              them does, and a name needs no gloss at all. What survives is
-              the one fact a trainer cannot see from the form: a day is a slot. */}
-          <FormGroup
-            heading={
-              <>
-                Goal <span className="fld__opt">optional</span>
-              </>
-            }
-          >
-            <div className="tools">
-              {goalChips.map(label => (
-                <Chip
-                  pressed={goal === label}
-                  key={label}
-                  onClick={() => setGoal(goal === label ? '' : label)}
-                >
-                  {label}
-                </Chip>
-              ))}
-            </div>
-          </FormGroup>
-
-          {from ? (
-            /* THE SHAPE IS THE BLUEPRINT'S AND IT IS READ OUT, NOT ASKED.
-               Drawn as facts rather than as disabled controls: a greyed-out
-               chip row is a control a trainer tries to press and then has to
-               work out why they cannot. */
-            <div className="pg__newfrom">
-              <span className="fld__l">Shape</span>
-              <p className="pg__newfromm">
-                <b>
-                  {from.weeks} week{from.weeks === 1 ? '' : 's'}
-                </b>{' '}
-                ·{' '}
-                <b>
-                  {from.days} day{from.days === 1 ? '' : 's'} a week
-                </b>{' '}
-                ·{' '}
-                <b>
-                  {from.exercises} exercise{from.exercises === 1 ? '' : 's'}
-                </b>{' '}
-                already laid out
-              </p>
-              <span className="fld__h">
-                Change the days, the weeks and every row of it in the builder,
-                where you can see what you are moving.
-              </span>
-            </div>
-          ) : (
-            <div className="pg__newshape">
-              <div className="pg__newpick">
-                <span className="fld__l" id="np-days-l">
-                  Days a week
-                </span>
-                <div className="tools" role="group" aria-labelledby="np-days-l">
-                  {[1, 2, 3, 4, 5, 6, 7].map(n => (
-                    <Chip
-                      key={n}
-                      className="pg__newnum"
-                      pressed={days === n}
-                      aria-label={`${n} day${n === 1 ? '' : 's'} a week`}
-                      onClick={() => setDays(n)}
-                    >
-                      {n}
-                    </Chip>
-                  ))}
-                </div>
-              </div>
-
+            <div className="np__name">
               <TextField
-                id="np-weeks"
-                label="Weeks"
-                className="pg__newweeks"
-                type="number"
-                min={1}
-                max={52}
-                numeric
-                value={weeks}
+                id="np-name"
+                label="Name"
+                value={name}
+                placeholder="e.g. Push / pull / legs"
+                autoComplete="off"
+                error={nameError}
                 onChange={e => {
-                  /* Clamped on the way in, because 0 and 400 are both a week
-                     count the builder cannot draw. An empty box reads as 1
-                     rather than as NaN — the one state a number input has that
-                     a chip row did not. */
-                  const n = Number(e.target.value);
-                  setWeeks(Math.max(1, Math.min(52, Number.isFinite(n) ? n : 1)));
+                  setName(e.target.value);
+                  /* Clear a refusal the moment it stops being true. */
+                  if (nameError) setNameError(null);
                 }}
                 onKeyDown={e => {
                   if (e.key === 'Enter') void submit();
                 }}
               />
+              {!named && !from && (
+                <button
+                  type="button"
+                  className="np__suggest"
+                  onClick={() => {
+                    setName(suggestion);
+                    setNameError(null);
+                    document.getElementById('np-name')?.focus();
+                  }}
+                >
+                  Use &ldquo;{suggestion}&rdquo;
+                </button>
+              )}
+            </div>
 
-              <span className="fld__h">
-                Days are <b>slots</b>, not weekdays — you pair them with the
-                client&rsquo;s own week when you assign it.
+            <Textarea
+              label={
+                <>
+                  Who it&rsquo;s for <span className="fld__opt">optional</span>
+                </>
+              }
+              value={description}
+              rows={2}
+              placeholder="e.g. Clients with a few months of training who want size."
+              onChange={e => setDescription(e.target.value)}
+            />
+
+            <FormGroup
+              heading={
+                <>
+                  Goal <span className="fld__opt">optional</span>
+                </>
+              }
+            >
+              <div className="tools">
+                {goalChips.map(label => (
+                  <Chip
+                    pressed={goal === label}
+                    key={label}
+                    onClick={() => setGoal(goal === label ? '' : label)}
+                  >
+                    {label}
+                  </Chip>
+                ))}
+              </div>
+            </FormGroup>
+
+            {from ? (
+              /* THE SHAPE IS THE BLUEPRINT'S AND IT IS READ OUT, NOT ASKED.
+                 Drawn as facts rather than as disabled controls — a greyed-out
+                 control is one a trainer presses and then has to puzzle over. */
+              <div className="pg__newfrom">
+                <span className="fld__l">Shape</span>
+                <p className="pg__newfromm">
+                  <b>
+                    {from.days} day{from.days === 1 ? '' : 's'} a week
+                  </b>{' '}
+                  ·{' '}
+                  <b>
+                    {from.weeks} week{from.weeks === 1 ? '' : 's'}
+                  </b>{' '}
+                  ·{' '}
+                  <b>
+                    {from.exercises} exercise{from.exercises === 1 ? '' : 's'}
+                  </b>{' '}
+                  already laid out
+                </p>
+                <span className="fld__h">
+                  Change the days, the weeks and every row of it in the builder,
+                  where you can see what you are moving.
+                </span>
+              </div>
+            ) : (
+              <>
+                {/* ONE TRACK, SEVEN CELLS: the whole answer space, closed, at a
+                    glance — a radio group drawn as a segmented ruler. */}
+                <div className="np__pick">
+                  <span className="fld__l" id="np-days-l">
+                    Training days a week
+                  </span>
+                  <div className="np__seg" role="radiogroup" aria-labelledby="np-days-l">
+                    {[1, 2, 3, 4, 5, 6, 7].map(n => (
+                      <button
+                        type="button"
+                        key={n}
+                        role="radio"
+                        aria-checked={days === n}
+                        aria-label={`${n} day${n === 1 ? '' : 's'} a week`}
+                        className="np__segc"
+                        onClick={() => setDays(n)}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* THE LENGTH IS A STEPPER WITH FOUR COMMON ANSWERS BESIDE IT:
+                    one press for the usual block, and − / + for a fourteen-week
+                    peak without typing. 1 to 52, the builder's range. */}
+                <div className="np__pick">
+                  <span className="fld__l" id="np-weeks-l">
+                    Length
+                  </span>
+                  <div className="np__len">
+                    <div className="np__step" role="group" aria-labelledby="np-weeks-l">
+                      <button
+                        type="button"
+                        className="np__stepb"
+                        aria-label="One week fewer"
+                        disabled={weeks <= 1}
+                        onClick={() => setWeeksClamped(weeks - 1)}
+                      >
+                        <span aria-hidden="true">−</span>
+                      </button>
+                      <output className="np__stepv" aria-live="polite">
+                        {weeks} week{weeks === 1 ? '' : 's'}
+                      </output>
+                      <button
+                        type="button"
+                        className="np__stepb"
+                        aria-label="One week more"
+                        disabled={weeks >= 52}
+                        onClick={() => setWeeksClamped(weeks + 1)}
+                      >
+                        <span aria-hidden="true">+</span>
+                      </button>
+                    </div>
+                    <div className="np__presets">
+                      {WEEK_PRESETS.map(n => (
+                        <button
+                          type="button"
+                          key={n}
+                          className="np__preset"
+                          aria-pressed={weeks === n}
+                          onClick={() => setWeeks(n)}
+                        >
+                          {n} wks
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {error && (
+              <Message tone="err" alert>
+                {error}
+              </Message>
+            )}
+          </DockPanel.Body>
+
+          <aside className="np__look" aria-label="How it'll look">
+            <p className="np__lookk">How it&rsquo;ll look</p>
+            <div className="np__card">
+              <div className="np__cardtop">
+                <b className={named ? 'np__cardn' : 'np__cardn np__cardn--empty'}>
+                  {named || 'Untitled template'}
+                </b>
+                <span className="np__cardtag">Not used yet</span>
+              </div>
+              <p className="np__cardm">
+                {shownDays} day{shownDays === 1 ? '' : 's'} a week · {shownWeeks} week
+                {shownWeeks === 1 ? '' : 's'}
+                {goal ? ` · ${goal}` : ''}
+              </p>
+              {/* A picture of the length, one segment a week. */}
+              <span className="np__weeks" aria-hidden="true">
+                {Array.from({ length: Math.min(shownWeeks, 52) }, (_, i) => (
+                  <i key={i} />
+                ))}
               </span>
             </div>
-          )}
 
-          {/* THE ROW IT WILL BE. Same three facts and the same two right-hand
-              marks as `Shelf`'s own row, in the same order — see this
-              function's header. `aria-hidden` on the cells alone: the strip is
-              a picture of the day count the chips above already say, and the
-              sentence beside it is not. */}
-          <div className="pg__newprev">
-            <span className="pg__newprevk">On your shelf</span>
-            <div className="pg__newprevrow">
-              <span className="pg__newprevm">
-                <b>{name.trim() || 'Untitled template'}</b>
-                <span>
-                  Not used yet · {shownDays} day{shownDays === 1 ? '' : 's'} a week
-                  {goal ? ` · ${goal}` : description.trim() ? ` · ${description.trim()}` : ''}
+            <p className="np__lookh">
+              Each week has {shownDays} training day{shownDays === 1 ? '' : 's'}
+            </p>
+            {/* THE BUILDER'S OWN NAMES — `Day 1`, `Day 2` — so the board the
+                trainer lands on next has the columns this promised. */}
+            <div className="np__days" aria-hidden="true">
+              {Array.from({ length: shownDays }, (_, i) => (
+                <span key={i} className="np__day">
+                  Day {i + 1}
                 </span>
-              </span>
-              <span className="pg__newprevr">
-                <span className="shape" aria-hidden="true">
-                  {[1, 2, 3, 4, 5, 6, 7].map(slot => (
-                    <i
-                      key={slot}
-                      className={slot <= shownDays ? 'shape__c shape__c--1' : 'shape__c'}
-                    />
-                  ))}
-                </span>
-                <span className="pg__newprevn">{shownWeeks} wk</span>
-              </span>
+              ))}
             </div>
-          </div>
+            <p className="np__note">
+              These aren&rsquo;t weekdays. When you assign it, you match each day
+              to the client&rsquo;s own schedule, for example {exampleWeek}.
+            </p>
+          </aside>
+        </div>
 
-          {error && (
-            <Message tone="err" alert>
-              {error}
-            </Message>
-          )}
-        </DockPanel.Body>
-
-        <DockPanel.Foot>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+        <DockPanel.Foot className="np__foot">
+          <span className="np__need" aria-live="polite">
+            {named ? '' : 'Give it a name to continue.'}
+          </span>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={busy} onClick={() => void submit()}>
+          {/* NEVER DISABLED: pressed with no name, the refusal lands on the
+              field, which is where the fix is. Muted until then, so it reads
+              as not-yet rather than as go. */}
+          <Button
+            variant="primary"
+            className={named ? undefined : 'np__go--wait'}
+            disabled={busy}
+            onClick={() => void submit()}
+          >
             {busy
               ? from
                 ? 'Copying…'

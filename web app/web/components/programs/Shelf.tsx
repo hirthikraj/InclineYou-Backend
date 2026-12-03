@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 
-import { ProgramRow, ProgramRowHead } from '@/web-components/ui/ProgramRow';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -12,7 +11,6 @@ import { useForClient, withClient } from '@/lib/programs/for-client';
 import { useToast } from '@/lib/toast/store';
 import {
   GOALS,
-  dayNamesOf,
   daysOf,
   goalKeyOf,
   toEntries,
@@ -29,6 +27,7 @@ import { Tag } from '@/web-components/ui/Tag';
 import { Segment as SegmentGroup, SegmentButton } from '@/web-components/ui/Segment';
 import { EmptyState } from '@/web-components/ui/EmptyState';
 import { RowMenu } from '@/web-components/ui/RowMenu';
+import { CheckboxCell } from '@/web-components/ui/Checkbox';
 
 /**
  * THE SHELF — the left half of "the list and the builder are one screen".
@@ -107,6 +106,7 @@ export function Shelf({
   variant = 'pane',
   search,
   forClientName,
+  inUse = null,
 }: {
   templates: TemplateWire[];
   selectedId: string | null;
@@ -155,6 +155,8 @@ export function Shelf({
   search?: { query: string; onQuery: (q: string) => void };
   /** The client the trainer arrived for (`?client=`): their first name, so a row can say *Use for Meera*. */
   forClientName?: string | null;
+  /** The table's *In use* column: clients on a running or paused copy now, by template id. Null → lifetime count. */
+  inUse?: Record<string, number> | null;
 }) {
   /* The fallback owner. Held unconditionally — a hook cannot be called behind a
      condition — and simply ignored when the caller brought its own. */
@@ -420,7 +422,7 @@ export function Shelf({
   }
 
   return (
-    <div className={sheet ? 'pgsheet__b' : table ? 'pgt' : 'split__l'}>
+    <div className={sheet ? 'pgsheet__b' : table ? 'pgt pgt--tpl' : 'split__l'}>
       <div className={table ? 'pgt__hd' : 'split__hd'}>
         {/* NOT DRAWN WHERE THE CALLER DREW IT — `search`'s own note. On
             `/programs` the field sits on the tab strip's row, beside
@@ -490,6 +492,7 @@ export function Shelf({
             It carries the select-all and the count; the head row below opens
             the same gutter and puts nothing in it, so there is exactly one
             select-all on the screen. */}
+        {table && pickedRows.length === 0 && <p className="pgt__count">{countLine(templates)}</p>}
         {table && pickedRows.length > 0 ? (
           <BulkBar
             className="pgt__bulk"
@@ -523,6 +526,10 @@ export function Shelf({
                 </SegmentButton>
               ))}
             </SegmentGroup>
+            <Button variant="primary" size="sm" className="pgt__new" onClick={onNew}>
+              <PlusIcon />
+              New template
+            </Button>
           </div>
         )}
 
@@ -595,8 +602,14 @@ export function Shelf({
                 off the row itself and never has to associate it with a header
                 it met six rows ago. `.wsx__hr` is the same call for the same
                 reason. */}
-            <ProgramRowHead pickable actionable />
-            <ul className="pgt__l" role="list">
+            <div className="tpl__hr" aria-hidden="true">
+              <span />
+              <span>Template</span>
+              <span>Shape</span>
+              <span>In use</span>
+              <span />
+            </div>
+            <ul className="pgt__l tpl__l" role="list">
               {filtered.map(row => (
                 <li key={row.template.id}>
                   <TableRow
@@ -604,6 +617,7 @@ export function Shelf({
                     days={row.days}
                     weeks={row.weeks}
                     now={now}
+                    live={inUse ? (inUse[row.template.id] ?? 0) : null}
                     picked={picked.has(row.template.id)}
                     onPick={on => togglePick(row.template.id, on)}
                     onDuplicate={() => duplicate(row.template.id, row.template.name)}
@@ -725,6 +739,7 @@ function TableRow({
   days,
   weeks,
   now,
+  live,
   picked,
   onPick,
   onDuplicate,
@@ -736,6 +751,8 @@ function TableRow({
   days: number[];
   weeks: number;
   now: number;
+  /** Clients on a copy now; null when the page could not read the copies (then the lifetime count speaks). */
+  live: number | null;
   picked: boolean;
   onPick: (on: boolean) => void;
   onDuplicate: () => void;
@@ -744,68 +761,82 @@ function TableRow({
   forClientName?: string | null;
 }) {
   const forClient = useForClient();
-  /* `certified` is PROVENANCE and it is permanent — the shelf row's own note. */
+  const open = withClient(`/programs/${template.id}`, forClient);
+  /* *In use with 2 clients* is who is on a copy NOW; a template used before and by nobody now says so rather than
+     reading as never used. Without the copies' read, the lifetime count: *Used for 3 clients*. */
+  const use =
+    live === null
+      ? template.assignedCount > 0
+        ? { text: `Used for ${template.assignedCount} client${template.assignedCount === 1 ? '' : 's'}`, on: true }
+        : { text: 'Not used yet', on: false }
+      : live > 0
+        ? { text: `In use with ${live} client${live === 1 ? '' : 's'}`, on: true }
+        : { text: template.assignedCount > 0 ? 'Not in use now' : 'Not used yet', on: false };
+  const shape = [
+    days.length ? `${days.length} day${days.length === 1 ? '' : 's'} a week` : null,
+    weeks ? `${weeks} week${weeks === 1 ? '' : 's'}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <ProgramRow
-      name={template.name}
-      href={withClient(`/programs/${template.id}`, forClient)}
-      /* THE DAY NAMES, ON THE NAME'S SECOND LINE. `ProgramRow`'s own `sub`
-         bullet argues the space; what it says here is the one thing a trainer
-         comparing two four-day blocks actually needs and no column carried —
-         *Upper A · Lower A · Upper B · Lower B* against *Push · Pull · Legs*.
-         Computed off the SAME `days` the strip is drawn from, so the two
-         cannot disagree about which slots this program trains. */
-      /* Only when a day has a NAME: *Day 1 · Day 2 · Day 3* is the day count a third time (name, Days, strip). */
-      sub={Object.values(template.dayLabels ?? {}).some((l) => l && l.trim()) ? dayNamesOf(template, days) : undefined}
-      days={days}
-      /* LIFETIME, every copy ever made for a client — `ProgramRow`'s own
-         bullet on the used column. */
-      used={template.assignedCount}
-      weeks={weeks}
-      /* THE TABLE ROW KEEPS THE GOAL AND ONLY THE GOAL, and the sheet row two
-         hundred lines down does not — the difference is the COLUMN. This row
-         is under a head that says `GOAL`, and a description printed there is a
-         sentence filed under the wrong word. The sheet's row has no columns:
-         its second line is a meta clause, which is where the description
-         legitimately stands in. MEASURED with a goal-less template: drawn
-         here it read as a paragraph in the Goal column. */
-      goal={template.goal}
-      edited={editedAgo(template.updatedAt, now)}
-      certified={Boolean(template.copiedFrom)}
-      /* The name, not *Select* — `CheckboxCell`'s rule, and on thirty rows it
-         is the difference between thirty identical controls and thirty
-         programs in a screen reader's list. */
-      select={{ checked: picked, onChange: onPick, label: `Select ${template.name}` }}
-      /* ONE PROGRAM'S OWN VERBS, WHICH THE ROW DID NOT HAVE. Duplicating a
-         blueprint six people are already on is the move this section is built
-         around — `duplicateTemplate`'s own header says so — and until now it
-         was reachable only from inside the builder. Delete is here beside it
-         because the bulk bar is the only other place it lives, and a trainer
-         should not have to enter a selection mode to throw one draft away.
-
-         *Open* is NOT on the menu. The whole row is already that link, and a
-         menu item restating the control it is drawn inside is the duplicated
-         affordance this shell keeps deleting. */
-      actions={
+    <div className={picked ? 'tpl__r tpl__r--on' : 'tpl__r'}>
+      <span className="tpl__ck">
+        <CheckboxCell label={`Select ${template.name}`} checked={picked} onChange={(e) => onPick(e.currentTarget.checked)} />
+      </span>
+      <span className="tpl__nm">
+        <span className="tpl__nl">
+          {/* The name is the row's link (stretched over it), to the builder. */}
+          <Link className="tpl__n" href={open}>
+            {template.name}
+          </Link>
+          {template.goal && <span className="tpl__goal">{template.goal}</span>}
+        </span>
+        <span className="tpl__ed">
+          Edited {editedAgo(template.updatedAt, now)}
+          {template.copiedFrom ? ' · from InclineYou templates' : ''}
+        </span>
+      </span>
+      {/* The phone's one line: *3 days a week · 8 weeks · In use with 1 client* (the columns stand down there). */}
+      <span className="tpl__pm">
+        {shape ? `${shape} · ` : ''}
+        <span className={use.on ? 'tpl__use--on' : undefined}>{use.text}</span>
+      </span>
+      <span className="tpl__sh">{shape || '—'}</span>
+      <span className={use.on ? 'tpl__use tpl__use--on' : 'tpl__use'}>{use.text}</span>
+      <span className="tpl__acts">
+        {/* ASSIGN opens the template with its assign panel up (`?assign=1`); nothing is assigned until the trainer
+            confirms there. EDIT is the builder. Plain secondary buttons — the row verbs' rule. */}
+        <Button
+          variant="secondary"
+          size="sm"
+          className="tpl__assign"
+          href={withClient(`/programs/${template.id}?assign=1`, forClient)}
+        >
+          {forClientName ? `Use for ${forClientName}` : 'Assign'}
+        </Button>
+        <Button variant="secondary" size="sm" href={open} className="tpl__edit">
+          Edit
+        </Button>
         <RowMenu
           label={template.name}
+          className="tpl__more"
           items={[
-            /* FROM A CLIENT: the verb is on the row. It opens the template with their assign panel already open
-               and their week seeded — nothing is assigned until the trainer confirms there. */
-            ...(forClient && forClientName
-              ? [
-                  { label: `Use for ${forClientName}`, href: withClient(`/programs/${template.id}`, forClient) },
-                  { separator: true as const },
-                ]
-              : []),
             { label: 'Duplicate', onSelect: onDuplicate, disabled: busy },
             { separator: true },
             { label: 'Delete…', onSelect: onDelete, danger: true, disabled: busy },
           ]}
         />
-      }
-    />
+      </span>
+    </div>
   );
+}
+
+/** The card's own count: *4 templates · 2 not used yet* — lifetime, the same rule as *Most used*. */
+function countLine(templates: TemplateWire[]): string {
+  const idle = templates.filter((t) => t.assignedCount === 0).length;
+  const first = `${templates.length} template${templates.length === 1 ? '' : 's'}`;
+  if (idle === 0) return first;
+  return idle === templates.length ? `${first}, none used yet` : `${first} · ${idle} not used yet`;
 }
 
 /**

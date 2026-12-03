@@ -32806,3 +32806,510 @@ button.cfpg__nm:focus-visible{outline:2px solid var(--tx-accent);outline-offset:
 @media (max-width:620px){
   .asr__pcmp .asr__pick.ctl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:108px;max-width:108px;line-height:1.2}
 }
+
+/* ═══════════ /programs — client programs list, from the reference (3 Dec 2026) ═══════════ */
+.pgl__tabs{margin-top:14px}
+.pgl__body{display:flex;flex-direction:column;gap:16px;padding:18px 24px 32px}
+.pgl__cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.pgl__card{display:flex;flex-direction:column;border:1px solid var(--tx-line);border-radius:var(--tx-r3,12px);background:var(--tx-surface);overflow:hidden}
+.pgl__card--warn,.pgl__card--end{border-color:color-mix(in srgb,var(--tx-warn) 26%,var(--tx-line))}
+.pgl__ch{padding:13px 16px 10px}
+.pgl__ck{margin:0;font-size:11px;line-height:1.3;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-warn)}
+.pgl__ch p{margin:3px 0 0;font-size:12.5px;line-height:1.4;color:var(--tx-ink-2)}
+.pgl__nop{margin:0;padding:0;list-style:none}
+.pgl__nop li{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:9px 16px;border-top:1px solid var(--tx-line)}
+.pgl__who{display:flex;align-items:center;gap:10px;min-width:0;color:inherit;text-decoration:none;border-radius:8px}
+a.pgl__who:hover b{text-decoration:underline;text-underline-offset:2px}
+a.pgl__who:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+.pgl__wt{display:flex;flex-direction:column;min-width:0}
+.pgl__wt b{font-size:13px;font-weight:650;color:var(--tx-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgl__wt span{font-size:12px;color:var(--tx-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgl__ends{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:2px 16px 12px;list-style:none}
+.pgl__end{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 3px;border:1px solid var(--tx-line);border-radius:999px;
+  background:var(--tx-surface);color:var(--tx-ink);font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+.pgl__end:hover{border-color:var(--tx-line-strong)}
+.pgl__end:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+.pgl__end b{font-weight:700;color:var(--tx-warn);font-variant-numeric:tabular-nums}
+.pgl__ea{width:22px;height:22px;font-size:9px}
+.pgl__cf{margin-top:auto;padding:10px 16px 12px;border-top:1px solid var(--tx-line)}
+
+.pgl__list{border:1px solid var(--tx-line);border-radius:var(--tx-r3,12px);background:var(--tx-surface);overflow:hidden}
+.pgl__bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 14px}
+.pgl__q{flex:0 1 auto;width:260px}
+.pgl__chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pgl__chip{gap:6px}
+.pgl__chipn{font-variant-numeric:tabular-nums;color:var(--tx-ink-3);font-weight:600}
+.pgl__chip[aria-pressed="true"]{background:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-ink-inverse)}
+.pgl__chip[aria-pressed="true"] .pgl__chipn{color:inherit;opacity:.72}
+.pgl__sort{display:flex;align-items:center;gap:8px;margin-left:auto}
+.pgl__sortk{font-size:12px;color:var(--tx-ink-3)}
+
+.pgl__scroll{overflow-x:auto}
+.pgl__tbl{width:100%;min-width:820px;table-layout:fixed;border-collapse:collapse}
+.pgl__c1{width:24%}.pgl__c2{width:27%}.pgl__c3{width:150px}.pgl__c4{width:auto}.pgl__c5{width:48px}
+.pgl__tbl th{padding:8px 14px;border-top:1px solid var(--tx-line);border-bottom:1px solid var(--tx-line);background:var(--tx-surface-2);
+  font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-3);text-align:left;white-space:nowrap}
+[data-theme="light"] .pgl__tbl th{background-color:#F6F7F5}
+.pgl__tbl td{padding:11px 14px;border-bottom:1px solid var(--tx-line);vertical-align:middle}
+.pgl__row{position:relative}
+.pgl__row:hover td{background:color-mix(in srgb,var(--tx-surface-2) 55%,transparent)}
+.pgl__row:last-child td{border-bottom:0}
+.pgl__cn{font-size:13px;font-weight:650;color:var(--tx-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgl__pn{display:block;font-size:13px;font-weight:700;color:var(--tx-ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgl__pn::after{content:"";position:absolute;inset:0}
+.pgl__pn:hover{text-decoration:underline;text-underline-offset:2px}
+.pgl__pn:focus-visible{outline:none}
+.pgl__pn:focus-visible::after{outline:2px solid var(--tx-focus);outline-offset:-2px;border-radius:4px}
+.pgl__ps{display:block;margin-top:1px;font-size:12px;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pgl__days{display:flex;gap:3px}
+.pgl__days i{display:grid;place-items:center;width:13px;height:13px;border-radius:3px;background:var(--tx-surface-3);
+  color:var(--tx-ink-3);font-size:8px;font-style:normal;font-weight:700;line-height:1}
+.pgl__days i.on{background:var(--tx-ink);color:var(--tx-ink-inverse)}
+.pgl__dl{display:block;margin-top:4px;font-size:12px;color:var(--tx-ink-3);white-space:nowrap}
+.pgl__pr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;max-width:220px}
+.pgl__pr b{font-size:13px;font-weight:700;color:var(--tx-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pgl__left{font-size:11.5px;color:var(--tx-ink-3);white-space:nowrap}
+.pgl__left--soon{color:var(--tx-warn);font-weight:600}
+.pgl__wk{display:flex;gap:2px;max-width:220px;margin-top:6px}
+.pgl__wk i{flex:1 1 0;height:5px;border-radius:2px;background:var(--tx-surface-3)}
+.pgl__wk i.done{background:var(--tx-accent-text)}
+.pgl__wk i.now{background:var(--tx-accent)}
+.pgl__wk--long{background:var(--tx-surface-3);border-radius:2px;height:5px}
+.pgl__wk--long i{flex:none;background:var(--tx-accent-text)}
+.pgl__act{text-align:right}
+.pgl__act > *{position:relative;z-index:1}
+.pgl__foot{padding:10px 14px;border-top:1px solid var(--tx-line);background:var(--tx-surface-2);font-size:12px;color:var(--tx-ink-3)}
+[data-theme="light"] .pgl__foot{background-color:#F6F7F5}
+.pgl__foot p{margin:0}
+.pgl__view{padding:0;border:0;background:none;color:var(--tx-ink);font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.pgl__view:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px;border-radius:3px}
+.pgl__arch{display:flex;flex-direction:column;gap:6px;margin:10px 0 2px;padding:0;list-style:none}
+.pgl__arch li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:12.5px}
+.pgl__arch a{color:var(--tx-ink);font-weight:650}
+.pgl__arch .btn{margin-left:auto}
+@media (max-width:620px){
+  .pgl__body{padding:12px 12px 24px}
+  .pgl__bar{padding:12px}
+  .pgl__q{width:100%;max-width:none!important}
+  .pgl__sort{margin-left:0}
+}
+[data-theme="dark"] .pgl__wk i.now{background:color-mix(in srgb,var(--tx-accent) 40%,transparent)}
+
+/* /programs — the phone, from the reference (3 Dec 2026): cards instead of the table, the search and chips outside the
+   list's card, short labels, and the primary at the foot above the tab bar. */
+.pgl__sm,.pgl__ml,.pgl__mfoot{display:none}
+@media (max-width:620px){
+  .pgl__lg{display:none}
+  .pgl__sm{display:inline}
+  .pgl .ph__acts{display:none}
+  .pgl__tabs{margin-top:8px}
+  .pgl__tabs .ph__tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  .pgl__tabs .tab{justify-content:center;text-align:center}
+  .pgl__body{gap:12px}
+  .pgl__cards{gap:12px}
+  .pgl__ch{padding:12px 14px 10px}
+  .pgl__nop li{padding:10px 14px}
+  .pgl__ends{padding:2px 14px 12px}
+  .pgl__cf{border-top:0;padding:0 14px 14px}
+  .pgl__card--end .pgl__cf .btn{width:100%;justify-content:center}
+  .pgl__card--warn .pgl__ch{border-bottom:0}
+
+  /* the list's card loses its frame around the bar: search and chips sit on the page */
+  .pgl__list{border:0;background:none;overflow:visible;border-radius:0}
+  .pgl__bar{padding:0 0 12px;gap:10px}
+  .pgl__q{flex:1 1 100%;width:100%}
+  .pgl__sort{margin-left:auto}
+  .pgl__sortk{display:none}
+  .pgl__scroll{display:none}
+  .pgl__ml{display:block;margin:0;padding:0;list-style:none;border:1px solid var(--tx-line);border-bottom:0;
+    border-radius:var(--tx-r3,12px) var(--tx-r3,12px) 0 0;background:var(--tx-surface);overflow:hidden}
+  .pgl__ml:last-child{border-bottom:1px solid var(--tx-line);border-radius:var(--tx-r3,12px)}
+  .pgl__ml li + li{border-top:1px solid var(--tx-line)}
+  .pgl__mc{display:flex;gap:12px;padding:14px;color:inherit;text-decoration:none}
+  .pgl__mc:active{background:var(--tx-surface-2)}
+  .pgl__mc:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+  .pgl__mb{display:flex;flex-direction:column;gap:9px;flex:1 1 auto;min-width:0}
+  .pgl__mt{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .pgl__mt .pgl__wt b{font-size:14.5px}
+  .pgl__mt .pgl__left{padding-top:2px;font-size:12px}
+  .pgl__mw{display:flex;align-items:center;gap:12px}
+  .pgl__mw .pgl__wk{flex:1 1 auto;max-width:none;margin:0}
+  .pgl__mw b{flex:0 0 auto;margin-left:auto;font-size:12.5px;font-weight:650;color:var(--tx-ink);font-variant-numeric:tabular-nums}
+  .pgl__foot{border:1px solid var(--tx-line);border-top:1px solid var(--tx-line);border-radius:0 0 var(--tx-r3,12px) var(--tx-r3,12px);background:var(--tx-surface)}
+  [data-theme="light"] .pgl__foot{background-color:var(--tx-surface)}
+  .pgl__mfoot{display:block;position:sticky;bottom:0;z-index:2;margin:0 -12px -24px;padding:12px;
+    border-top:1px solid var(--tx-line);background:var(--tx-canvas)}
+  .pgl__mfoot .btn{width:100%;justify-content:center}
+}
+/* The page is its own scrollport (`.main` clips): the old `.pgt` rule did this for the previous list, which this one
+   no longer wears, so without it the rows below the fold were unreachable at every width. */
+.main.pg.pgl{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.main.pg.pgl > *{flex-shrink:0}
+@media (max-width:620px){
+  .pgl__bar{flex-wrap:nowrap;flex-direction:row}
+  .pgl__q{order:-1}
+  .pgl__bar{flex-wrap:wrap}
+  .pgl__chips{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:-2px 0;padding:2px 0}
+  .pgl__chips::-webkit-scrollbar{display:none}
+  .pgl__chip{flex:0 0 auto}
+  .pgl__sort{flex:0 0 auto}
+}
+.pgl__wk--held i.done{background:var(--tx-ink-3)}
+
+/* ═══════════ /programs/templates — My templates, from the reference (3 Dec 2026) ═══════════
+   The shelf switch is a segmented track with counts, beside the line that says what this shelf is and the search;
+   under it ONE card: its count, the sort and *New template*, then Template · Shape · In use and the row verbs. */
+.pgsh__row{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:16px 24px 0}
+.pgsh__sw.subtabs{gap:2px;padding:3px;border-radius:10px;background:var(--tx-surface-3);flex-wrap:nowrap}
+.pgsh__sw .subtabs__t{height:30px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--tx-ink-2);font-weight:600}
+.pgsh__sw .subtabs__t:hover{background:color-mix(in srgb,var(--tx-surface) 60%,transparent);color:var(--tx-ink)}
+.pgsh__sw .subtabs__t--on,.pgsh__sw .subtabs__t--on:hover{background:var(--tx-surface);color:var(--tx-ink);box-shadow:var(--tx-e1)}
+.pgsh__sw .subtabs__n{background:none;padding:0;color:var(--tx-ink-3);font-family:inherit;font-size:12px}
+.pgsh__what{margin:0;font-size:12.5px;color:var(--tx-ink-3)}
+.pgsh__find{margin-left:auto;width:320px;max-width:100%}
+
+.main.pg:has(.pgt--tpl){overflow-y:auto}
+.main.pg:has(.pgt--tpl) > *{flex-shrink:0}
+.pgt.pgt--tpl{flex:none;margin:12px 24px 32px;border:1px solid var(--tx-line);border-radius:var(--tx-r3,12px);background:var(--tx-surface);overflow:hidden}
+.pgt--tpl .pgt__hd{flex-direction:row;align-items:center;flex-wrap:wrap;gap:10px 16px;padding:12px 16px 12px 20px}
+.pgt--tpl .pgt__count{margin:0;font-size:12.5px;color:var(--tx-ink-2)}
+.pgt--tpl .pgt__sort{margin-left:auto;gap:10px}
+.pgt--tpl .pgt__bulk{flex:1 1 auto}
+.pgt--tpl .pgt__body{overflow:visible;padding:0}
+.tpl__hr,.tpl__r{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(150px,18%) minmax(150px,17%) auto;align-items:center;column-gap:16px;padding-right:16px}
+.tpl__hr{padding-top:9px;padding-bottom:9px;border-bottom:1px solid var(--tx-line);background:var(--tx-surface-2);
+  font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-3)}
+[data-theme="light"] .tpl__hr{background-color:#F6F7F5}
+.tpl__l > li + li .tpl__r{border-top:1px solid var(--tx-line)}
+.tpl__r{position:relative;min-height:72px;padding-top:12px;padding-bottom:12px}
+.tpl__r:hover{background:color-mix(in srgb,var(--tx-surface-2) 55%,transparent)}
+.tpl__r--on{background:var(--tx-accent-soft)}
+.tpl__ck{display:flex;justify-content:center;position:relative;z-index:1}
+.tpl__nm{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tpl__nl{display:flex;align-items:center;gap:8px;min-width:0}
+.tpl__n{font-size:13.5px;font-weight:700;color:var(--tx-ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tpl__n::after{content:"";position:absolute;inset:0}
+.tpl__n:hover{text-decoration:underline;text-underline-offset:2px}
+.tpl__n:focus-visible{outline:none}
+.tpl__n:focus-visible::after{outline:2px solid var(--tx-focus);outline-offset:-2px;border-radius:4px}
+.tpl__goal{flex:0 0 auto;padding:2px 7px;border-radius:999px;background:var(--tx-accent-soft);color:var(--tx-accent-text);font-size:11px;font-weight:650;white-space:nowrap}
+.tpl__ed{font-size:12px;color:var(--tx-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tpl__sh{font-size:12.5px;color:var(--tx-ink-2);white-space:nowrap}
+.tpl__use{font-size:12.5px;color:var(--tx-ink-3);white-space:nowrap}
+.tpl__use--on{color:var(--tx-ok);font-weight:650}
+.tpl__acts{display:flex;align-items:center;justify-content:flex-end;gap:6px;position:relative;z-index:1}
+@media (max-width:1100px){
+  .tpl__hr,.tpl__r{grid-template-columns:44px minmax(0,1fr) minmax(130px,auto) minmax(130px,auto) auto;column-gap:12px}
+}
+.tpl__nm{align-items:flex-start;text-align:left}
+.tpl__hr,.tpl__r{grid-template-columns:52px minmax(0,1fr) minmax(150px,18%) minmax(150px,17%) 170px}
+.pgsh__find.search{flex:0 1 320px;width:auto}
+@media (max-width:1100px){
+  .tpl__hr,.tpl__r{grid-template-columns:44px minmax(0,1fr) 140px 140px 170px}
+}
+/* My templates under 900px: the row stacks — name and goal, the shape and use on one line, then the verbs. The card's
+   *New template* stands down for the shelf's full-width foot. */
+@media (max-width:900px){
+  .pgsh__row{padding:12px 16px 0}
+  .pgsh__find.search{flex:1 1 100%;margin-left:0}
+  .pgt.pgt--tpl{margin:12px 16px 24px}
+  .pgt--tpl .pgt__hd{padding:12px 14px}
+  .pgt--tpl .pgt__sort{margin-left:0}
+  .pgt--tpl .pgt__new{display:none}
+  .tpl__hr{display:none}
+  .tpl__r{grid-template-columns:36px auto minmax(0,1fr);grid-template-areas:"ck nm nm" "ck sh use" "ck acts acts";
+    row-gap:6px;column-gap:8px;padding:12px 12px 12px 4px;align-items:start}
+  .tpl__ck{grid-area:ck;padding-top:2px}
+  .tpl__nm{grid-area:nm}
+  .tpl__nl{flex-wrap:wrap;row-gap:4px}
+  .tpl__n{white-space:normal}
+  .tpl__sh{grid-area:sh}
+  .tpl__use{grid-area:use}
+  .tpl__sh::after{content:" ·";color:var(--tx-ink-3)}
+  .tpl__acts{grid-area:acts;justify-content:flex-start;margin-top:4px}
+  .tpl__acts .btn{min-height:36px}
+}
+
+/* ═══════════ /programs/certified — InclineYou templates, from the reference (3 Dec 2026) ═══════════
+   On a desk: the filter rail is a card beside a three-up grid, the page scrolls as one, and the cards are compact —
+   plain-text figures, small grey tags, *✓ Reviewed Jan* with Preview and Copy. */
+.cert__rt{display:none}
+@media (min-width:901px){
+  .main.pg:has(.cert__l){overflow-y:auto}
+  .main.pg:has(.cert__l) > *{flex-shrink:0}
+  .pg .split:has(> .cert__l){display:grid;grid-template-columns:236px minmax(0,1fr);gap:16px;align-items:start;
+    flex:none;min-height:0;height:auto;padding:14px 24px 32px}
+  .pg .split:has(> .split__l--min){grid-template-columns:44px minmax(0,1fr)}
+  .pg .split > .cert__l:not(.split__l--min){border:1px solid var(--tx-line);border-radius:var(--tx-r3,12px);background:var(--tx-surface);
+    overflow:visible;height:auto;position:sticky;top:14px}
+  .cert__l .split__hd{display:none}
+  .cert__l .cert__rail{overflow:visible;padding:14px;gap:14px;background:none}
+  .cert__rt{display:block;margin:0;font-size:13px;font-weight:700;color:var(--tx-ink)}
+  .cert__l .cert__fk{font-size:11.5px;font-weight:650;color:var(--tx-ink-2)}
+  .cert__l .chip{min-height:28px;font-size:12px}
+  .pg .split:has(> .cert__l) > .split__r{overflow:visible;background:none}
+  .split:has(> .cert__l) .cert__pane{padding:0;gap:10px}
+  .split:has(> .cert__l) .cert__count{font-weight:500;color:var(--tx-ink-3)}
+  .split:has(> .cert__l) .cert__grid{grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:12px}
+}
+@media (min-width:1200px){
+  .split:has(> .cert__l) .cert__grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.split:has(> .cert__l) .certc{gap:7px;padding:14px}
+.split:has(> .cert__l) .certc__t{font-size:13px;font-weight:700}
+.split:has(> .cert__l) .certc__s{font-size:12px;line-height:1.45}
+.split:has(> .cert__l) .certc__spec{font-family:inherit;font-size:11.5px;color:var(--tx-ink-2)}
+.split:has(> .cert__l) .certc__spec b{font-weight:500;color:inherit}
+.split:has(> .cert__l) .certc__spec > span + span{padding-inline-start:0}
+.split:has(> .cert__l) .certc__spec > span + span::before{content:"· ";border:0}
+.split:has(> .cert__l) .certc__tags .tag{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px;
+  background:var(--tx-surface-3);color:var(--tx-ink-2);text-transform:none;letter-spacing:0;font-family:inherit}
+.split:has(> .cert__l) .certc__ft{margin-top:auto}
+.split:has(> .cert__l) .certc__used{display:inline-flex;align-items:center;gap:4px;font-family:inherit;font-size:11px;color:var(--tx-ink-3)}
+.split:has(> .cert__l) .certc__used svg{color:var(--tx-ok)}
+.pgsh__what{flex:1 1 220px;min-width:0;max-width:520px;line-height:1.4;text-wrap:pretty}
+@media (min-width:901px){
+  .pg .split:has(> .cert__l){grid-template-columns:248px minmax(0,1fr)}
+  .cert__l .chip{padding:0 9px;gap:5px}
+  .cert__l .tools{gap:6px}
+}
+.split:has(> .cert__l) .certc__ft{flex-wrap:wrap;row-gap:6px}
+.split:has(> .cert__l) .certc__acts{flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.split:has(> .cert__l) .certc__spec > span + span{border:0;margin:0}
+@media (min-width:901px){
+  .cert__l > .cert__inner{width:auto;min-width:0}
+  .cert__l .cert__railfoot{padding:10px 14px 14px;border-top:1px solid var(--tx-line);background:none;border-radius:0 0 var(--tx-r3,12px) var(--tx-r3,12px)}
+  .cert__l .cert__railfoot .btn{width:100%;justify-content:center}
+}
+/* On a phone the filter bar carries its own search beside *Filter*, so the shelf row's stands down there. */
+@media (max-width:900px){
+  .pg:has(.cert__l) .pgsh__find{display:none}
+}
+/* Light grey, asked for 3 Dec 2026: the filter chips (off) and the shelf switch's track, on both template shelves.
+   A neutral grey, not the warm `--tx-surface-3`; dark keeps its own steps. */
+[data-theme="light"] .pgsh__sw.subtabs{background-color:#EEEFEC}
+[data-theme="light"] .cert__l .chip:not([aria-pressed="true"]){background-color:#F3F4F1;border-color:#E4E6E1}
+[data-theme="light"] .cert__l .chip:not([aria-pressed="true"]):hover{background-color:#EAEBE7}
+[data-theme="dark"] .cert__l .chip:not([aria-pressed="true"]){background-color:var(--tx-surface-2);border-color:var(--tx-line)}
+/* Hover in the same light grey family (3 Dec 2026): the InclineYou cards no longer turn the warm `--tx-surface-2`,
+   and the shelf switch's unselected tab darkens its grey track a step rather than going whitish. */
+[data-theme="light"] .split:has(> .cert__l) .certc:hover{background-color:#F6F7F5}
+[data-theme="light"] .pgsh__sw .subtabs__t:not(.subtabs__t--on):hover{background-color:#E4E6E1}
+
+/* ═══════════ Templates tab on a phone — both shelves, from the references (3 Dec 2026) ═══════════ */
+.subtabs__sm,.tpl__pm,.cert__mfoot{display:none}
+@media (max-width:620px){
+  .subtabs__sm{display:inline}
+  .subtabs__lg{display:none}
+  /* the header: the short subtitle is drawn (it stood down under 900), tabs split the width */
+  .ph--tplhd .ph__sub{display:block;margin-top:0}
+  .ph--tplhd .pgtabs .ph__tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  .ph--tplhd .pgtabs .tab{justify-content:center;text-align:center}
+  /* the switch is a full-width two-part track */
+  .pgsh__row{gap:10px}
+  .pgsh__sw.subtabs{display:grid;grid-template-columns:1fr 1fr;width:100%;overflow:visible;padding:3px}
+  .pgsh__sw .subtabs__t{justify-content:center;height:38px;font-size:14px}
+  .pgsh__what{flex:1 1 100%;max-width:none;font-size:12.5px}
+}
+@media (max-width:900px){
+  /* My templates: the card frame is the list's alone; the sort sits above it as a full-width track */
+  .pg:has(> .pgt > .pg__shelffoot) > .pgt.pgt--tpl{flex:none;display:block;min-height:0}
+  .pgt.pgt--tpl{border:0;background:none;overflow:visible;margin:10px 16px 0}
+  .pgt--tpl .pgt__hd{padding:0 0 10px;border:0}
+  .pgt--tpl .pgt__count,.pgt--tpl .pgt__sortk{display:none}
+  .pgt--tpl .pgt__sort{width:100%;min-height:0}
+  .pgt--tpl .pgt__sort .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%;gap:2px;padding:3px;
+    border-radius:10px;background:var(--tx-surface-3);border:0}
+  [data-theme="light"] .pgt--tpl .pgt__sort .seg{background-color:#EEEFEC}
+  .pgt--tpl .pgt__sort .seg__b{justify-content:center;height:38px;border:0;border-radius:7px;background:none;color:var(--tx-ink-2);font-weight:600}
+  .pgt--tpl .pgt__sort .seg__b[aria-checked="true"]{background:var(--tx-surface);color:var(--tx-ink);box-shadow:var(--tx-e1)}
+  .pgt--tpl .pgt__bulk{width:100%}
+  .pgt--tpl .pgt__body{overflow:visible;border:1px solid var(--tx-line);border-radius:var(--tx-r3,12px);background:var(--tx-surface)}
+
+  /* a row: name and goal with ⋯ at its end, one meta line, then Assign · Edit as two halves */
+  .tpl__r{grid-template-columns:1fr 1fr;grid-template-areas:"nm nm" "pm pm" "a e";row-gap:4px;column-gap:10px;
+    padding:14px 14px 14px;min-height:0;align-items:center}
+  .tpl__ck,.tpl__sh,.tpl__use,.tpl__ed{display:none}
+  .tpl__nm{grid-area:nm;padding-right:36px}
+  .tpl__n{font-size:15px;font-weight:650}
+  .tpl__pm{display:block;grid-area:pm;font-size:13px;color:var(--tx-ink-3)}
+  .tpl__pm .tpl__use--on{color:var(--tx-ok);font-weight:650}
+  .tpl__acts{display:contents}
+  .tpl__acts .btn{min-height:42px;justify-content:center;margin-top:8px}
+  .tpl__assign{grid-area:a;border-color:var(--tx-ink)}
+  .tpl__edit{grid-area:e}
+  .tpl__more{position:absolute;top:8px;right:6px;margin:0!important}
+  .tpl__r--on{background:none}
+
+  /* the foot: pinned above the tab bar, outside the card */
+  .main.pg:has(.pgt--tpl){overflow-y:auto}
+  .pgt--tpl > .pg__shelffoot{display:block;position:sticky;bottom:0;z-index:2;margin:14px -16px 0;padding:12px 16px;
+    border-top:1px solid var(--tx-line);background:var(--tx-canvas)}
+
+  /* InclineYou: the search is the shelf row's; *Filters* and the count share a line above the cards */
+  .pg:has(.cert__l) .pgsh__find{display:block}
+  .cert__l .pgsh__q .search{display:none}
+  .main.pg:has(.cert__l){overflow-y:auto}
+  .main.pg:has(.cert__l) > *{flex-shrink:0}
+  .pg .split:has(> .cert__l){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:none;align-items:center;
+    column-gap:12px;flex:none;min-height:0;padding:12px 16px 0}
+  .pg .split:has(> .cert__l) > .split__r,.split:has(> .cert__l) .cert__pane{display:contents}
+  .pg .cert__l{border:0;background:none;padding:0}
+  .cert__l > .cert__inner > .split__hd{padding:0;background:none}
+  .cert__l .pgsh__q{padding:0;margin:0}
+  .certfb__b{background:var(--tx-surface);border-color:var(--tx-line-strong);min-height:38px}
+  .split:has(> .cert__l) .cert__count{font-weight:500;color:var(--tx-ink-3);font-size:13px}
+  .split:has(> .cert__l) .cert__pane > :not(.cert__count){grid-column:1/-1;margin-top:12px}
+  .split:has(> .cert__l) .cert__grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .split:has(> .cert__l) .certc__t{font-size:15px}
+  .split:has(> .cert__l) .certc__s{font-size:13px}
+  .split:has(> .cert__l) .certc__ft{border-top:0;padding-top:4px}
+  .split:has(> .cert__l) .certc__used:has(.certc__rev){display:none}
+  .split:has(> .cert__l) .certc__acts{display:flex;width:100%;flex-wrap:nowrap;gap:10px;margin:0}
+  .split:has(> .cert__l) .certc__acts .btn{flex:1 1 0;justify-content:center;min-height:42px;border:1px solid var(--tx-line-strong);background:var(--tx-surface)}
+  .split:has(> .cert__l) .certc__acts .btn:last-child{border-color:var(--tx-ink)}
+  .cert__mfoot{display:block;position:sticky;bottom:0;z-index:2;margin-top:14px;padding:12px 16px;
+    border-top:1px solid var(--tx-line);background:var(--tx-canvas)}
+  .cert__mfoot .btn{width:100%;justify-content:center;min-height:44px}
+}
+@media (max-width:900px){
+  .pgt--tpl .pgt__sort .seg__b{white-space:nowrap;font-size:13.5px;padding:0 6px}
+  .pg:has(.cert__l) .pgsh__find.search{display:flex}
+  [data-theme] .cert__l .chip.certfb__b{background-color:var(--tx-surface);border-color:var(--tx-line-strong)}
+  .pgt--tpl > .pg__shelffoot .btn,.cert__mfoot .btn{border-color:var(--tx-ink)}
+}
+
+/* ── NEW PROGRAM TEMPLATE · two columns: the form, and the template it makes ────────────────────────────
+   The dialog widens to hold a 300px picture beside the form. The picture is
+   on a grey ground so it reads as "the result", not a second form; nothing
+   in it is pressable. Under 760px it drops below the form, and on a phone the
+   dialog is already a sheet (above). */
+.pg__dialog--np{width:min(880px,calc(100% - 40px));max-height:min(92dvh,820px)}
+.pg__dialog--np .pg__newhd .small{max-width:none}
+.np__grid{flex:1 1 auto;min-height:0;display:grid;
+  grid-template-columns:minmax(0,1fr) 316px;overflow:hidden;
+  border-top:1px solid var(--tx-line)}
+.np__form.dock__body{overflow-y:auto;gap:18px;padding:18px 20px 20px}
+.np__look{overflow-y:auto;display:flex;flex-direction:column;gap:12px;
+  padding:18px 18px 20px;background:var(--tx-surface-2);
+  border-left:1px solid var(--tx-line)}
+[data-theme="light"] .np__look{background:#F6F7F5}
+
+/* the name and its one-press suggestion */
+.np__name{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.np__name>.fld{align-self:stretch}
+.np__suggest{appearance:none;font:inherit;font-size:12.5px;color:var(--tx-ink-2);
+  background:transparent;border:1px dashed var(--tx-line-strong);border-radius:999px;
+  padding:4px 11px;cursor:pointer;
+  transition:background-color var(--tx-t-fast) var(--tx-ease),color var(--tx-t-fast) var(--tx-ease)}
+.np__suggest:hover{background:var(--tx-surface-2);color:var(--tx-ink)}
+.np__suggest:focus-visible{outline:2px solid var(--tx-accent);outline-offset:2px}
+
+/* a label over a control */
+.np__pick{display:flex;flex-direction:column;gap:8px}
+
+/* the day ruler: one grey track, seven equal cells, the picked one lifted */
+.np__seg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;
+  padding:3px;border-radius:var(--tx-r2);background:var(--tx-surface-3,var(--tx-surface-2))}
+[data-theme="light"] .np__seg{background:#EEEFEC}
+.np__segc{appearance:none;font:inherit;height:34px;border:0;border-radius:calc(var(--tx-r2) - 2px);
+  background:transparent;color:var(--tx-ink-2);cursor:pointer;
+  font-family:var(--tx-mono);font-variant-numeric:tabular-nums;font-size:13px;font-weight:600;
+  transition:background-color var(--tx-t-fast) var(--tx-ease),color var(--tx-t-fast) var(--tx-ease)}
+.np__segc:hover{color:var(--tx-ink);background:color-mix(in srgb,var(--tx-surface) 50%,transparent)}
+[data-theme="light"] .np__segc:hover{background:#E4E6E1}
+.np__segc[aria-checked="true"]{background:var(--tx-surface);color:var(--tx-ink);
+  box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px var(--tx-line)}
+.np__segc:focus-visible{outline:2px solid var(--tx-accent);outline-offset:1px}
+
+/* the length: a stepper and four common answers */
+.np__len{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.np__step{display:inline-flex;align-items:center;height:38px;
+  border:1px solid var(--tx-line-strong);border-radius:var(--tx-r2);background:var(--tx-surface)}
+.np__stepb{appearance:none;font:inherit;width:38px;height:100%;border:0;background:transparent;
+  color:var(--tx-ink-2);font-size:17px;line-height:1;cursor:pointer;border-radius:var(--tx-r2)}
+.np__stepb:hover:not(:disabled){color:var(--tx-ink);background:var(--tx-surface-2)}
+.np__stepb:disabled{color:var(--tx-ink-4,var(--tx-ink-3));opacity:.5;cursor:default}
+.np__stepb:focus-visible{outline:2px solid var(--tx-accent);outline-offset:-2px}
+.np__stepv{min-width:86px;text-align:center;font-size:13.5px;font-weight:600;color:var(--tx-ink);
+  font-variant-numeric:tabular-nums;border-inline:1px solid var(--tx-line);line-height:36px}
+.np__presets{display:flex;flex-wrap:wrap;gap:6px}
+.np__preset{appearance:none;font:inherit;font-size:12.5px;font-weight:500;height:30px;padding:0 11px;
+  border-radius:999px;border:1px solid var(--tx-line);background:var(--tx-surface-2);color:var(--tx-ink-2);
+  cursor:pointer;font-variant-numeric:tabular-nums;
+  transition:background-color var(--tx-t-fast) var(--tx-ease),border-color var(--tx-t-fast) var(--tx-ease)}
+[data-theme="light"] .np__preset{background:#F3F4F1;border-color:#E4E6E1}
+.np__preset:hover{color:var(--tx-ink)}
+[data-theme="light"] .np__preset:hover{background:#E4E6E1}
+.np__preset[aria-pressed="true"],
+[data-theme="light"] .np__preset[aria-pressed="true"]{background:var(--tx-accent-soft);
+  border-color:var(--tx-accent-line,var(--tx-accent));color:var(--tx-accent-text,var(--tx-ink))}
+.np__preset:focus-visible{outline:2px solid var(--tx-accent);outline-offset:2px}
+
+/* the picture */
+.np__lookk{margin:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--tx-ink-3)}
+.np__card{display:flex;flex-direction:column;gap:6px;padding:14px;
+  background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:var(--tx-r2)}
+.np__cardtop{display:flex;align-items:flex-start;gap:10px}
+.np__cardn{flex:1;min-width:0;font-family:var(--tx-brand);font-size:15px;font-weight:800;
+  letter-spacing:-.01em;color:var(--tx-ink);overflow-wrap:anywhere}
+.np__cardn--empty{color:var(--tx-ink-3);font-weight:700}
+.np__cardtag{flex:0 0 auto;font-size:11px;font-weight:600;color:var(--tx-ink-3);
+  padding:2px 8px;border-radius:999px;background:var(--tx-surface-2);white-space:nowrap}
+.np__cardm{margin:0;font-size:12.5px;color:var(--tx-ink-3)}
+.np__weeks{display:flex;gap:3px;margin-top:6px}
+.np__weeks i{flex:1 1 0;min-width:2px;height:6px;border-radius:2px;background:var(--tx-line-strong)}
+.np__lookh{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--tx-ink)}
+.np__days{display:flex;flex-wrap:wrap;gap:6px}
+.np__day{font-size:12px;font-weight:600;color:var(--tx-ink-2);padding:5px 10px;
+  border-radius:var(--tx-r1,6px);background:var(--tx-surface);border:1px solid var(--tx-line)}
+.np__note{margin:0;font-size:12.5px;line-height:1.5;color:var(--tx-ink-3)}
+
+/* the foot: why it is waiting, then the two buttons */
+.np__foot{align-items:center}
+.np__need{flex:1 1 auto;min-width:0;font-size:12.5px;color:var(--tx-ink-3)}
+.np__go--wait{opacity:.55}
+.np__go--wait:hover{opacity:.7}
+
+@media (max-width:760px){
+  .np__grid{grid-template-columns:minmax(0,1fr);overflow-y:auto}
+  /* `.dock__body`'s min-height:0 lets a grid row shrink under its content
+     once the grid itself scrolls; here each half keeps its full height. */
+  .np__form.dock__body,.np__look{overflow:visible;min-height:auto}
+  .np__look{border-left:0;border-top:1px solid var(--tx-line)}
+}
+@media (max-width:620px){
+  .pg__dialog--np{width:auto;max-height:calc(100dvh - var(--w-top) - 12px)}
+  .np__form.dock__body{padding:16px}
+  .np__look{padding:16px}
+  .np__segc{height:42px;font-size:15px}
+  .np__step{height:44px}
+  .np__stepb{width:44px}
+  .np__preset{height:40px;padding:0 13px}
+  .np__suggest{min-height:36px}
+  .np__need{flex-basis:100%;order:-1}
+  .np__foot>.btn{flex:1 1 0}
+}
+
+/* NEW TEMPLATE · ONE SELECTED STATE for the Goal chips and the length presets: lime-soft fill with the
+   accent text colour as its border (#4F6B0A light, the lime itself dark), so the picked pill reads at a
+   glance against the grey ones. */
+.pg__dialog--np .chip[aria-pressed="true"],
+.pg__dialog--np .np__preset[aria-pressed="true"],
+[data-theme="light"] .pg__dialog--np .np__preset[aria-pressed="true"]{
+  background-color:var(--tx-accent-soft);border-color:var(--tx-accent-text);color:var(--tx-accent-text)}
+
+/* NEW TEMPLATE · LENGTH ON A PHONE — the stepper takes the full width and the four presets sit under it
+   as an equal 4-up row of rounded tiles, so every target is a full thumb's width. */
+@media (max-width:620px){
+  .np__len{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+  .np__step{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;height:48px;border-radius:var(--tx-r3)}
+  .np__stepb{width:auto;font-size:20px;border-radius:var(--tx-r3)}
+  .np__stepv{min-width:0;font-size:16px;font-weight:700;line-height:46px}
+  .np__presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .np__preset,
+  [data-theme="light"] .np__preset{height:44px;padding:0 6px;border-radius:var(--tx-r2);
+    background:var(--tx-surface);border-color:var(--tx-line-strong);color:var(--tx-ink);font-weight:600}
+  [data-theme="light"] .np__preset:hover{background:#F6F7F5}
+}

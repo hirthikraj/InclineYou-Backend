@@ -262,6 +262,8 @@ export interface ClientWire {
   onPortal: boolean;
   /** When they were archived (epoch ms), null while they are on the roster. Only `/programs` reads it, for its Archived list. */
   archivedAt: number | null;
+  /** The newest delivered session (epoch ms), `stats.lastDoneAt`; null when none. `/programs` reads it for *Lapsed*. */
+  lastDoneAt: number | null;
 }
 
 /** `GET /v1/clients?view=summary` (Clients L3), the fields this screen reads. */
@@ -278,6 +280,7 @@ interface ClientSummaryWire {
   slots: { weekday: number; start: string; programDay: number | null }[] | null;
   portal?: { state: string } | null;
   archivedAt?: number | null;
+  stats?: { lastDoneAt: number | null } | null;
 }
 
 function clientOf(c: ClientSummaryWire): ClientWire {
@@ -295,6 +298,7 @@ function clientOf(c: ClientSummaryWire): ClientWire {
     scheduleVersion: c.schedule?.version ?? null,
     onPortal: c.portal?.state === 'accepted' || c.portal?.state === 'paused',
     archivedAt: c.archivedAt ?? null,
+    lastDoneAt: c.stats?.lastDoneAt ?? null,
   };
 }
 
@@ -941,6 +945,9 @@ export interface ClientProgramsData {
   programs: ProgramWire[];
   /** The roster, for the name beside each copy and for the Client facet. */
   clients: ClientWire[];
+  /** How many templates the trainer has, for the *Templates* tab's badge (3 Dec 2026). Null when that read failed: a
+   *  missing badge must never cost the list. */
+  templateCount: number | null;
 }
 
 /**
@@ -973,11 +980,13 @@ export interface ClientProgramsData {
  * copy could be drawn without reading its rows.
  */
 export async function getClientPrograms(): Promise<ClientProgramsData> {
-  const [programs, roster] = await Promise.all([
+  const [programs, roster, templateCount] = await Promise.all([
     items<PlanProgramWire>('/v1/programs?kind=client&status=active,paused,completed'),
     /* `status=all`: the plans of an archived client are still on the book, and without them in the roster their rows drew
        with no name. The page lists them apart, under the rest, the way Clients lists its archived. */
     clients('all'),
+    /* The badge on *Templates* (the reference draws it): the shelf's one request. A failure drops the badge, not the list. */
+    templateRows().then((t) => t.length, () => null),
   ]);
-  return { programs: programs.map(programOf), clients: roster };
+  return { programs: programs.map(programOf), clients: roster, templateCount };
 }

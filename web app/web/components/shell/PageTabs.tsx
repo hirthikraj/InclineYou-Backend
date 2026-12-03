@@ -40,6 +40,8 @@ import Link from 'next/link';
 export interface PageTab {
   key: string;
   label: string;
+  /** A shorter label for a phone (`SubTabs` draws it under 620px), e.g. *Mine* for *My templates*. */
+  short?: string;
   href: string;
   /** A figure beside the label. Omitted, never drawn as a zero — a strip that
    *  says *Pending 0* has spent a badge to say nothing happened. */

@@ -1,68 +1,33 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useState, useTransition, type ReactNode } from 'react';
 
 import type { ClientProgramsData, ClientWire, ProgramWire } from '@/lib/programs/api';
-import { GOALS, dayNamesOf, goalKeyOf, type GoalKey } from '@/lib/programs/blueprint';
+import { dayLabel, instantLabel, istIso } from '@/lib/assessments/day';
+import { programsHeadline } from '@/lib/programs/headline';
 import { planHref } from '@/lib/programs/plan-origin';
 import { programsTabs } from '@/lib/programs/tabs';
 import { PageTabs } from '@/components/shell/PageTabs';
 import { TopBar } from '@/components/shell/TopBar';
-import { SearchIcon } from './Icons';
+import { Plus } from '@/components/clients/assessments/Icons';
+import { Avatar } from '@/web-components/ui/Avatar';
+import { Button } from '@/web-components/ui/Button';
 import { Chip } from '@/web-components/ui/Chip';
 import { EmptyState } from '@/web-components/ui/EmptyState';
-import { Facet } from '@/web-components/ui/Facet';
 import { PageHeader } from '@/web-components/ui/PageHeader';
-import { ProgramRow, ProgramRowHead } from '@/web-components/ui/ProgramRow';
 import { RowMenu } from '@/web-components/ui/RowMenu';
-import { Button } from '@/web-components/ui/Button';
-import { Tag } from '@/web-components/ui/Tag';
-import { Avatar } from '@/web-components/ui/Avatar';
-import { DAY_MS, startOfDay } from '@/lib/today/time';
+import { SearchField } from '@/web-components/ui/SearchField';
+import { Segment, SegmentButton } from '@/web-components/ui/Segment';
+import { DAY_MS } from '@/lib/today/time';
 import { unarchiveClient } from '@/lib/clients/status-actions';
 
 /**
- * `/programs` — **who is training on what**, which is the question the word
- * names and the one this section could not answer.
+ * `/programs` — **who is training on what** (redrawn from the reference, 3 Dec 2026).
  *
- * ── WHAT THIS REPLACES, AND WHY IT IS NOT A RENAME ──────────────────────────
- *
- * This route drew the trainer's shelf of BLUEPRINTS, which is now the Templates
- * tab. The distinction is the section's oldest rule and the one it kept
- * breaking on this screen: `POST /v1/templates/{id}/apply` copies a blueprint
- * into `program` and from that moment **a copy is a copy** — nothing reaches
- * back through `program.template_id`, the trainer tunes it for a shoulder or a
- * Tuesday, and what the client is actually doing is the copy. So a page called
- * Programs that listed templates was naming the wrong table, and the right one
- * was reachable nowhere: one client at a time, through that client's file,
- * twenty-four files to answer *is everybody on something*.
- *
- * ── IT IS THE SAME ROW, WITH ONE COLUMN SWAPPED ─────────────────────────────
- *
- * Not a new table and not a new list component: `c-programrow`, the head that
- * ships with it, and `.pgt`'s card — the same eight columns the shelf draws,
- * because a copy and its blueprint have the same shape, the same week count,
- * the same goal and the same stamp. What changes is the fifth column. On a
- * blueprint it is *how many are on this*, which is the only cell on the row
- * that moves without anybody editing the program; on a copy that figure is `1`
- * for the life of the row, so the same 176px track carries the NAME instead —
- * which is the width it was sized for. `ProgramRow`'s `client` prop carries the
- * argument and the head flips the one word over it.
- *
- * ── THE FILTERS ARE STATE, NOT THE URL ──────────────────────────────────────
- *
- * Trap 25 draws the line at what is FETCHED: the tab is in the address because
- * it is a different read, and the client, the status and the goal are not,
- * because every one of them narrows a payload the browser already holds. A
- * `?clientId=` here would spend a server round trip and a history entry on each
- * twitch of a facet. `/clients/assessments` puts the identical three axes in
- * its URL and is right to — that list re-fetches.
- *
- * `Facet` and not `Chip` for the client: its own header names this exact axis
- * as the case its find field was written for. A roster is not a vocabulary of
- * four statuses; it is every person the trainer coaches, and a menu that can
- * only be scrolled asks them to read a list to find somebody whose name they
- * already know.
+ * A program in this product is the COPY a client is on: `POST /v1/templates/{id}/apply` writes an independent row and
+ * nothing reaches back through `template_id`, so this list draws the copies and the shelf of blueprints is the
+ * Templates tab. Above the table, the two things a trainer acts on: who has nothing assigned, and whose block ends
+ * within three weeks. The filters are state, not the URL — each narrows a payload the browser already holds.
  */
 export function ClientPrograms({
   data,
@@ -72,268 +37,235 @@ export function ClientPrograms({
   now: number;
 }) {
   const [query, setQuery] = useState('');
-  const [clientId, setClientId] = useState<string | null>(null);
-  const [status, setStatus] = useState<StatusKey>('active');
-  const [goal, setGoal] = useState<GoalKey | null>(null);
+  const [view, setView] = useState<ViewKey>('all');
+  const [sort, setSort] = useState<SortKey>('ending');
+  const [allUnassigned, setAllUnassigned] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const today = istIso(now);
 
-  /* The roster, keyed, so a row can name its own client without scanning. It is
-     the whole list and not the filtered one: a programme belonging to somebody
-     who has since been archived still has to draw their name, or the row reads
-     as a plan assigned to nobody. */
+  /* The roster, keyed, so a row can name its own client without scanning. It is the whole list and not the filtered
+     one: a programme belonging to somebody who has since been archived still has to draw their name. */
   const byId = useMemo(() => {
     const m = new Map<string, ClientWire>();
     for (const c of data.clients) m.set(c.id, c);
     return m;
   }, [data.clients]);
 
-  const allRows = useMemo(
-    () =>
-      data.programs
-        .map(p => ({ program: p, client: byId.get(p.clientId) ?? null }))
-        /* TOTAL-ORDERED, and the tie-break is not decoration — trap 29: an
-           `ORDER BY` with ties may answer in any order, and this list has one
-           row per client per block, so two programmes written in the same
-           minute would reshuffle between page loads. Newest first, then the
-           name, then the id, which no two rows share. */
-        .sort(
-          (a, b) =>
-            b.program.updatedAt - a.program.updatedAt ||
-            (a.client?.name ?? '').localeCompare(b.client?.name ?? '') ||
-            a.program.id.localeCompare(b.program.id),
-        ),
-    [data.programs, byId],
-  );
-
-  /* AN ARCHIVED CLIENT'S PLAN IS STILL ON THE BOOK, AND IT GOES TO THE BOTTOM. Archiving keeps the program (slots and the
-     plan are kept), so the read still answers it, often as `active`. Listed with the rest it read as somebody training
-     today; with no name in the roster it read as a plan assigned to nobody. It is split off here, before any facet, and
-     drawn under the list, collapsed, the way Clients draws its archived: every count and filter below is about the live
-     book, and the archived list follows only what narrows by person — the search and the Client facet. */
+  /* AN ARCHIVED CLIENT'S PLAN IS STILL ON THE BOOK, AND IT GOES TO THE FOOT. Archiving keeps the plan, so the read still
+     answers it; listed with the rest it read as somebody training today. It is split off before any filter and drawn
+     under the table, behind *View*. */
   const [rows, archivedRows] = useMemo(() => {
     const on: Copy[] = [];
     const off: Copy[] = [];
-    for (const r of allRows) (r.client?.status === 'archived' ? off : on).push(r);
-    return [on, off];
-  }, [allRows]);
-
-  /* THE COUNTS ARE OFF THE OTHER AXES, NOT OFF WHAT IS ON SCREEN. A facet whose
-     figures counted the rows the facets had already left would answer *Ended 0*
-     while filtering to Active — which is a filter reporting on itself. Each
-     axis counts the list with its OWN filter lifted and the others applied,
-     which is what makes the numbers a forecast of pressing it. */
-  const forClient = useMemo(
-    () => rows.filter(r => matchStatus(r.program, status) && matchGoal(r.program, goal) && matchText(r, query)),
-    [rows, status, goal, query],
-  );
-  const forStatus = useMemo(
-    () => rows.filter(r => matchClient(r, clientId) && matchGoal(r.program, goal) && matchText(r, query)),
-    [rows, clientId, goal, query],
-  );
-  const forGoal = useMemo(
-    () => rows.filter(r => matchClient(r, clientId) && matchStatus(r.program, status) && matchText(r, query)),
-    [rows, clientId, status, query],
-  );
-
-  const filtered = useMemo(
-    () =>
-      rows.filter(
-        r =>
-          matchClient(r, clientId) &&
-          matchStatus(r.program, status) &&
-          matchGoal(r.program, goal) &&
-          matchText(r, query),
-      ),
-    [rows, clientId, status, goal, query],
-  );
-
-  const archived = useMemo(
-    () => archivedRows.filter(r => matchClient(r, clientId) && matchText(r, query)),
-    [archivedRows, clientId, query],
-  );
-
-  const goalCounts = useMemo(() => {
-    const m = new Map<GoalKey, number>();
-    for (const r of forGoal) {
-      const k = goalKeyOf(r.program.goal);
-      m.set(k, (m.get(k) ?? 0) + 1);
+    for (const p of data.programs) {
+      const client = byId.get(p.clientId) ?? null;
+      const r: Copy = { program: p, client, progress: progressOf(p, today) };
+      (client?.status === 'archived' ? off : on).push(r);
     }
-    return m;
-  }, [forGoal]);
+    return [on, off];
+  }, [data.programs, byId, today]);
 
-  /* The Goal column is dropped when no row has one (it was 150px of nothing on every row), and the last
-     column is PROGRESS — where a copy is in its block — rather than when it was last edited, which read
-     *today* on all seven rows of a book written this morning. */
-  const noGoal = filtered.every((r) => !r.program.goal);
-  const listClass = ['ptrow--cp', noGoal ? 'ptrow--nog' : null].filter(Boolean).join(' ');
+  const current = useMemo(() => rows.filter((r) => isCurrent(r.program)), [rows]);
+  const ending = useMemo(
+    () => current.filter((r) => r.progress.ending).sort((a, b) => (a.progress.left ?? 0) - (b.progress.left ?? 0)),
+    [current],
+  );
 
-  /* WHO HAS NOTHING ASSIGNED: the header counts them, and now the page names them, each with the verb. The
-     other half of the loop the Plan tab opened — it carries a client into the shelf with `?client=`. */
+  /* WHO HAS NOTHING ASSIGNED: not archived, and no running or paused block. Each with the verb, which carries them into
+     the shelf with `?client=` — the other half of the loop the Plan tab opened. */
   const unassigned = useMemo(() => {
-    const live = new Set(rows.filter((r) => isCurrent(r.program)).map((r) => r.program.clientId));
+    const live = new Set(current.map((r) => r.program.clientId));
     return data.clients
       .filter((c) => c.status !== 'archived' && !live.has(c.id))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [rows, data.clients]);
-  const [allUnassigned, setAllUnassigned] = useState(false);
-  const showUnassigned =
-    unassigned.length > 0 && (status === 'active' || status === 'all') && clientId === null && query.trim() === '' && goal === null;
+  }, [current, data.clients]);
 
-  const narrowed = clientId !== null || status !== 'active' || goal !== null || query.trim() !== '';
+  /* The chips count against the search, so each figure is a forecast of pressing it. */
+  const searched = useMemo(() => rows.filter((r) => matchText(r, query)), [rows, query]);
+  const counts: Record<ViewKey, number> = {
+    all: searched.filter((r) => isCurrent(r.program)).length,
+    ending: searched.filter((r) => isCurrent(r.program) && r.progress.ending).length,
+    paused: searched.filter((r) => r.program.status === 'paused').length,
+    ended: searched.filter((r) => !isCurrent(r.program)).length,
+  };
+  /* Paused and Ended are drawn only when there is one, or while one is the filter — most books never hold a paused
+     block, and a chip that always answers 0 is noise. */
+  const views = VIEWS.filter((v) => v.always || counts[v.key] > 0 || view === v.key);
+
+  const shown = useMemo(
+    () => searched.filter((r) => matchView(r, view)).sort(sort === 'az' ? byClient : byEnding),
+    [searched, view, sort],
+  );
+  const archived = useMemo(() => archivedRows.filter((r) => matchText(r, query)), [archivedRows, query]);
+  const narrowed = view !== 'all' || query.trim() !== '';
 
   return (
     <>
       <TopBar crumb="Fitness · Programs" title="Programs" />
 
-      <main className="main body--flush pg" id="main-content">
-        {/* `ph--pglist` is the shelf's class and this screen wears it for the
-            same reason: on a phone it stands the headline down, because the
-            crumb and the active tab both already say *Programs*. `ph--pgshelf`
-            is NOT worn — that one stands a primary button down, and there is no
-            primary here. Nothing on this page creates a programme: a copy is
-            made by assigning a blueprint, which is the Templates tab's verb and
-            the client file's, and a *New program* button here would offer to
-            make one with nobody to give it to. */}
-        {/* `PageHeader`, not a hand-written `.ph` — the shelf next door writes
-            its own and is the call-site `check-components` records; a second
-            copy is how the two headers on one tab strip drift apart.
-
-            `ph--pglist` is the shelf's class and this screen wears it for the
-            same reason: on a phone it stands the headline down, because the
-            crumb and the active tab both already say *Programs*.
-            `ph--pgshelf` is NOT worn — that one stands a primary button down,
-            and there is no primary here. Nothing on this page creates a
-            programme: a copy is made by assigning a blueprint, which is the
-            Templates tab's verb and the client file's, and a *New program*
-            button here would offer to make one with nobody to give it to.
-
-            The strip goes in `children` and not in `tabs`: that prop wraps what
-            it is given in a `.ph__tabs`, and `PageTabs` renders its own — the
-            prop's note says so and names the component. What goes in here is
-            `.pgtabs`, the row that holds the strip AND the search field, which
-            is `/programs/templates`' arrangement and its argument: the field
-            that narrows the list belongs beside the tabs that change it. */}
+      <main className="main body--flush pg pgl" id="main-content">
         <PageHeader
           title="Programs"
-          /* `headerLine` — THE SENTENCE IS ABOUT PEOPLE, NOT ABOUT ROWS.
-             *24 programmes* restates the list under it; what no column answers
-             by being scanned is how many of the roster are training to
-             something at all, which is the figure a trainer opens this page
-             for. Its own header carries the arithmetic. */
-          sub={headerLine(rows, data.clients)}
+          /* THE SENTENCE IS ABOUT PEOPLE, NOT ABOUT ROWS: how much of the roster is training to something at all. */
+          sub={headerLine(current, data.clients)}
           className="ph--pglist"
+          /* A program is made by assigning a template to somebody, so the verb opens the shelf to pick one; the
+             template's own Assign asks who. */
+          actions={
+            <Button variant="primary" href="/programs/templates">
+              <Plus size={15} />
+              Assign a program
+            </Button>
+          }
         >
-          <div className="pgtabs">
+          <div className="pgl__tabs">
             <PageTabs
               label="Fitness"
               current="programs"
-              /* No badge on Templates: its only source was the whole template read (rows, tree counts, assignments)
-                 kept for its length. The Templates page already draws no count on Programs, so the strip is even. */
-              tabs={programsTabs('programs')}
+              tabs={programsTabs('programs', { templates: data.templateCount })}
             />
-
-            <label className="search pgtabs__q">
-              <SearchIcon />
-              <input
-                type="search"
-                placeholder="Search programs and clients"
-                aria-label="Search programs and clients"
-                value={query}
-                onChange={e => setQuery(e.target.value)}
-              />
-            </label>
           </div>
         </PageHeader>
 
-        <div className="pgt">
-          <div className="pgt__hd">
-            <div className="pgt__sort">
-              <span className="pgt__sortk">Filter</span>
-              <Facet
-                label="Client"
-                single
-                /* THE AXIS WHOSE VALUES ARE PEOPLE, and the only one here wide
-                   enough to hold a find field — `Facet`'s own note names it as
-                   the case the field was written for. `find` carries the phone,
-                   because a trainer who has just had a message often has the
-                   number and not the spelling. */
-                width={288}
-                search={{
-                  placeholder: 'Search by name or phone',
-                  empty: 'No client matches your search',
-                  noun: 'clients',
-                }}
-                selected={clientId ? [clientId] : []}
-                onChange={next => setClientId(next[0] ?? null)}
-                options={clientOptions(forClient, data.clients)}
-              />
-              <Facet
-                label="Status"
-                /* SINGLE, with *All* in the list, and the pill stays OFF on the
-                   default. `Facet` draws `facet--on` from a non-empty
-                   selection, so passing `[]` for the value that is not
-                   filtering is what stops a filter lighting up to say it is not
-                   one. *Active* is the default rather than *All* because a list
-                   that opens on every block anybody has ever finished is a list
-                   whose first screen is history. */
-                single
-                defaultValue="active"
-                selected={status === 'active' ? [] : [status]}
-                onChange={next => setStatus((next[0] as StatusKey) ?? 'active')}
-                options={STATUSES.map(s => ({
-                  value: s.key,
-                  label: s.label,
-                  count: forStatus.filter(r => matchStatus(r.program, s.key)).length,
-                  /* Paused is drawn only when there is one, or while it is the filter — most books never hold a
-                     paused block, and an option that always answers 0 is noise, as with the goal chips. */
-                })).filter(o => o.value !== 'paused' || o.count > 0 || status === 'paused')}
-              />
-            </div>
+        <div className="pgl__body">
+          {(unassigned.length > 0 || ending.length > 0) && (
+            <div className="pgl__cards">
+              {unassigned.length > 0 && (
+                <section className="pgl__card pgl__card--warn" aria-labelledby="pgl-nop">
+                  <header className="pgl__ch">
+                    <h2 id="pgl-nop" className="pgl__ck">
+                      Nothing assigned · {unassigned.length}
+                    </h2>
+                    <p className="pgl__lg">They have no plan to train from.</p>
+                  </header>
+                  <ul className="pgl__nop" role="list">
+                    {(allUnassigned ? unassigned : unassigned.slice(0, 3)).map((c) => (
+                      <li key={c.id}>
+                        <a className="pgl__who" href={`/clients/${c.id}`}>
+                          <Avatar id={c.id} name={c.name} size="sm" />
+                          <span className="pgl__wt">
+                            <b>{c.name}</b>
+                            <span>{standingOf(c, now)}</span>
+                          </span>
+                        </a>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          href={`/programs/templates?client=${c.id}`}
+                          aria-label={`Assign a plan to ${c.name}`}
+                        >
+                          <span className="pgl__lg">Assign a plan</span>
+                          <span className="pgl__sm">Assign</span>
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                  {unassigned.length > 3 && (
+                    <div className="pgl__cf">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setAllUnassigned((v) => !v)}
+                        aria-expanded={allUnassigned}
+                      >
+                        {allUnassigned ? 'Show fewer' : `Show all ${unassigned.length}`}
+                      </Button>
+                    </div>
+                  )}
+                </section>
+              )}
 
-            {/* The goal chips are the shelf's, verbatim in shape: a short fixed
-                vocabulary a screen can draw all of is exactly what a `Chip` row
-                is for, and unlike the two axes above it needs no name — every
-                value in it is a goal and reads as one. Drawn only where it
-                narrows anything: two goals across a whole book is a filter that
-                cannot separate it. */}
-            {goalCounts.size > 1 && (
-              <div className="tools" role="group" aria-label="Filter by goal">
-                <Chip pressed={goal === null} onClick={() => setGoal(null)}>
-                  All {forGoal.length}
-                </Chip>
-                {GOALS.filter(g => (goalCounts.get(g.key) ?? 0) > 0).map(g => (
+              {ending.length > 0 && (
+                <section className="pgl__card pgl__card--end" aria-labelledby="pgl-end">
+                  <header className="pgl__ch">
+                    <h2 id="pgl-end" className="pgl__ck">
+                      Ending within 3 weeks · {ending.length}
+                    </h2>
+                    <p>Line up their next block so they don&rsquo;t stall.</p>
+                  </header>
+                  <ul className="pgl__ends" role="list">
+                    {ending.map((r) => (
+                      <li key={r.program.id}>
+                        <a className="pgl__end" href={planHref(r.program.clientId, r.program.id, 'programs')}>
+                          <Avatar id={r.program.clientId} name={r.client?.name ?? 'Client'} size="sm" className="pgl__ea" />
+                          <span>{firstName(r.client?.name)}</span>
+                          <b>{r.progress.short}</b>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="pgl__cf">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setQuery('');
+                        setView(view === 'ending' ? 'all' : 'ending');
+                      }}
+                      aria-pressed={view === 'ending'}
+                    >
+                      {view === 'ending' ? 'Show everyone' : 'Show only these'}
+                    </Button>
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
+
+          <section className="pgl__list" aria-label="Client programs">
+            <div className="pgl__bar">
+              <SearchField
+                className="pgl__q"
+                label="Program or client"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <div className="pgl__chips" role="group" aria-label="Show">
+                {views.map((v) => (
                   <Chip
-                    key={g.key}
-                    pressed={goal === g.key}
-                    onClick={() => setGoal(goal === g.key ? null : g.key)}
+                    key={v.key}
+                    className="pgl__chip"
+                    pressed={view === v.key}
+                    onClick={() => setView(v.key)}
                   >
-                    {g.label} {goalCounts.get(g.key)}
+                    {v.label} <span className="pgl__chipn">{counts[v.key]}</span>
                   </Chip>
                 ))}
               </div>
-            )}
-          </div>
+              <div className="pgl__sort">
+                <span className="pgl__sortk">Sort</span>
+                <Segment label="Sort programs" mode="single">
+                  <SegmentButton mode="single" pressed={sort === 'ending'} onClick={() => setSort('ending')}>
+                    <span className="pgl__lg">Ending first</span>
+                    <span className="pgl__sm">Ending</span>
+                  </SegmentButton>
+                  <SegmentButton mode="single" pressed={sort === 'az'} onClick={() => setSort('az')}>
+                    <span className="pgl__lg">Client A–Z</span>
+                    <span className="pgl__sm">A–Z</span>
+                  </SegmentButton>
+                </Segment>
+              </div>
+            </div>
 
-          <div className="pgt__body">
-            {filtered.length === 0 ? (
-              /* TWO EMPTIES, NOT ONE — `EmptyState`'s own rule, and the shelf's
-                 note beside its own pair. *Nothing matches* over a book of
-                 forty and *nobody is on a program* are the same shape and
-                 completely different claims, and only the first is arrived at
-                 by typing, which is why only the first is a `role="status"`:
-                 the rows vanish silently and a reader is left in a region that
-                 has gone blank. */
+            {shown.length === 0 ? (
               <EmptyState
                 kind={narrowed ? 'filtered' : 'first-run'}
                 title={narrowed ? 'No programs match' : 'Nobody is on a program yet'}
                 body={
                   narrowed
-                    ? `Nothing here matches${query.trim() ? ` “${query.trim()}”` : ' the filters you have set'}. ${rows.length} program${rows.length === 1 ? ' is' : 's are'} on the book.`
+                    ? `Nothing here matches${query.trim() ? ` “${query.trim()}”` : ' this filter'}. ${current.length} program${current.length === 1 ? ' is' : 's are'} running.`
                     : 'A program is a copy of one of your templates, made when you assign it to somebody. Assign one and it appears here.'
                 }
                 action={
                   narrowed ? (
-                    <Button variant="secondary" onClick={clearAll}>
-                      Clear the filters
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setQuery('');
+                        setView('all');
+                      }}
+                    >
+                      Show every program
                     </Button>
                   ) : (
                     <Button href="/programs/templates" variant="primary">
@@ -343,59 +275,75 @@ export function ClientPrograms({
                 }
               />
             ) : (
-              <div className="pgt__main">
-                <ProgramRowHead client actionable lastHead="Progress" className={listClass} />
-                <ul className="pgt__l" role="list">
-                  {filtered.map(r => (
-                    <li key={r.program.id}>
-                      <CopyRow row={r} now={now} className={listClass} />
-                    </li>
-                  ))}
-                </ul>
+              <div className="pgl__scroll">
+                <table className="pgl__tbl">
+                  <colgroup>
+                    <col className="pgl__c1" />
+                    <col className="pgl__c2" />
+                    <col className="pgl__c3" />
+                    <col className="pgl__c4" />
+                    <col className="pgl__c5" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th scope="col">Client</th>
+                      <th scope="col">Program</th>
+                      <th scope="col">Trains on</th>
+                      <th scope="col">Progress</th>
+                      <th scope="col">
+                        <span className="sr-only">More</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((r) => (
+                      <CopyRow key={r.program.id} row={r} />
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
-
-            {showUnassigned && (
-              <section className="pgt__nop" aria-label="Clients with nothing assigned">
-                <h2 className="pgt__nopt">
-                  Nothing assigned <span className="ink3">· {unassigned.length}</span>
-                </h2>
-                <ul className="pgt__nopl" role="list">
-                  {(allUnassigned ? unassigned : unassigned.slice(0, 5)).map((c) => (
-                    <li key={c.id} className="pgt__nopr">
-                      <Avatar id={c.id} name={c.name} size="sm" />
-                      <span className="pgt__nopn">{c.name}</span>
-                      <Button variant="secondary" size="sm" href={`/programs/templates?client=${c.id}`}>
-                        Assign a plan
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-                {unassigned.length > 5 && (
-                  <Button variant="ghost" size="sm" onClick={() => setAllUnassigned((v) => !v)} aria-expanded={allUnassigned}>
-                    {allUnassigned ? 'Show fewer' : `Show all ${unassigned.length}`}
-                  </Button>
-                )}
-              </section>
+            {/* THE PHONE'S LIST — the same rows as cards (the reference), shown by CSS at ≤620px instead of the table,
+                whose five columns do not fit a phone. The whole card opens the plan. */}
+            {shown.length > 0 && (
+              <ul className="pgl__ml" role="list">
+                {shown.map((r) => (
+                  <li key={r.program.id}>
+                    <CopyCard row={r} />
+                  </li>
+                ))}
+              </ul>
             )}
 
-            {archived.length > 0 && <ArchivedPlans rows={archived} />}
+            {archived.length > 0 && (
+              <div className="pgl__foot">
+                <p>
+                  {archived.length} archived program{archived.length === 1 ? '' : 's'} ·{' '}
+                  <button
+                    type="button"
+                    className="pgl__view"
+                    onClick={() => setShowArchived((v) => !v)}
+                    aria-expanded={showArchived}
+                  >
+                    {showArchived ? 'Hide' : 'View'}
+                  </button>
+                </p>
+                {showArchived && <ArchivedPlans rows={archived} />}
+              </div>
+            )}
+          </section>
+
+          {/* On a phone the header's primary moves to the foot of the page, above the tab bar (the reference). */}
+          <div className="pgl__mfoot">
+            <Button variant="secondary" href="/programs/templates">
+              <Plus size={15} />
+              Assign a program
+            </Button>
           </div>
         </div>
       </main>
     </>
   );
-
-  /* BACK TO THE DEFAULT, NOT TO NOTHING. *Active* is where this list opens and
-     `narrowed` is measured against that, so clearing to *All* would leave the
-     button standing under an empty state offering to clear filters it had just
-     set. The verb means *put it back the way it opened*. */
-  function clearAll() {
-    setQuery('');
-    setClientId(null);
-    setStatus('active');
-    setGoal(null);
-  }
 }
 
 /* ══════════════════════════════════════════════════════════ one row ══ */
@@ -403,119 +351,154 @@ export function ClientPrograms({
 interface Copy {
   program: ProgramWire;
   client: ClientWire | null;
+  progress: Progress;
 }
 
 /**
- * ONE CLIENT'S COPY, AS COLUMNS — and every figure on it comes off the copy's
- * own row rather than off the blueprint it was taken from.
+ * ONE CLIENT'S COPY — and every figure on it comes off the copy's own row (`trainingDays`, `weeks`, its dates) rather
+ * than off the blueprint it was taken from, which by then may be deleted or three revisions on.
  *
- * That is `V2__program_shape.sql`'s whole point: `day_labels`, `weeks` and
- * `training_days` are columns on `program` precisely so a copy can be drawn,
- * and named, without reading its exercises or reaching back through
- * `template_id` — which by then may be a blueprint the trainer deleted, or one
- * that has moved three times since.
+ * The program's name is the row's link (stretched over the row), to the copy's OWN route with `?from=programs`, so the
+ * plan's crumb comes back here and not into the client's file. The ⋯ holds the two other places a trainer goes.
  */
-function CopyRow({ row, now, className }: { row: Copy; now: number; className?: string }) {
-  const { program, client } = row;
+function CopyRow({ row }: { row: Copy }) {
+  const { program, client, progress } = row;
   const days = daysOfCopy(program);
-  const paused = program.status === 'paused';
-  const ended = !paused && program.status !== 'active';
-  const progress = progressOf(program, now);
-  /* The real weekdays, where the client's own week agrees with the plan's day count: *Day 1 · Day 2 · Day 3* is
-     slot ordinals and says nothing a trainer can scan. */
-  const week = [...(client?.weeklySchedule ?? [])].sort((a, b) => a.weekday - b.weekday);
-  const weekdays =
-    week.length > 0 && week.length === days.length
-      ? week.map((w) => WEEKDAY[w.weekday - 1]).join(' · ')
-      : null;
+  const weeks = program.weeks ?? null;
+  /* The client's real weekdays (their standing slots, 1 = Monday) — what *trains on* means. A client with no slots
+     has no fixed days, and the row says so rather than guessing them from the plan's day count. */
+  const weekdays = [...new Set((client?.weeklySchedule ?? []).map((w) => w.weekday))].sort((a, b) => a - b);
+  const name = client?.name ?? 'Client';
 
   return (
-    <ProgramRow
-      name={program.name}
-      /* THE COPY'S OWN ROUTE, never `/programs/{templateId}`. `ProgramTab`'s
-         own note says it in one line — that URL is not this client's copy —
-         and a row that linked there would open the blueprint under the name of
-         the person whose tuned version the trainer was looking for. */
-      /* `?from=programs`, WHICH IS THE ONE THING THIS ROW KNOWS AND THE
-         SCREEN IT OPENS CANNOT. A copy hangs off two shelves — this list and
-         the client's own file — and the plan screen is byte-identical from
-         either, so without the parameter its crumb would send a trainer who
-         came off THIS page into a stranger's file. See `plan-origin.ts`. */
-      href={planHref(program.clientId, program.id, 'programs')}
-      sub={weekdays ?? dayNamesOf(program, days)}
-      days={days}
-      weekdays={weekdays ? week.map((w) => w.weekday) : undefined}
-      /* Unused on this row: `client` takes the column. Passed as 1 because a
-         copy is one use of the blueprint it came from. */
-      used={1}
-      client={client ? { id: client.id, name: client.name } : undefined}
-      weeks={program.weeks ?? 1}
-      goal={program.goal}
-      className={className}
-      edited={progress.text}
-      editedLabel=""
-      /* ENDED IS DRAWN AND ACTIVE IS NOT. A tag on every row of a list filtered
-         to Active is a tag saying nothing; the one that has to be visible is
-         the block that is over, because the *All* filter is where a trainer
-         goes looking for what somebody did last time and every row there would
-         otherwise read as current. NEUTRAL, and it is the only tone that is
-         right: a finished block is not a warning, not a success and not
-         provenance — `--acc` beside it is what *From templates* means on a
-         shelf row, and two accent tags on one row would be two claims about
-         where the plan came from. */
-      tag={
-        ended ? (
-          <Tag>Ended</Tag>
-        ) : paused ? (
-          /* Neutral like *Ended*, for the same reason: a client on holiday is not a warning. It is drawn because
-             a paused block is still the client's plan and would otherwise read as one that is running. */
-          <Tag>Paused</Tag>
-        ) : progress.tag ? (
-          <Tag tone="warn">{progress.tag}</Tag>
-        ) : undefined
-      }
-      /* ONE CONTROL, THE SAME ON EVERY ROW (25 Nov 2026). It was a ⋯ menu where a template is still
-         there and a bare › where it is not, so the column changed shape row to row and the › read as
-         *open this row* while it opened the client's file. The row itself opens the plan; the ⋯ holds
-         the two other places a trainer goes from it. */
-      actions={
+    <tr className="pgl__row">
+      <td>
+        <span className="pgl__who">
+          <Avatar id={program.clientId} name={name} size="sm" />
+          <b className="pgl__cn">{name}</b>
+        </span>
+      </td>
+      <td>
+        <a className="pgl__pn" href={planHref(program.clientId, program.id, 'programs')}>
+          {program.name}
+        </a>
+        <span className="pgl__ps">
+          {[
+            weeks ? `${weeks} week${weeks === 1 ? '' : 's'}` : null,
+            days.length ? `${days.length} day${days.length === 1 ? '' : 's'} a week` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ') || '—'}
+        </span>
+      </td>
+      <td>
+        {weekdays.length > 0 ? (
+          <>
+            <span className="pgl__days" aria-hidden="true">
+              {WEEK_LETTER.map((l, i) => (
+                <i key={i} className={weekdays.includes(i + 1) ? 'on' : undefined}>
+                  {l}
+                </i>
+              ))}
+            </span>
+            <span className="pgl__dl">{weekdays.map((d) => WEEKDAY[d - 1]).join(' · ')}</span>
+          </>
+        ) : (
+          <span className="pgl__dl">No fixed days</span>
+        )}
+      </td>
+      <td>
+        <span className="pgl__pr">
+          <b>{progress.text}</b>
+          {progress.left !== null || progress.note ? (
+            <span className={progress.ending ? 'pgl__left pgl__left--soon' : 'pgl__left'}>{progress.note}</span>
+          ) : null}
+        </span>
+        <WeekBar weeks={weeks} progress={progress} />
+      </td>
+      <td className="pgl__act">
         <RowMenu
           label={`More for ${program.name}`}
           items={[
-            { label: `Open ${client?.name ?? 'the client'}'s file`, href: `/clients/${program.clientId}` },
-            /* THE BLUEPRINT, WHERE ONE IS STILL THERE. Null once it has been deleted, which is
-               survivable — the copy is whole on its own — so the item is left out, not drawn dead. */
+            { label: `Open ${name}'s file`, href: `/clients/${program.clientId}` },
+            /* THE BLUEPRINT, WHERE ONE IS STILL THERE. Null once deleted, which is survivable — the copy is whole. */
             ...(program.templateId ? [{ label: 'Open the template it came from', href: `/programs/${program.templateId}` }] : []),
           ]}
         />
-      }
-    />
+      </td>
+    </tr>
+  );
+}
+
+/** One segment per week of the block: behind the client, the week they are in, still to come. */
+function WeekBar({ weeks, progress }: { weeks: number | null; progress: Progress }) {
+  if (!weeks || weeks <= 0) return null;
+  return (
+    <span
+      className={['pgl__wk', weeks > 16 ? 'pgl__wk--long' : null, progress.text === 'Paused' ? 'pgl__wk--held' : null]
+        .filter(Boolean)
+        .join(' ')}
+      role="img"
+      aria-label={progress.text}
+    >
+      {weeks > 16 ? (
+        <i className="done" style={{ width: `${(Math.max(0, progress.done) / weeks) * 100}%` }} />
+      ) : (
+        Array.from({ length: weeks }, (_, i) => (
+          <i key={i} className={i < progress.done ? 'done' : i === progress.done && progress.live ? 'now' : undefined} />
+        ))
+      )}
+    </span>
+  );
+}
+
+/** The phone's row: who, the plan and their days on one line, the weeks left, and the bar with *Wk 5/8*. */
+function CopyCard({ row }: { row: Copy }) {
+  const { program, client, progress } = row;
+  const name = client?.name ?? 'Client';
+  const weekdays = [...new Set((client?.weeklySchedule ?? []).map((w) => w.weekday))].sort((a, b) => a - b);
+  return (
+    <a className="pgl__mc" href={planHref(program.clientId, program.id, 'programs')}>
+      <Avatar id={program.clientId} name={name} size="md" />
+      <span className="pgl__mb">
+        <span className="pgl__mt">
+          <span className="pgl__wt">
+            <b>{name}</b>
+            <span>{[program.name, ...weekdays.map((d) => WEEKDAY[d - 1])].join(' · ')}</span>
+          </span>
+          {progress.note && (
+            <span className={progress.ending ? 'pgl__left pgl__left--soon' : 'pgl__left'}>{progress.note}</span>
+          )}
+        </span>
+        <span className="pgl__mw">
+          <WeekBar weeks={program.weeks ?? null} progress={progress} />
+          <b>{progress.wk}</b>
+        </span>
+      </span>
+    </a>
   );
 }
 
 /**
- * The Archived list — the plans of archived clients, from the same reads, under the list. `Clients`' `ArchivedList` in
- * shape and in class (`.rst__archived`): who, which plan, when they were archived, and Unarchive, which brings the client
- * back and with them their plan into the list above. The name opens the plan, the way a row does.
+ * The plans of archived clients, behind the foot's *View*: who, which plan, when they were archived, and Unarchive,
+ * which brings the client back and with them their plan into the table above. The name opens the plan.
  */
 function ArchivedPlans({ rows }: { rows: Copy[] }) {
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   return (
-    <details className="rst__archived">
-      <summary>{rows.length} archived</summary>
-      <ul>
+    <>
+      <ul className="pgl__arch" role="list">
         {rows.map(({ program, client }) => (
           <li key={program.id}>
             <a href={planHref(program.clientId, program.id, 'programs')}>{client?.name ?? 'Client'}</a>
             <span className="ink3">
-              {' · '}{program.name}
+              {' · '}
+              {program.name}
               {program.status === 'paused' ? ' · Paused' : isCurrent(program) ? '' : ' · Ended'}
-              {client?.archivedAt
-                ? ` · Archived ${new Date(client.archivedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
-                : ''}
-            </span>{' '}
+              {client?.archivedAt ? ` · Archived ${instantLabel(client.archivedAt)}` : ''}
+            </span>
             <Button
               variant="secondary"
               size="sm"
@@ -535,61 +518,49 @@ function ArchivedPlans({ rows }: { rows: Copy[] }) {
           </li>
         ))}
       </ul>
-      {message && <p className="fail" role="alert">{message}</p>}
-    </details>
+      {message && (
+        <p className="fail" role="alert">
+          {message}
+        </p>
+      )}
+    </>
   );
 }
 
 /* ═══════════════════════════════════════════════════════ the filters ══ */
 
-type StatusKey = 'all' | 'active' | 'paused' | 'ended';
+type ViewKey = 'all' | 'ending' | 'paused' | 'ended';
+type SortKey = 'ending' | 'az';
 
-const STATUSES: { key: StatusKey; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'active', label: 'Active' },
-  /* PAUSED IS NOT ENDED. The schema allows `active`, `paused` and `completed`
-     (`program_status`), and a paused block — a client on holiday — is still
-     that client's plan: it is not history, and folding it into *Ended* told the
-     trainer the client had finished and the header that they had nothing. */
+const VIEWS: { key: ViewKey; label: string; always?: boolean }[] = [
+  /* *All* is every running or paused block — what the trainer is coaching now. A finished block is history, and has
+     its own chip, so the list does not open on everything anybody ever finished. */
+  { key: 'all', label: 'All', always: true },
+  { key: 'ending', label: 'Ending soon', always: true },
+  /* PAUSED IS NOT ENDED: a client on holiday is still on that plan. */
   { key: 'paused', label: 'Paused' },
-  /* `completed`, and anything else the wire might carry that is neither of the
-     two running states. */
   { key: 'ended', label: 'Ended' },
 ];
 
-function matchStatus(p: ProgramWire, key: StatusKey): boolean {
+function matchView(r: Copy, key: ViewKey): boolean {
   switch (key) {
     case 'all':
-      return true;
-    case 'active':
+      return isCurrent(r.program);
+    case 'ending':
+      return isCurrent(r.program) && r.progress.ending;
     case 'paused':
-      return p.status === key;
+      return r.program.status === 'paused';
     case 'ended':
-      return !isCurrent(p);
+      return !isCurrent(r.program);
   }
 }
 
-/** Still the client's plan: running, or paused. What *on a program* means to the header and the unassigned list. */
+/** Still the client's plan: running, or paused. What *on a program* means to the header and the unassigned card. */
 function isCurrent(p: ProgramWire): boolean {
   return p.status === 'active' || p.status === 'paused';
 }
 
-function matchClient(r: Copy, clientId: string | null): boolean {
-  return clientId === null || r.program.clientId === clientId;
-}
-
-function matchGoal(p: ProgramWire, goal: GoalKey | null): boolean {
-  return goal === null || goalKeyOf(p.goal) === goal;
-}
-
-/**
- * The field matches the PROGRAMME and the PERSON, which is why it says both.
- *
- * A trainer looking for *Meera's block* has one of those two words, and which
- * one it is depends entirely on whether they are thinking about the plan or the
- * client. A field that took only the first would send them to the facet for a
- * name they had already typed.
- */
+/** The field matches the PROGRAMME and the PERSON, which is why it says both. */
 function matchText(r: Copy, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
@@ -600,93 +571,128 @@ function matchText(r: Copy, query: string): boolean {
   );
 }
 
-/**
- * The client facet's rows, counted against the OTHER axes — see the call-site.
- *
- * Only clients who have a programme are offered: a facet listing the whole
- * roster would offer twenty-four names of which nine answer an empty list, and
- * an option that is guaranteed to yield nothing is one a trainer learns to
- * distrust the rest of the list for. Sorted by name, which is how somebody
- * scans for one they already know — never by count, which reorders the list
- * every time another axis moves.
- */
-function clientOptions(rows: Copy[], clients: ClientWire[]) {
-  const counts = new Map<string, number>();
-  for (const r of rows) counts.set(r.program.clientId, (counts.get(r.program.clientId) ?? 0) + 1);
-
-  return clients
-    .filter(c => counts.has(c.id))
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map(c => ({ value: c.id, label: c.name, count: counts.get(c.id) ?? 0 }));
+/* TOTAL-ORDERED, both of them: an order with ties reshuffles between loads. The id breaks the last tie. */
+function byEnding(a: Copy, b: Copy): number {
+  return (
+    rank(a) - rank(b) ||
+    (rank(a) === 2 ? (b.program.endDate ?? '').localeCompare(a.program.endDate ?? '') : 0) ||
+    (a.progress.left ?? Infinity) - (b.progress.left ?? Infinity) ||
+    (a.client?.name ?? '').localeCompare(b.client?.name ?? '') ||
+    a.program.id.localeCompare(b.program.id)
+  );
+}
+/** Running first (soonest end at the top), then paused, then finished (latest first). */
+function rank(r: Copy): number {
+  return r.program.status === 'active' ? 0 : r.program.status === 'paused' ? 1 : 2;
+}
+function byClient(a: Copy, b: Copy): number {
+  return (
+    (a.client?.name ?? '').localeCompare(b.client?.name ?? '') ||
+    rank(a) - rank(b) ||
+    b.program.updatedAt - a.program.updatedAt ||
+    a.program.id.localeCompare(b.program.id)
+  );
 }
 
 /* ═══════════════════════════════════════════════════════════ prose ══ */
 
 /**
- * *18 clients training · 6 with nothing on* — two clauses, counted separately.
- *
- * Neither is derived from the other and neither is a row count: a client may
- * hold two programmes (a live one and the block behind it), so summing the list
- * would over-count people, and the figure under the word *Programs* that a
- * trainer actually wants is how much of their roster is covered.
- *
- * The second clause is the actionable one and is dropped at zero. Archived
- * clients are out of both — somebody who has left is not a gap in the coaching.
+ * *11 clients on a program · 2 with nothing assigned* — people, not rows: a client may hold a live block and the one
+ * behind it. The second clause is dropped at zero; archived clients are out of both.
  */
-function headerLine(rows: Copy[], clients: ClientWire[]): string {
-  const live = new Set(
-    rows.filter(r => isCurrent(r.program)).map(r => r.program.clientId),
+function headerLine(current: Copy[], clients: ClientWire[]): ReactNode {
+  const { on, off } = programsHeadline(current.map((r) => r.program), clients);
+  if (on === 0) return 'Nobody is on a program yet';
+  return (
+    <>
+      {on} <span className="pgl__lg">client{on === 1 ? '' : 's'} </span>on a program
+      {off > 0 ? ` · ${off} with nothing assigned` : ''}
+    </>
   );
-  const roster = clients.filter(c => c.status !== 'archived');
-  const on = roster.filter(c => live.has(c.id)).length;
-  const off = roster.length - on;
-
-  const first =
-    on === 0
-      ? 'Nobody is on a program yet'
-      : `${on} client${on === 1 ? '' : 's'} training on a program`;
-
-  return off > 0 && on > 0 ? `${first} · ${off} with nothing assigned` : first;
 }
 
 /**
- * The slots this copy trains.
- *
- * `trainingDays` is the authority — law 2, *a day exists when the trainer lays
- * it out* — and the fallback is `dayLabels`' own keys rather than a scan of the
- * exercises, because this screen deliberately does not read them. A copy
- * written before `V2` has neither and draws an empty strip, which is honest:
- * the shape of that block is not on the wire.
+ * Where a client with nothing assigned stands, in a few words. *Lapsed* is the roster's rule (nothing delivered in 30
+ * days, `lib/clients/roster.ts`); a prospect who never trained has not started yet.
  */
-const WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-/** Where a copy is in its block, against the SERVER's instant. `tag` is set only when the block is about to
- *  run out or already has — the same rule family as a pack that is ending. */
-function progressOf(p: ProgramWire, now: number): { text: string; tag: string | null } {
-  const weeks = p.weeks ?? null;
-  if (p.status !== 'active') return { text: weeks ? `${weeks} weeks` : '—', tag: null };
-  const today = startOfDay(now);
-  const start = p.startDate ? startOfDay(Date.parse(`${p.startDate}T00:00:00`)) : null;
-  if (start !== null && start > today) {
-    return { text: `Starts ${new Date(start).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`, tag: null };
-  }
-  const week = start === null ? null : Math.max(1, Math.floor((today - start) / (7 * DAY_MS)) + 1);
-  const text = week === null ? '—' : weeks ? `Week ${Math.min(week, weeks)} of ${weeks}` : `Week ${week}`;
-  if (p.endDate) {
-    const left = Math.round((startOfDay(Date.parse(`${p.endDate}T00:00:00`)) - today) / DAY_MS);
-    if (left < 0) return { text, tag: 'Ran out' };
-    if (left === 0) return { text, tag: 'Ends today' };
-    if (left <= 7) return { text, tag: `Ends in ${left} ${left === 1 ? 'day' : 'days'}` };
-  }
-  return { text, tag: null };
+function standingOf(c: ClientWire, now: number): string {
+  const lead = c.status === 'prospect' ? 'Prospect' : c.status === 'paused' ? 'Paused' : null;
+  if (c.lastDoneAt === null) return lead ? `${lead} · hasn't started yet` : 'No sessions yet';
+  const last = `last session ${instantLabel(c.lastDoneAt)}`;
+  if (lead) return `${lead} · ${last}`;
+  return now - c.lastDoneAt > 30 * DAY_MS ? `Lapsed · ${last}` : `Last session ${instantLabel(c.lastDoneAt)}`;
 }
 
+function firstName(name: string | null | undefined): string {
+  return (name ?? 'Client').trim().split(/\s+/)[0] ?? 'Client';
+}
+
+const WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEK_LETTER = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+interface Progress {
+  /** *Week 5 of 8*, *Starts 5 Dec*, *Paused*, *Ended*. */
+  text: string;
+  /** The line beside it: *3 weeks left*, *Ends today*, *Ran out*. */
+  note: string | null;
+  /** The phone card's figure: *Wk 5/8*. */
+  wk: string;
+  /** The ending card's chip: *3 wks*. */
+  short: string;
+  /** Days until the block's last day, against today in India; null when there is no end. */
+  left: number | null;
+  /** Within three weeks of its end (or past it and still running). */
+  ending: boolean;
+  /** Whole weeks behind the client, for the bar. */
+  done: number;
+  /** Whether the current week is running (lit on the bar). */
+  live: boolean;
+}
+
+/**
+ * Where a copy is in its block. Dates are Indian calendar days (`istIso`), so the server's render and the browser's
+ * agree whatever either machine's zone is. The end is the copy's `endDate`, else its start plus its weeks.
+ */
+function progressOf(p: ProgramWire, today: string): Progress {
+  const weeks = p.weeks ?? null;
+  const span = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+  const endIso = p.endDate ?? (p.startDate && weeks ? addDays(p.startDate, weeks * 7 - 1) : null);
+  const none = { note: null, short: '', left: null, ending: false, live: false };
+
+  if (!isCurrent(p)) return { ...none, text: 'Ended', wk: 'Ended', done: weeks ?? 0 };
+  const sinceStart = p.startDate ? span(p.startDate, today) : null;
+  const week = sinceStart === null ? null : Math.floor(sinceStart / 7) + 1;
+  const done = week === null ? 0 : Math.max(0, Math.min(weeks ?? week, week - 1));
+  if (p.status === 'paused') return { ...none, text: 'Paused', wk: 'Paused', done };
+  if (sinceStart !== null && sinceStart < 0) {
+    const t = `Starts ${dayLabel(p.startDate!)}`;
+    return { ...none, text: t, wk: t, done: 0 };
+  }
+
+  const text = week === null ? 'Running' : weeks ? `Week ${Math.min(week, weeks)} of ${weeks}` : `Week ${week}`;
+  const wk = week === null ? 'Running' : weeks ? `Wk ${Math.min(week, weeks)}/${weeks}` : `Wk ${week}`;
+  if (!endIso) return { ...none, text, wk, done, live: true };
+  const left = span(today, endIso);
+  const wks = Math.ceil((left + 1) / 7);
+  const note =
+    left < 0 ? 'Ran out' : left === 0 ? 'Ends today' : left < 7 ? `${left} day${left === 1 ? '' : 's'} left` : `${wks} weeks left`;
+  const short = left < 0 ? 'ran out' : left < 7 ? (left === 0 ? 'today' : `${left} d`) : `${wks} wks`;
+  return { text, wk, note, short, left, ending: left <= 21, done, live: left >= 0 };
+}
+
+/** A calendar day `n` days on from `iso`, as `YYYY-MM-DD` — pure date arithmetic, no zone. */
+function addDays(iso: string, n: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * The slots this copy trains. `trainingDays` is the authority, and the fallback is `dayLabels`' own keys rather than a
+ * scan of the exercises, because this screen deliberately does not read them.
+ */
 function daysOfCopy(p: ProgramWire): number[] {
   if (p.trainingDays && p.trainingDays.length > 0) return [...p.trainingDays].sort((a, b) => a - b);
   const keys = Object.keys(p.dayLabels ?? {})
     .map(Number)
-    .filter(n => Number.isFinite(n) && n >= 1 && n <= 7);
+    .filter((n) => Number.isFinite(n) && n >= 1 && n <= 7);
   return keys.sort((a, b) => a - b);
 }
-
-

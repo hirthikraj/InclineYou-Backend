@@ -15,15 +15,11 @@ import {
 import { TopBar } from '@/components/shell/TopBar';
 import { CertifiedCard } from './CertifiedCard';
 import { FilterRail } from './FilterRail';
-import { PageTabs } from '@/components/shell/PageTabs';
-import { SubTabs } from '@/web-components/ui/SubTabs';
-import { programsTabs, templateTabs } from '@/lib/programs/tabs';
+import { ShelfSwitch, TemplatesHeader } from './SectionHead';
 import { useForClient, withClient } from '@/lib/programs/for-client';
-import { SearchIcon } from './Icons';
+import { PlusIcon, SearchIcon } from './Icons';
 import { Button } from '@/web-components/ui/Button';
-import { SearchField } from '@/web-components/ui/SearchField';
 import { EmptyState } from '@/web-components/ui/EmptyState';
-import { PageHeader } from '@/web-components/ui/PageHeader';
 
 /**
  * `/programs/certified` — the catalogue a trainer copies from.
@@ -57,9 +53,15 @@ import { PageHeader } from '@/web-components/ui/PageHeader';
 export function CertifiedShelf({
   data,
   forClientName = null,
+  mine = null,
+  headline = null,
 }: {
   data: CertifiedShelfData;
   forClientName?: string | null;
+  /** The trainer's own templates (id and name), for the header's picker and counts; null when that read failed. */
+  mine?: { id: string; name: string }[] | null;
+  /** The section header's figures, off the clients' copies; null when that read failed. */
+  headline?: { on: number; off: number } | null;
 }) {
   const forClient = useForClient();
   const [filter, setFilter] = useState<CertifiedFilter>(emptyFilter);
@@ -73,7 +75,7 @@ export function CertifiedShelf({
       {/* `title`, because the phone header defaults to the crumb's LAST segment, which here
           is the brand: the bar read *InclineYou* over a page of templates (21 Nov 2026).
           Workouts and Programs name themselves the same way. */}
-      <TopBar crumb="Fitness · Templates · InclineYou" title="Templates" />
+      <TopBar crumb="Fitness · Templates · InclineYou" title="Programs" />
 
       <main className="main body--flush pg" id="main-content">
         {/* COMING FROM A CLIENT'S PLAN: the same band My templates draws, so the shelf pair says it once. */}
@@ -88,62 +90,21 @@ export function CertifiedShelf({
             </Button>
           </p>
         )}
-        {/* `ph--pglist` — the headline stands down on a phone. The crumb
-            reads *Programs · Certified* and the active tab reads *Certified*;
-            a third copy at 22px cost 29px of a 844px screen. The subtitle
-            stays, because it is the sentence that decides whether a trainer
-            trusts a blueprint somebody else wrote. */}
-        <PageHeader
-          title="Templates"
-          sub="Written and reviewed by certified trainers. Copy one and it is yours to edit — nothing you change reaches anybody else&rsquo;s copy."
-          className="ph--pglist"
-        >
-          {/* THE SAME STRIP AS `/programs`, FROM THE SAME LIST. This screen was
-              a page of the Fitness pane and is now a view of the shelf, so the
-              way back to the trainer's own programs is the tab beside this one
-              rather than a row in a column that no longer carries it.
-
-              `children` AND NOT `tabs`: the `tabs` prop wraps what it is given
-              in a `.ph__tabs`, and `PageTabs` renders its own — the prop's note
-              says so and names this exact component. `children` is the slot for
-              a strip that arrives with its element, and it puts the nav inside
-              `.ph`, where its bleed margin has the gutter it was sized to
-              cancel. MEASURED as a sibling at 390: −24 → 414 inside a 390px
-              box, against 390/0 everywhere else in the product.
-
-              The count rides on *Programs* and not on this tab — the page below
-              already states its own total in `.cert__count`, and a strip that
-              repeats the figure under it has spent a badge saying nothing. */}
-          <div className="pgtabs">
-            <PageTabs
-              label="Fitness"
-              current="templates"
-              tabs={programsTabs('templates').map((t) => ({ ...t, href: withClient(t.href, forClient) }))}
-            />
-            {/* THE SEARCH ON THE STRIP'S ROW, RANGED RIGHT — My templates' arrangement. Same query as the rail's field,
-                which is hidden from 901px up so a desk draws one. */}
-            <SearchField
-              className="pgtabs__q pgtabs__q--cert"
-              label="Search templates"
-              value={filter.query}
-              onChange={(e) => setFilter({ ...filter, query: e.target.value })}
-            />
-          </div>
-        </PageHeader>
-
-        {/* THE SECOND LEVEL, and this is the tab that reaches the trainer's own
-            shelf. It sits OUTSIDE `PageHeader` for `.ph`'s reason — the active
-            `.tab` carries `margin-bottom:-1px` so its underline lands on the
-            rule under the header, and a row inside would push it off. No count on
-            *My templates*: it was the only reason this page read the trainer's
-            whole shelf, and *My templates* draws none on this tab either. */}
-        <SubTabs
-          label="Template shelves"
+        {/* The section's header and the shelf switch — the same components My templates draws (`SectionHead.tsx`). */}
+        <TemplatesHeader
+          headline={headline}
+          fallbackSub="Written and reviewed by certified trainers."
+          templates={mine}
+          forClient={forClient}
+        />
+        <ShelfSwitch
           current="certified"
-          tabs={templateTabs('certified').map((t) => ({
-            ...t,
-            href: withClient(t.href, forClient),
-          }))}
+          mineCount={mine?.length ?? null}
+          certifiedCount={rows.length}
+          what="Written and reviewed by certified trainers. Copy one and it’s yours to change; your edits don’t touch anyone else’s copy."
+          query={filter.query}
+          onQuery={(q) => setFilter({ ...filter, query: q })}
+          forClient={forClient}
         />
 
         <div className="split">
@@ -185,6 +146,14 @@ export function CertifiedShelf({
               )}
             </div>
           </div>
+        </div>
+
+        {/* THE PHONE'S FOOT (the reference): *New template* opens My templates with its dialog up (`?new=1`). */}
+        <div className="cert__mfoot">
+          <Button variant="secondary" href={withClient('/programs/templates?new=1', forClient)}>
+            <PlusIcon />
+            New template
+          </Button>
         </div>
       </main>
     </>

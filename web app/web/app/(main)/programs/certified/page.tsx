@@ -1,6 +1,7 @@
 import { CertifiedShelf } from '@/components/programs/CertifiedShelf';
 import { Unavailable } from '@/components/today/Unavailable';
-import { getClientName } from '@/lib/programs/api';
+import { getClientName, getClientPrograms, getShelf } from '@/lib/programs/api';
+import { programsHeadline } from '@/lib/programs/headline';
 import { requireCertifiedShelf } from '@/lib/programs/guard';
 
 /**
@@ -47,8 +48,22 @@ export default async function Page({
     );
   }
 
-  /* Who the trainer is choosing for, by first name; a failed read is an absence and the banner says *a client*. */
-  const forClientName = forClient ? ((await getClientName(forClient))?.split(' ')[0] ?? null) : null;
+  /* Beside the catalogue, three optional reads in parallel — each failure is an absence, never the page:
+     who the trainer is choosing for (first name), their own templates (the *My templates* count and the header's
+     picker) and the clients' copies (the section header's sentence, the same as the other two tabs). The two
+     program reads share the one `GET /v1/programs?kind=template` (`cache()` in `api.ts`). */
+  const [forClientName, shelf, book] = await Promise.all([
+    forClient ? getClientName(forClient).then((n) => n?.split(' ')[0] ?? null, () => null) : null,
+    getShelf().catch(() => null),
+    getClientPrograms().catch(() => null),
+  ]);
 
-  return <CertifiedShelf data={result.data} forClientName={forClientName} />;
+  return (
+    <CertifiedShelf
+      data={result.data}
+      forClientName={forClientName}
+      mine={shelf ? shelf.templates.map((t) => ({ id: t.id, name: t.name })) : null}
+      headline={book ? programsHeadline(book.programs, book.clients) : null}
+    />
+  );
 }

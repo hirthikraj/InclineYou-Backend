@@ -61,7 +61,7 @@ import type { PageTab } from '@/components/shell/PageTabs';
 export type ProgramsTabKey = 'programs' | 'templates';
 
 export const PROGRAMS_TABS: { key: ProgramsTabKey; label: string; href: string }[] = [
-  { key: 'programs', label: 'Programs', href: '/programs' },
+  { key: 'programs', label: 'Client programs', href: '/programs' },
   { key: 'templates', label: 'Templates', href: '/programs/templates' },
 ];
 
@@ -93,9 +93,9 @@ export const PROGRAMS_TABS: { key: ProgramsTabKey; label: string; href: string }
  */
 export type TemplateTabKey = 'mine' | 'certified';
 
-export const TEMPLATE_TABS: { key: TemplateTabKey; label: string; href: string }[] = [
-  { key: 'mine', label: 'My templates', href: '/programs/templates' },
-  { key: 'certified', label: 'InclineYou templates', href: '/programs/certified' },
+export const TEMPLATE_TABS: { key: TemplateTabKey; label: string; short?: string; href: string }[] = [
+  { key: 'mine', label: 'My templates', short: 'Mine', href: '/programs/templates' },
+  { key: 'certified', label: 'InclineYou templates', short: 'InclineYou', href: '/programs/certified' },
 ];
 
 /**
@@ -118,7 +118,7 @@ export function programsTabs(
     key: t.key,
     label: t.label,
     href: t.href,
-    count: t.key === current ? null : counts[t.key] ?? null,
+    count: counts[t.key] ?? null,
   }));
 }
 
@@ -133,7 +133,8 @@ export function templateTabs(
   return TEMPLATE_TABS.map(t => ({
     key: t.key,
     label: t.label,
+    short: t.short,
     href: t.href,
-    count: t.key === current ? null : counts[t.key] ?? null,
+    count: counts[t.key] ?? null,
   }));
 }

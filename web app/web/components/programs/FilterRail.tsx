@@ -215,7 +215,7 @@ export function FilterRail({
             key={d.value}
             on={filter.days.has(d.value)}
             count={countIf({ days: new Set([d.value]) })}
-            label={String(d.value)}
+            label={`${d.value} ${d.value === 1 ? 'day' : 'days'}`}
             spoken={`${d.value} ${d.value === 1 ? 'day' : 'days'} a week`}
             onClick={() => onChange({ ...filter, days: toggle(filter.days, d.value) })}
           />
@@ -228,7 +228,7 @@ export function FilterRail({
             key={w.value}
             on={filter.weeks.has(w.value)}
             count={countIf({ weeks: new Set([w.value]) })}
-            label={`${w.value} wks`}
+            label={`${w.value} ${w.value === 1 ? 'week' : 'weeks'}`}
             spoken={`${w.value} weeks long`}
             onClick={() => onChange({ ...filter, weeks: toggle(filter.weeks, w.value) })}
           />
@@ -314,7 +314,7 @@ export function FilterRail({
       onClick={() => setSheet(true)}
     >
       <FunnelIcon />
-      Filter
+      Filters
       {active > 0 && <span className="rail__n rail__n--acc">{active}</span>}
     </UiChip>
   );
@@ -450,7 +450,11 @@ export function FilterRail({
         </div>
       </div>
 
-      <div className="cert__rail">{groups}</div>
+      <div className="cert__rail">
+        {/* The card's title on a desk (the reference); the phone's sheet has its own. */}
+        <p className="cert__rt">Filter</p>
+        {groups}
+      </div>
 
 
       {/* Absent rather than disabled when there is nothing to clear — the rule

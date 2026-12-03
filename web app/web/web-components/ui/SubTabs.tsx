@@ -72,7 +72,14 @@ export function SubTabs({
             scroll={false}
             {...(on ? { 'aria-current': 'page' as const } : {})}
           >
-            {t.label}
+            {t.short ? (
+              <>
+                <span className="subtabs__lg">{t.label}</span>
+                <span className="subtabs__sm" aria-hidden="true">{t.short}</span>
+              </>
+            ) : (
+              t.label
+            )}
             {t.count != null && t.count > 0 && <span className="subtabs__n">{t.count}</span>}
           </Link>
         );

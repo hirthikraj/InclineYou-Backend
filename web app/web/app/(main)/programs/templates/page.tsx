@@ -1,6 +1,7 @@
 import { Programs } from '@/components/programs/Programs';
 import { Unavailable } from '@/components/today/Unavailable';
-import { getClientName } from '@/lib/programs/api';
+import { getClientName, getClientPrograms } from '@/lib/programs/api';
+import { liveUseByTemplate, programsHeadline } from '@/lib/programs/headline';
 import { requireCertifiedShelf, requireShelf } from '@/lib/programs/guard';
 
 /**
@@ -59,16 +60,23 @@ export default async function Page({
     );
   }
 
-  /* THE CATALOGUE ONLY FOR FIRST RUN. Guarded, and its failure is an absence: first run falls back to the empty
-     state it always had, because a catalogue that will not load must not take the trainer's shelf down with it.
-     The client's name does not depend on either read, so it runs beside it rather than after. */
-  const [catalogue, forClientName] = await Promise.all([
-    result.data.templates.length === 0 ? requireCertifiedShelf() : null,
+  /* Three optional reads beside the shelf, in parallel. Each is guarded and its failure is an absence: none of them
+     may take the trainer's own shelf down with it. */
+  const [catalogue, forClientName, book] = await Promise.all([
+    /* The InclineYou shelf: first run draws three of it, and every visit counts it for the *InclineYou templates*
+       switch (the reference). A failed read is an absence — no cards, no count. */
+    requireCertifiedShelf(),
     /* Who the trainer is choosing for, by first name — read only when they arrived from a client's file. A
        failed read is an absence: the banner then says *a client*, as it did. */
     forClient ? getClientName(forClient).then((n) => n?.split(' ')[0] ?? null) : null,
+    /* THE CLIENTS' COPIES, for the section header (*11 clients on a program*, the same sentence as the Client programs
+       tab) and the *In use* column — who is on a copy of each template NOW, which the shelf's lifetime count is not.
+       Optional: without it the header falls back to the shelf's own line and the column to the lifetime count. */
+    getClientPrograms().catch(() => null),
   ]);
   const certified = catalogue?.ok ? catalogue.data.certified : [];
+  const headline = book ? programsHeadline(book.programs, book.clients) : null;
+  const inUse = book ? liveUseByTemplate(book.programs, book.clients) : null;
 
   return (
     <Programs
@@ -83,6 +91,8 @@ export default async function Page({
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
         .slice(0, 3)}
       certifiedCount={catalogue?.ok ? certified.length : null}
+      headline={headline}
+      inUse={inUse}
       /* THE GUARD'S CLOCK, read beside the rows it dates. `Guarded<T>` carries
          the argument for why it is not read here and not inside `Shelf`. */
       now={result.now}

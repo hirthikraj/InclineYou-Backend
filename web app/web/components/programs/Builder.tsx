@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 import type { ClientWire, ExerciseNameWire, TemplateWire } from '@/lib/programs/api';
 import type { ExerciseWire } from '@/lib/exercises/api';
@@ -234,8 +234,10 @@ export function Builder({
   const [added, setAdded] = useState<Record<string, ExerciseNameWire>>({});
   /* Arrived from a client's file (`?client=`): the assign panel is already open, pointing at them. */
   const forClient = useForClient();
+  /* `?assign=1` — the shelf's *Assign* and the section's *Assign a program* open the template with this panel up. */
+  const assignAsked = useSearchParams().get('assign') === '1';
   const [panel, setPanel] = useState<Panel>(() =>
-    forClient && clients.some((c) => c.id === forClient) ? { kind: 'assign' } : null,
+    assignAsked || (forClient && clients.some((c) => c.id === forClient)) ? { kind: 'assign' } : null,
   );
   const [assignBusy, setAssignBusy] = useState(false);
   const [assignError, setAssignError] = useState<string | null>(null);

@@ -165,7 +165,12 @@ export function CertifiedCard({ row }: { row: CertifiedWire }) {
             {mine.stale ? ' · revised since' : ''}
           </>
         ) : (
-          meta ? <>Reviewed {monthOf(meta.reviewedAt)}</> : null
+          meta ? (
+            <span className="certc__rev">
+              <CheckIcon size={11} />
+              Reviewed {monthOf(meta.reviewedAt)}
+            </span>
+          ) : null
         )
       }
       actions={
