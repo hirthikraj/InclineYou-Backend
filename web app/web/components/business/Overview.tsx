@@ -1,113 +1,60 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-
-import { useFlipRows } from '@/lib/ui/flip-rows';
-import { clientsOweYou } from '@/lib/today/copy';
 
 import { loadSummary } from '@/lib/business/actions';
 import {
-  activityLines,
   computeActions,
   computeConcentration,
   computePeakMonth,
   computeRenewals,
-  computeUpcoming,
-  RENEWAL_WINDOW_DAYS,
   trendBars,
   type ActionItem,
-  type ActionKind,
-  type ActivityLine,
   type Concentration,
   type RenewalItem,
 } from '@/lib/business/overview';
 import { summaryQuery, type MoneySummary, type OverviewData } from '@/lib/business/types';
-import { currentMonth, periodProse, periodRange, periodTag } from '@/lib/money/period';
-import { relativePast, rupees } from '@/lib/today/time';
+import { currentMonth, periodProse, periodRange, type Period } from '@/lib/money/period';
+import { rupees, rupeesShort } from '@/lib/today/time';
+import type { TrendBar } from '@/lib/money/compute';
+import type { PaymentClaimWire } from '@/lib/claims/types';
 import { TopBar } from '@/components/shell/TopBar';
-import { TrendChart } from '@/components/money/TrendChart';
 import { NudgeButton } from '@/components/nudge/NudgeButton';
 import { Avatar } from '@/web-components/ui/Avatar';
 import { Button } from '@/web-components/ui/Button';
-import { Card } from '@/web-components/ui/Card';
 import { EmptyState } from '@/web-components/ui/EmptyState';
-import { ListRow, ListRowNumber, ListRows } from '@/web-components/ui/ListRow';
-import { RankList } from '@/web-components/ui/RankList';
-import { Slab } from '@/web-components/ui/Slab';
-import { Stat } from '@/web-components/ui/Stat';
-import { Tag } from '@/web-components/ui/Tag';
-import { Timeline } from '@/web-components/ui/Timeline';
 import { BizHeader } from './BizHeader';
 import { ClaimsQueue } from './ClaimsQueue';
-import { MoneyHeadline } from './MoneyHeadline';
-import type { PaymentClaimWire } from '@/lib/claims/types';
 import { usePeriodScope } from './PeriodScope';
 
 /**
- * OVERVIEW — the page Business did not have, and the reason the other five got
- * smaller.
+ * OVERVIEW — Business's front page, redrawn from the reference on 3 Dec 2026.
  *
- * ── WHAT IT IS FOR ───────────────────────────────────────────────────────────
+ * It is four cards on the canvas, in the order a trainer asks about their money:
  *
- * Business used to open on a ledger table, which answers *what came in* and
- * nothing else. A trainer wanting to know who to chase, whose pack runs out this
- * week, or where the income actually comes from had to know which of seven tabs
- * to try — and two of those questions had no tab at all. This page is the five
- * questions, in the order a trainer asks them:
- *
- * | Section | The question |
+ * | Card | The question |
  * | --- | --- |
- * | Needs you | what have I not done |
- * | What happened | what moved, and who moved it |
- * | Running out | who do I have to sell to again, and by when |
- * | Where the money comes from | which clients ARE the income |
- * | Over time | is it going up, and when was it best |
+ * | Needs your attention | what have I not done (collect, renew, settle with the gym) |
+ * | {Month} so far | what I billed, what came in, what I keep |
+ * | Monthly take-home | is it going up, and when was it best |
+ * | Top clients | who the income rests on |
  *
- * ── THE RULE THIS PAGE IS BUILT TO: NO FIGURE IS STATED TWICE ────────────────
+ * What it replaced: five headline tiles, a *Collect and renew* queue, a *What happened* feed, a *Running out* list and
+ * two blocks of stats. The tiles each restated a figure a card now states once (overdue is the attention list's first
+ * rows; *collected this month* is the middle cell; *gym owes you* is an attention row); *Running out* joined the attention
+ * list, because a pack about to end is something to do and not something to read; and the feed went, because every line
+ * of it is a row on Payments, one link away.
  *
- * An overview is the easiest screen in any product to fill with numbers that
- * already exist somewhere else, and it is the fastest way to make the pages
- * under it pointless. So the rule here is strict, and enforcing it is what moved
- * three things OFF other pages rather than copying them:
- *
- * - The six-bar trend and the three *You earned / Pending / Still to deliver*
- *   tiles LEFT the ledger. `LedgerTab.tsx` records the hole and why. Transactions
- *   keeps only figures that total the rows in front of you.
- * - The pending chase list LEFT its own tab, and only its ACTIONS came here —
- *   the overdue rows with their nudge buttons. The pending TOTAL is not printed
- *   on this page; *Needs you* links to the page that states it over the rows it
- *   totals.
- * - *Peak month* is twelve months where the chart is six, deliberately, so that
- *   it is a figure the Reports page does not carry. `lib/business/overview.ts`
- *   has that argument.
- *
- * Where this page and another genuinely want the same number, this page LINKS
- * rather than reprints. Every section head here is a door.
- *
- * ── FIVE SLABS AND NOT FIVE CARDS, WHICH IS THE SAME CALL `/today` MADE ──────
- *
- * `Slab.tsx` argues it in full and the argument transfers exactly: a stack of
- * boxes says *five equal things*, and these five are RANKED — by what it costs
- * to ignore them, which is why *Needs you* is first and *Over time* is last. A
- * box cannot say "third most important"; type and space can. The only `.card` on
- * this page is the one inside *Where the money comes from*, where a ranked list
- * of five people genuinely wants a ground of its own to sit on.
- *
- * ── AND IT HOLDS NO ROWS OF ITS OWN ──────────────────────────────────────────
- *
- * Nothing on this page is a record. Every list is capped, every list has a way
- * through to the page that owns the full set, and no list has a row menu. That
- * is the line between a summary and a second copy of a table, and it is the line
- * the deleted *Pending* tab was on the wrong side of.
+ * The rule the old page was built to still holds: no figure is stated twice, and every list is capped with a way
+ * through to the page that owns the full set. *To confirm* (V50) stays its own card above the rest: it is the one list
+ * with writes of its own.
  */
 export function Overview({ data, claims = null, gymOwes = null }: { data: OverviewData; claims?: PaymentClaimWire[] | null; gymOwes?: number | null }) {
   const { period } = usePeriodScope();
 
-  /* The period is state in a layout, so the server rendered the CURRENT month and
-     anything else is fetched here. Only the summary depends on the picker — the
-     year, the feed, the packs and the client names do not — so a change costs one
-     request, and the page keeps showing the old figures (dimmed by `stale`) until
-     the new ones arrive rather than blanking. */
+  /* The period is state in a layout, so the server rendered the CURRENT month and anything else is fetched here. Only the
+     summary depends on the picker, so a change costs one request, and the old figures stay (dimmed) until it lands. */
   const wanted = summaryQuery(period);
   const [loaded, setLoaded] = useState<{ key: string; summary: MoneySummary }>(
     () => ({ key: summaryQuery(currentMonth(data.now)), summary: data.period }),
@@ -127,57 +74,37 @@ export function Overview({ data, claims = null, gymOwes = null }: { data: Overvi
 
   const summary = loaded.summary;
   const stale = wanted !== loaded.key && !failed;
+  const running = periodRange(period, data.now).to > data.now;
 
-  /* A client who says they've paid is asked about in *To confirm*, not chased in *Needs you* (V50). */
+  /* A client who says they've paid is asked about in *To confirm*, not chased here (V50). */
   const claimants = new Set((claims ?? []).map((c) => c.clientId));
-  const allActions = computeActions(data.packages, data.names, data.today, data.now);
-  const keptItems = allActions.items.filter((i) => !(i.kind === 'overdue' && claimants.has(i.clientId)));
-  const actions = { items: keptItems, count: keptItems.length, overdueCount: keptItems.filter((i) => i.kind === 'overdue').length };
-  const activity = activityLines(data.activity);
-  const renewals = computeRenewals(data.packages, data.names, data.today);
-  const upcoming = computeUpcoming(data.packages);
-  /* Six bars, fixed, ignoring the picker — the section says so out loud so the one
-     block on this page that does not move with the picker is not read as a bug. */
+  const actions = computeActions(data.packages, data.names, data.today, data.now)
+    .items.filter((i) => !(i.kind === 'overdue' && claimants.has(i.clientId)));
+  const renewals = computeRenewals(data.packages, data.names, data.today).items;
+
   const trend = trendBars(data.year);
   const peak = computePeakMonth(data.year);
   const concentration = data.topClients
     ? computeConcentration(data.topClients.rows, data.topClients.totalYours)
     : null;
+  /* The first month money came in, of the twelve: the chart starts there and the top clients' window is named from it. */
+  /* Null when money was already coming in at the start of the twelve: the window is then simply the last twelve months. */
+  const firstAt = data.year.months.findIndex((m) => m.takeHome > 0 || m.collected > 0);
+  const firstEarning = firstAt > 0 ? data.year.months[firstAt].month : null;
 
   const nothingAtAll = data.year.total.packagesSold === 0 && data.year.total.paymentsCount === 0
     && data.packages.length === 0;
-
-  /* NOT "N clients need you" (review, 25 Nov 2026). Today's header says that over a queue that
-     also holds sessions, plans and quiet clients, so the same words gave two numbers on two
-     screens. This page's list is money: somebody owing, or a pack used up or past its end. It
-     says which, in two counts of distinct clients — a client in both is in both. */
-  const owingCount = new Set(actions.items.filter((i) => i.kind === 'overdue').map((i) => i.clientId)).size;
-  const renewCount = new Set(actions.items.filter((i) => i.kind !== 'overdue').map((i) => i.clientId)).size;
-  const headline = [
-    owingCount > 0 ? clientsOweYou(owingCount) : null,
-    renewCount > 0 ? `${renewCount} to renew` : null,
-  ].filter(Boolean).join(' · ');
 
   return (
     <>
       <TopBar crumb="Business" title="Business" />
       <main className="main" id="main-content">
         <BizHeader
-          title="Business overview"
-          subtitle={
-            <>
-              {/* Clients, not things: the list is one row per client, and this line counts the
-                  clients it shows, split by what they owe you — money, or a renewal. */}
-              {headline || <>Nothing outstanding</>}
-              {' · '}{rupees(summary.total.takeHome)} {data.hasGym ? 'to you' : 'collected'} in {periodProse(period)}
-            </>
-          }
+          title="Business"
+          subtitle={<>{capital(periodProse(period))}{running && period.kind === 'month' ? ' · month in progress' : ''}</>}
         />
 
-        <div className="body" aria-busy={stale}>
-          {/* The eagle view's first line (23 Nov 2026): five facts about NOW that the picker does not move. */}
-          <MoneyHeadline claims={claims} month={data.period} packages={data.packages} today={data.today} gymOwes={gymOwes} />
-          {/* V50 · what clients say they've paid, first: it is the one list on this page waiting on the trainer alone. */}
+        <div className="body bov" aria-busy={stale}>
           <ClaimsQueue claims={claims} now={data.now} />
           {nothingAtAll ? (
             <EmptyState
@@ -194,32 +121,12 @@ export function Overview({ data, claims = null, gymOwes = null }: { data: Overvi
             />
           ) : (
             <>
-              <NeedsYou actions={actions} now={data.now} />
-
-              {/* TWO SECTIONS ON ONE BAND — measured 20 Sep 2026 (see git history of
-                  this file for the numbers): they are the matched pair, one is what
-                  already happened and one is what is about to, both short lists of
-                  people. `.grid2` collapses at 900px. */}
-              <div className="grid2">
-                <WhatHappened items={activity} now={data.now} />
-                <RunningOut
-                  items={renewals.items}
-                  value={renewals.value}
-                  upcomingValue={upcoming.value}
-                  pausedValue={upcoming.pausedValue}
-                />
-              </div>
-
-              <WhereFrom
-                summary={summary}
-                tag={periodTag(period)}
-                hasGym={data.hasGym}
-                stale={stale}
-                failed={failed}
-                concentration={concentration}
-                running={periodRange(period, data.now).to > data.now}
-              />
-              <OverTime trend={trend} peak={peak} />
+              <Attention actions={actions} renewals={renewals} gymOwes={gymOwes} now={data.now} />
+              <PeriodFigures summary={summary} period={period} running={running} hasGym={data.hasGym} stale={stale} failed={failed} />
+              <TakeHome trend={trend} peak={peak} hasGym={data.hasGym} firstEarning={firstEarning} />
+              {concentration && concentration.top.length > 0 && (
+                <TopClients concentration={concentration} firstEarning={firstEarning} />
+              )}
             </>
           )}
         </div>
@@ -228,569 +135,393 @@ export function Overview({ data, claims = null, gymOwes = null }: { data: Overvi
   );
 }
 
-/* ---------------------------------------------------------------- needs you */
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** `2026-08` → `August`. */
+function monthName(ym: string): string {
+  return MONTHS_LONG[Number(ym.slice(5, 7)) - 1] ?? ym;
+}
+
+/* ----------------------------------------------------------- needs your attention */
 
 const SHOWN = 5;
 
+type Row = {
+  key: string;
+  clientId: string;
+  clientName: string;
+  icon: 'money' | 'renew' | 'gym';
+  title: string;
+  /** The line under the title, after the client's name (which is drawn as a link to their file). */
+  rest: string;
+  act: React.ReactNode;
+};
+
+const KIND_WORD: Record<ActionItem['kind'], string> = { overdue: 'money owed', exhausted: 'pack used up', lapsed: 'pack ended' };
+
 /**
- * SECTION 1 — and it is first because it is the only one that asks for something
- * back.
- *
- * Everything else on this page is a reading. This is a queue, so it is drawn as
- * one: a row per thing, the severity named on the right, and the action itself
- * beside it rather than behind a menu. `computeActions` ranks them and this only
- * draws the ranking — a component that re-sorted would be a second opinion about
- * what is urgent.
- *
- * ── THE EMPTY STATE IS THE COMMON ONE AND IT IS NOT A SHRUG ──────────────────
- *
- * Most days this list is empty, which makes it the section a trainer sees in its
- * empty form most often. It says what it CHECKED rather than "nothing here",
- * because a queue that goes quiet without naming what it watches reads as a
- * queue that has stopped working.
+ * One list of what is waiting on the trainer: money past its due date, packs that ended or are about to, and the gym's
+ * balance. One row per CLIENT (24 Nov 2026, Today's rule): a client who owes money and whose pack ran out is one row,
+ * led by the money, with the rest named under it. The rows arrive ranked (`computeActions` — the oldest debt first), and
+ * the packs running out come after everything already late.
  */
-function NeedsYou({
-  actions, now,
+function Attention({
+  actions, renewals, gymOwes, now,
 }: {
-  actions: ReturnType<typeof computeActions>;
+  actions: ActionItem[];
+  renewals: RenewalItem[];
+  gymOwes: number | null;
   now: number;
 }) {
-  /* ONE ROW PER CLIENT, AS TODAY'S QUEUE (24 Nov 2026). A client who owed money AND had a pack
-     run out was two rows with the same name. The items arrive ranked, so the first one met is
-     the client's lead; the rest open in place under it. */
-  const groups = useMemo(() => {
-    const byClient = new Map<string, ActionItem[]>();
-    for (const item of actions.items) {
-      const list = byClient.get(item.clientId);
-      if (list) list.push(item);
-      else byClient.set(item.clientId, [item]);
-    }
-    return [...byClient.values()];
-  }, [actions.items]);
-  const [open, setOpen] = useState<Record<string, boolean>>({});
-  const { ref: listRef, flip } = useFlipRows<HTMLDivElement>();
-  const shown = groups.slice(0, SHOWN);
+  const rows = useMemo(() => {
+    const out: (Row & { extra: string[] })[] = [];
+    const seen = new Map<string, Row & { extra: string[] }>();
+    const add = (row: Row, kind: string) => {
+      const had = seen.get(row.clientId);
+      if (had) { had.extra.push(kind); return; }
+      const r = { ...row, extra: [] as string[] };
+      seen.set(row.clientId, r);
+      out.push(r);
+    };
 
-  return (
-    <Slab
-      /* Not `first`: the money-at-a-glance tiles sit above it now, so it takes the rule and the
-         air every other section gets — it was 10px under the tiles with neither (24 Nov 2026). */
-      /* Not "Needs you": that is Today's queue, with a different count (25 Nov 2026). */
-      title="Collect and renew"
-      count={groups.length > 0 ? groups.length : undefined}
-      /* The chase total is NOT printed here. It is on the page this link goes
-         to, whose *Pending* chip states it over the rows it totals. */
-      action={actions.overdueCount > 0
-        ? { label: 'The pending rows', href: '/business/payments' }
-        : undefined}
-    >
-      {actions.count === 0 ? (
-        <p className="small">
-          Nobody is overdue, every live pack still has sessions on it, and none
-          has run past its end date.
-        </p>
-      ) : (
-        <>
-          <div className="biz-needs" ref={listRef}>
-          <ListRows label="Clients to collect from or renew">
-            {shown.flatMap((group) => {
-              const [lead, ...rest] = group;
-              const isOpen = open[lead.clientId] === true;
-              const toggle = () =>
-                flip(
-                  () => setOpen((o) => ({ ...o, [lead.clientId]: !isOpen })),
-                  isOpen ? rest.map((r) => r.id) : [],
-                );
-              return [
-                <div key={lead.id} data-flip={lead.id} role="presentation">
-                  <ActionRow
-                    item={lead}
-                    now={now}
-                    more={rest.length ? { items: rest, open: isOpen, onToggle: toggle } : undefined}
-                  />
-                </div>,
-                ...(isOpen
-                  ? rest.map((item) => (
-                      <div key={item.id} data-flip={item.id} role="presentation" className="biz-cont">
-                        <ActionRow item={item} now={now} continuation />
-                      </div>
-                    ))
-                  : []),
-              ];
-            })}
-          </ListRows>
-          </div>
-          {groups.length > SHOWN && (
-            <p className="small" style={{ marginTop: 10 }}>
-              {groups.length - SHOWN} more {groups.length - SHOWN === 1 ? 'client' : 'clients'}, ranked below these — the
-              oldest debts and the longest-empty packs are the {SHOWN} above.
-            </p>
-          )}
-        </>
-      )}
-    </Slab>
-  );
-}
-
-/** What each kind of item is, said as the label of a continuation row (the name is on the lead). */
-const KIND_WORD: Record<ActionKind, string> = { overdue: 'Money', exhausted: 'Pack used up', lapsed: 'Pack ended' };
-
-function ActionRow({
-  item,
-  now,
-  more,
-  continuation = false,
-}: {
-  item: ActionItem;
-  now: number;
-  /** The client's other items, behind a "+N more" on the lead row. */
-  more?: { items: ActionItem[]; open: boolean; onToggle: () => void };
-  /** Another item about the client named on the row above: no avatar, the kind as its title. */
-  continuation?: boolean;
-}) {
-  const sub = more ? (
-    <>
-      {item.detail}{' · '}
-      <button type="button" className="biz-more" aria-expanded={more.open} onClick={more.onToggle}>
-        {more.open ? 'Hide' : `+${more.items.length} more`}
-      </button>{' '}
-      <span className="biz-more__k">{more.items.map((i) => KIND_WORD[i.kind].toLowerCase()).join(' · ')}</span>
-    </>
-  ) : item.detail;
-  return (
-    <ListRow
-      avatar={continuation ? undefined : <Avatar name={item.clientName} id={item.clientId} size="sm" />}
-      /* The NAME is the title and the fact is the second line, which is the
-         shape `.lrow` is built for — `.lrow__t` is `nowrap` with an ellipsis, so
-         a title like *"Priya has finished their pack"* would have been truncated
-         in the half-width case and the person's name lost with it. The fact
-         survives truncation; a name does not. */
-      title={continuation ? KIND_WORD[item.kind] : item.clientName}
-      sub={sub}
-      /* One line, not a stack — `ListRow`'s own prop note carries the
-         measurement. A row whose right group holds a verb cannot column. */
-      rightInline
-      right={
-        <>
-          {/* THE FIGURE IS ON THE RIGHT, AND THE TAG THAT WAS HERE IS GONE.
-              MEASURED at 1568, where this slab is 1245px wide. The first drawing
-              put everything on the left — name, days late and money at x≈356 —
-              with the verb at x≈1430 and 1,070px of nothing between the fact and
-              the action. The second moved the money right and added *Overdue* /
-              *Pack empty* above the button, which made `.lrow__r` a THREE-item
-              column: rows went 56px → 78px and the figure floated a line above
-              the name it belonged to.
-
-              The tag was the thing to cut, and the page's own rule says why. It
-              restated the line under the name — *12 days past the invoice* is
-              what *Overdue* means, and *All 8 sessions delivered · not renewed*
-              is what *Pack empty* means — so it was a second spelling of a fact
-              already on the row. What it was carrying besides the word is the
-              RANK, and `computeActions` carries that: every overdue row sorts
-              above every pack, oldest first inside each. */}
-          {item.amount !== null && <ListRowNumber>{rupees(item.amount)}</ListRowNumber>}
-          {/* The action a row deserves, and only one of them. An overdue invoice
-              is a message; an empty or lapsed pack is a conversation on the
-              client's own file, where the *Renew* control already lives — a
-              second renew button here would be a second door to one write. */}
-          {item.clientDeleted ? null : item.kind === 'overdue' ? (
-            /* No `className`: the button's own default IS
-               `btn btn--sm btn--secondary`, and restating it at a call-site is
-               the hand-written `.btn` the component exists to remove. */
-            <NudgeButton
-              clientId={item.clientId}
-              clientName={item.clientName}
-              template="payment_reminder"
-              now={now}
-            />
-          ) : (
-            <Button variant="secondary" size="sm" href={`/clients/${item.clientId}`}>
-              Open their file
-            </Button>
-          )}
-        </>
+    for (const a of actions) {
+      const name = a.clientName;
+      if (a.kind === 'overdue') {
+        add({
+          key: a.id, clientId: a.clientId, clientName: name, icon: 'money',
+          title: `${rupees(a.amount ?? 0)} still to collect`,
+          rest: a.detail,
+          act: a.clientDeleted ? null : (
+            <NudgeButton clientId={a.clientId} clientName={name} template="payment_reminder" label="Send reminder" now={now} />
+          ),
+        }, KIND_WORD.overdue);
+      } else {
+        add({
+          key: a.id, clientId: a.clientId, clientName: name, icon: 'renew',
+          title: a.kind === 'exhausted' ? 'Pack used up, not renewed' : 'Pack ended, not renewed',
+          rest: a.detail,
+          act: <NudgeButton clientId={a.clientId} clientName={name} template="renewal" label="Offer renewal" now={now} />,
+        }, KIND_WORD[a.kind]);
       }
-    />
-  );
-}
+    }
+    for (const r of renewals) {
+      add({
+        key: r.id, clientId: r.clientId, clientName: r.clientName, icon: 'renew',
+        title: 'Pack up for renewal',
+        rest: `${
+          r.reason === 'ending'
+            ? (r.daysLeft === 0 ? 'ends today' : `ends in ${r.daysLeft} day${r.daysLeft === 1 ? '' : 's'}`)
+            : `${r.sessionsLeft} session${r.sessionsLeft === 1 ? '' : 's'} left`
+        }${r.paused ? ' · paused' : ''} · ${r.packName}`,
+        act: <NudgeButton clientId={r.clientId} clientName={r.clientName} template="renewal" label="Offer renewal" now={now} />,
+      }, 'pack running out');
+    }
+    return out.map((r) => (r.extra.length > 0 ? { ...r, rest: `${r.rest} · also ${r.extra.join(', ')}` } : r));
+  }, [actions, renewals, now]);
 
-/* ------------------------------------------------------------ what happened */
+  const gymRow = gymOwes !== null && gymOwes > 0;
+  const total = rows.length + (gymRow ? 1 : 0);
+  const shown = rows.slice(0, gymRow ? SHOWN - 1 : SHOWN);
 
-/**
- * SECTION 2 — recent activity, and it is deliberately NOT a payments list.
- *
- * Transactions draws every payment with its method, its reference and its note.
- * A second copy of those rows up here would be the exact redundancy this page is
- * built to avoid, so this is a different SELECTION at a different grain: what
- * moved, across payments *and* packs, in the sentences a trainer remembers
- * things in. `computeActivity`'s docstring carries the argument, including why a
- * pack being sold — the one event with no home anywhere else in Business — is in
- * this list.
- *
- * A `Timeline` and not a table, because the answer to *what happened* is an
- * order, not a set of columns.
- */
-/** A pack started and paid for on the same day by the same client is one event, not two. */
-function mergeEvents(items: ActivityLine[]): Array<ActivityLine & { paid?: number }> {
-  const out: Array<ActivityLine & { paid?: number }> = [];
-  const day = (at: number) => new Date(at).toDateString();
-  for (const it of items) {
-    const prev = out[out.length - 1];
-    const pair =
-      prev &&
-      prev.clientId === it.clientId &&
-      day(prev.at) === day(it.at) &&
-      ((prev.kind === 'sold' && it.kind === 'paid') || (prev.kind === 'paid' && it.kind === 'sold'));
-    if (pair) {
-      const sold = prev.kind === 'sold' ? prev : it;
-      const paid = prev.kind === 'paid' ? prev : it;
-      out[out.length - 1] = { ...sold, paid: paid.amount ?? 0 };
-    } else out.push({ ...it });
-  }
-  return out;
-}
-
-const FEED_SHOWN = 6;
-
-function WhatHappened({ items: all, now }: { items: ActivityLine[]; now: number }) {
-  /* SIX LINES, MERGED. Eight rows (four of them a start and its payment) beside two renewals left half a page of void under
-     the right-hand column; the full list is one link away. */
-  const items = mergeEvents(all).slice(0, FEED_SHOWN);
   return (
-    <Slab
-      title="What happened"
-      action={{ label: 'All transactions', href: '/business/payments' }}
-    >
-      {items.length === 0 ? (
-        <p className="small">Nothing recorded yet.</p>
-      ) : (
-        <Timeline label="Recent activity across your clients">
-          {items.map((it) => (
-            <Timeline.Item
-              key={it.id}
-              /* `now` from the server's clock and not `Date.now()`: this string
-                 is rendered on the server and again on the client, and a clock
-                 read in the component body would produce two different answers
-                 across a minute boundary. */
-              mark={relativePast(it.at, now)}
-              at={new Date(it.at).toISOString()}
-              /* A deleted client has no file to open: the line is a record, not a door. */
-              href={it.clientDeleted ? undefined : `/clients/${it.clientId}`}
-              title={<>{it.clientName} {it.text}{it.paid !== undefined && <> · paid {rupees(it.paid)}</>}</>}
-              /* Quiet ink for a write-off: it records an absence, which is
-                 exactly what `dim` is for. */
-              dim={it.kind === 'write_off'}
-              aside={
-                it.kind === 'write_off' ? <Tag>Written off</Tag>
-                : it.kind === 'refund' ? <Tag>Refunded</Tag>
-                : undefined
-              }
-              meta={it.kind !== 'sold' ? rupees(it.amount ?? 0) : undefined}
-            />
-          ))}
-        </Timeline>
-      )}
-    </Slab>
-  );
-}
-
-/* -------------------------------------------------------------- running out */
-
-/**
- * SECTION 3 — whose pack needs selling again inside the next seven days.
- *
- * ── AND IT IS THE SECTION THAT CARRIES *STILL TO DELIVER* ────────────────────
- *
- * That tile used to be the third of three above the ledger, where it was the odd
- * one out: the other two were about the period and it was about packs. It is the
- * opening line of this section now, which is the one actually about packs — the
- * value of coaching sold and not yet given, with the slice of it that is about
- * to run out listed underneath. One number, in the one place where the list
- * under it explains what it is made of.
- *
- * `computeRenewals` catches a pack two ways — a date inside the window, or two
- * sessions or fewer left — and each row says which caught it, so a pack found by
- * the count never reads as a pack that expires on Thursday.
- */
-function RunningOut({
-  items, value, upcomingValue, pausedValue,
-}: {
-  items: RenewalItem[];
-  value: number;
-  upcomingValue: number;
-  pausedValue: number;
-}) {
-  return (
-    <Slab
-      title={`Running out · next ${RENEWAL_WINDOW_DAYS} days`}
-      count={items.length > 0 ? items.length : undefined}
-      action={{ label: 'The price list', href: '/business/packages' }}
-    >
-      <p className="small" style={{ marginBottom: items.length > 0 ? 10 : 0 }}>
-        {rupees(upcomingValue)} of coaching is sold but not yet delivered
-        {pausedValue > 0 && <>, {rupees(pausedValue)} of it on paused packs</>}.
-        {items.length > 0 && <> {rupees(value)} is on the packs below.</>}
-      </p>
-
-      {items.length === 0 ? (
-        <p className="small">
-          No pack ends or runs low in the next {RENEWAL_WINDOW_DAYS} days.
+    <section className="bov-card" aria-labelledby="bov-att">
+      <header className="bov-card__hd">
+        <h2 className="bov-card__t" id="bov-att">Needs your attention</h2>
+        {total > 0 && <span className="bov-count">{total}</span>}
+        {rows.length > shown.length && (
+          <Link className="bov-link" href="/business/payments">All {rows.length} <Arrow /></Link>
+        )}
+      </header>
+      {total === 0 ? (
+        <p className="bov-att__none">
+          <Check />
+          Nothing waiting. Nobody is overdue, no pack has run out, and none ends or runs low this week.
         </p>
       ) : (
-        <ListRows label="Packs running out">
-          {items.slice(0, SHOWN).map((r) => (
-            <ListRow
-              key={r.id}
-              avatar={<Avatar name={r.clientName} id={r.clientId} size="sm" />}
-              title={r.clientName}
-              rightInline
-              sub={
-                <>
-                  {r.reason === 'ending'
-                    ? (r.daysLeft === 0 ? 'Ends today' : `Ends in ${r.daysLeft} day${r.daysLeft === 1 ? '' : 's'}`)
-                    : `${r.sessionsLeft} session${r.sessionsLeft === 1 ? '' : 's'} left`}
-                  {' · '}{r.packName}
-                </>
-              }
-              right={
-                <>
-                  {/* A paused pack is not urgent — the clock is stopped, so the
-                      date it was heading for has stopped meaning anything. Said
-                      rather than filtered out, because the trainer is the one
-                      who decides whether a pause is still real. */}
-                  {r.paused && <Tag>Paused</Tag>}
-                  <NudgeButton
-                    clientId={r.clientId}
-                    clientName={r.clientName}
-                    template="renewal"
-                  />
-                </>
-              }
-            />
+        <ul className="bov-att">
+          {gymRow && (
+            <li className="bov-att__row">
+              <AttIcon kind="gym" />
+              <div className="bov-att__txt">
+                <p className="bov-att__t">{rupees(gymOwes ?? 0)} the gym owes you</p>
+                <p className="bov-att__s">Your share, as of the last closed month</p>
+              </div>
+              <Button variant="secondary" size="sm" href="/business/gym">Open statement</Button>
+            </li>
+          )}
+          {shown.map((r) => (
+            <li key={r.key} className="bov-att__row">
+              <AttIcon kind={r.icon} />
+              <div className="bov-att__txt">
+                <p className="bov-att__t">{r.title}</p>
+                <p className="bov-att__s">
+                  {r.act === null ? r.clientName : <Link href={`/clients/${r.clientId}`}>{r.clientName}</Link>}
+                  {' · '}{r.rest}
+                </p>
+              </div>
+              {r.act}
+            </li>
           ))}
-        </ListRows>
+        </ul>
       )}
-    </Slab>
+    </section>
   );
 }
 
-/* --------------------------------------------------------------- where from */
+function AttIcon({ kind }: { kind: Row['icon'] }) {
+  return (
+    <span className={`bov-att__i bov-att__i--${kind}`} aria-hidden="true">
+      {kind === 'money' ? '₹' : kind === 'gym' ? (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6"/>
+        </svg>
+      ) : (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/>
+        </svg>
+      )}
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ the period */
 
 /**
- * SECTION 4 — how the period went, and which clients ARE the income.
- *
- * ── TWO WINDOWS ON ONE SLAB, AND EACH ONE SAYS WHICH ─────────────────────────
- *
- * The four tiles obey the period picker: they are `GET /v1/money/summary` for the
- * span. The ranked list under them is the practice report's top ten, which takes
- * `months=N` and no dates — so it is the last TWELVE months and its heading says
- * so, rather than appearing to follow a control it cannot. That is a wire gap
- * (`/v1/reports/practice` has no `from`/`to`), recorded in the build report.
- *
- * ── TAKE-HOME FIRST, AND ONLY WHEN THERE IS A GYM ────────────────────────────
- *
- * On a gym package the trainer's cut is the package's own share, so what a
- * trainer banks is not what they billed. The first tile is the figure they are
- * actually asking about — what arrived, the gym's part already off — with the
- * gym's cut named under it. For a trainer with no gym it would be the same
- * number as *Collected* on Transactions, so it is not drawn: a figure that is
- * only ever a copy of another page's is the thing this page's rule forbids.
- *
- * *Collection rate* and *Overdue* are the two a pack-based coach reads to know
- * whether the books are healthy: the first is a ratio the server does not state
- * and the second is `now.overdue`, as of today and not of the span.
+ * Billed → collected → kept, left to right, for the picked period. *Kept* is drawn only with a gym: without one it is
+ * the collected figure again, and a cell that only ever copies its neighbour is the thing this page refuses.
  */
-function WhereFrom({
-  summary, tag, hasGym, stale, failed, concentration, running,
+function PeriodFigures({
+  summary, period, running, hasGym, stale, failed,
 }: {
   summary: MoneySummary;
-  tag: string;
+  period: Period;
+  running: boolean;
   hasGym: boolean;
   stale: boolean;
   failed: boolean;
-  concentration: Concentration | null;
-  /** The picked period has not ended: it is compared with nothing, not with a finished month. */
-  running: boolean;
 }) {
   const t = summary.total;
   const rate = t.billed > 0 ? Math.min(100, Math.round((t.collected / t.billed) * 100)) : null;
-  const trend = t.trendPercent;
-  const showGym = hasGym && t.gymCut > 0;
-  const tileCount = showGym ? 3 : 2;
+  const outstanding = Math.max(0, t.billed - t.collected);
+  const gymPart = Math.max(0, t.collected - t.takeHome);
+  const showKept = hasGym;
+  const title = period.kind === 'month'
+    ? `${MONTHS_LONG[period.month - 1]}${running ? ' so far' : ''}`
+    : `The last ${period.months} months`;
 
   return (
-    <Slab title={`Where the money comes from · ${tag}`}>
+    <section aria-labelledby="bov-period">
+      <div className="bov-sec">
+        <h2 className="bov-sec__t" id="bov-period">{title}</h2>
+        <span className="bov-sec__n">{showKept ? 'From what you billed to what you keep' : 'From what you billed to what came in'}</span>
+      </div>
       {failed && (
         <p className="msg msg--err" role="status" style={{ marginBottom: 10 }}>
           <span>That period did not load, so these figures are for the one before.</span>
         </p>
       )}
-      <div
-        className={`stats stats--${tileCount} mnystats`}
-        style={{ marginTop: 0, opacity: stale ? 0.6 : 1 }}
-      >
-        {showGym && (
-          <Stat
-            label={<>Your take-home · {tag}</>}
-            value={rupees(t.takeHome)}
-            tone="acc"
-            /* Collected-basis figures only. The old line said "after the gym's cut
-               of ₹3,200 on ₹87,500 billed" under a take-home of what had ARRIVED,
-               so the three numbers on the tile could not be made to add up: one
-               was money in, one was money sold. The gym's cut OF BILLED is stated
-               where billed is — under the collection rate. */
-            detail={<>Collected {rupees(t.collected)}, less the gym&#8217;s {rupees(Math.max(0, t.collected - t.takeHome))}</>}
-          />
-        )}
-        <Stat
-          label="Collection rate"
-          value={rate === null ? '—' : `${rate}%`}
-          tone={rate !== null && rate < 70 ? 'warn' : 'acc'}
-          detail={rate === null
-            ? 'Nothing billed in this period'
-            : <>
-                of {rupees(t.billed)} billed has come in
-                {showGym && <> · gym&#8217;s cut of billed {rupees(t.gymCut)}</>}
-                <span className="meter" style={{ marginTop: 8 }} aria-hidden="true">
-                  <i style={{ width: `${rate}%` }}></i>
-                </span>
-              </>}
-        />
-        {/* *Overdue now* is gone from this row (24 Nov 2026): the same figure is the second tile of the
-            money-at-a-glance row at the top of the page, and this row is the PERIOD's reading. */}
-        <Stat
-          /* A MONTH IN PROGRESS IS NOT COMPARED WITH A FINISHED ONE. This tile said −97.3% in warning amber on the 5th, because
-             ₹3,000 so far was set against all of September. The picker's range ends after today when the period is still
-             running: the tile then states what has been billed so far and says there is nothing to compare yet. */
-          label={running ? 'Billed so far' : 'Billed against the period before'}
-          /* Otherwise: a percentage only when there is something billed NOW to compare. Billing nothing against a busy month
-             is arithmetically −100%, which reads as a collapse when it is simply the 3rd. */
-          value={
-            running
-              ? rupees(t.billed)
-              : t.billed > 0 && trend !== null
-                ? `${trend > 0 ? '+' : ''}${trend}%`
-                : '—'
-          }
-          tone={!running && t.billed > 0 && trend !== null && trend < 0 ? 'warn' : 'neutral'}
-          detail={
-            running
-              ? `${t.packagesSold} pack${t.packagesSold === 1 ? '' : 's'} sold · month in progress, nothing to compare yet`
-              : t.billed <= 0
-                ? 'Nothing billed this period'
-                : trend === null
-                  ? 'No earlier period to compare to'
-                  : `${t.packagesSold} pack${t.packagesSold === 1 ? '' : 's'} sold`
-          }
-        />
-      </div>
-
-      {concentration && concentration.top.length > 0 && (
-        <Card as="section" title="Top clients · last 12 months" className="mt3">
-          <RankList
-            label="Top clients over the last twelve months"
-            items={concentration.top.map((c) => ({
-              id: c.clientId,
-              name: c.name,
-              avatarId: c.clientId,
-              value: c.yours,
-              display: rupees(c.yours),
-              share: `${c.share}%`,
-              href: c.deleted ? undefined : `/clients/${c.clientId}`,
-            }))}
-          />
-          <p className="small" style={{ marginTop: 12 }}>
-            {concentration.topThreeShare >= 60
-              ? `Your top three are ${concentration.topThreeShare}% of the year — most of your income rests on three people.`
-              : `Your top three are ${concentration.topThreeShare}% of the year — your income is spread across the roster.`}
+      <div className={`bov-fig${showKept ? ' bov-fig--3' : ''}`} style={{ opacity: stale ? 0.6 : 1 }}>
+        <div className="bov-fig__c">
+          <p className="bov-fig__k">Billed</p>
+          <p className="bov-fig__v">{rupees(t.billed)}</p>
+          <p className="bov-fig__d">{t.packagesSold} pack{t.packagesSold === 1 ? '' : 's'} sold</p>
+        </div>
+        <div className="bov-fig__c">
+          <p className="bov-fig__k">Collected</p>
+          <p className="bov-fig__v">
+            {rupees(t.collected)}
+            {rate !== null && <span className="bov-fig__pct">{rate}%</span>}
           </p>
-        </Card>
-      )}
-    </Slab>
+          {rate !== null && (
+            <span className="bov-meter" role="img" aria-label={`${rate}% of what was billed has come in`}>
+              <i style={{ width: `${rate}%` }} />
+            </span>
+          )}
+          <p className="bov-fig__d">
+            {t.billed <= 0 ? `${t.paymentsCount} payment${t.paymentsCount === 1 ? '' : 's'}` : outstanding > 0 ? `${rupees(outstanding)} outstanding` : 'All of it is in'}
+          </p>
+        </div>
+        {showKept && (
+          <div className="bov-fig__c bov-fig__c--keep">
+            <p className="bov-fig__k">Your take-home</p>
+            <p className="bov-fig__v">{rupees(t.takeHome)}</p>
+            <p className="bov-fig__d">{gymPart > 0 ? <>After the gym&#8217;s share of {rupees(gymPart)}</> : 'Nothing went to the gym'}</p>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
-/* ---------------------------------------------------------------- over time */
+/* --------------------------------------------------------------- take-home chart */
 
 /**
- * SECTION 5 — is it going up, and when was it best.
- *
- * The chart is `computeTrend`'s six bars, moved here from the ledger. It ignores
- * the period picker, fixed at six months, and the section title says so — a
- * chart that does not move when the control above it moves is a chart a trainer
- * learns to distrust, and the fix is to state the window rather than to make the
- * window follow a picker whose whole point is to be changed.
- *
- * *Peak month* is twelve months, not six, and `computePeakMonth` argues for the
- * difference: a best-of-six is beaten every half year by definition, so it would
- * read as news when it is arithmetic. Twelve is also what keeps it off the
- * Reports page, which draws a year of revenue and names no best month in it.
+ * The last six months of take-home, starting at the first month money came in (a month before the trainer started is not
+ * a month they earned nothing in — `trendBars` makes the same call for the average). The current month is the lime bar
+ * and is labelled *so far*; the best whole month is the darker one; the dashed line is the average of whole months.
+ * Best month is over twelve months, as before, so it is not merely the tallest bar in view.
  */
-function OverTime({
-  trend, peak,
+function TakeHome({
+  trend, peak, hasGym, firstEarning,
 }: {
   trend: ReturnType<typeof trendBars>;
   peak: ReturnType<typeof computePeakMonth>;
+  hasGym: boolean;
+  firstEarning: string | null;
 }) {
-  /*
-   * "% above your average" is measured against the average DRAWN BESIDE IT.
-   * `computePeakMonth` divided by a twelve-month average that counts the months
-   * before the trainer earned anything, so a ₹77,100 month read "245% above"
-   * next to a *Monthly average* tile of ₹49,220 — which is 57%. A comparison
-   * that disagrees with the number one inch away is worse than none.
-   */
-  const aboveShown =
-    peak && trend.averagePerMonth > 0
-      ? Math.round(((peak.amount - trend.averagePerMonth) / trend.averagePerMonth) * 100)
-      : null;
-  return (
-    <Slab
-      title="Over time · last 6 months"
-      action={{ label: 'The full year', href: '/business/reports' }}
-    >
-      {/* 1.5fr / 1fr, collapsing at 1380 — the ledger's own grid, and the chart
-          is the thing it was measured against. */}
-      <div className="mny__grid">
-        <TrendChart
-          bars={trend.bars}
-          best={trend.best}
-          averagePerMonth={trend.averagePerMonth}
-        />
+  const start = trend.bars.findIndex((b) => b.amount > 0);
+  const bars: TrendBar[] = start === -1 ? [] : trend.bars.slice(Math.min(start, trend.bars.length - 1));
+  const whole = bars.filter((b) => !b.isCurrent);
+  const avg = trend.averagePerMonth;
+  const above = peak && avg > 0 ? Math.round(((peak.amount - avg) / avg) * 100) : null;
+  const max = Math.max(...bars.map((b) => b.amount), avg, 1);
+  const bestWhole = whole.reduce<TrendBar | null>((m, b) => (b.amount > 0 && (!m || b.amount > m.amount) ? b : m), null);
+  const started = firstEarning ? monthName(firstEarning) : null;
 
-        {/* `gap3`, and the tiles GROW. The column had neither: the two stat
-            tiles sat edge to edge — two 1px borders touching, which reads as
-            one badly drawn box rather than as two tiles — and then stopped
-            94px short of the chart beside them, so the row ended in a void.
-            12px is the grid's own gutter, and `flex:1` on each tile spends the
-            leftover height on the tiles instead of leaving it under them. */}
-        <div className="col gap3">
-          <Stat
-            className="sp"
-            label="Best month · last 12"
-            value={peak ? rupees(peak.amount) : '—'}
-            detail={peak
-              ? <>
-                  {peak.label}
-                  {peak.isCurrent
-                    ? ' — and it is the one you are in'
-                    : aboveShown !== null && aboveShown > 0
-                      ? ` · ${aboveShown}% above your average`
-                      : ''}
-                </>
-              : 'Nothing collected in the last twelve months'}
-            tone="acc"
-          />
-          <Stat
-            className="sp"
-            label="Monthly average"
-            value={trend.averagePerMonth > 0 ? rupees(trend.averagePerMonth) : '—'}
-            /* Whole months only, and the tile says so: the current month is a
-               fraction of a month and averaging it in drags the figure down
-               every time a trainer opens this on the 2nd. */
-            detail="Whole months only — this one is still running"
-          />
+  return (
+    <section className="bov-card" aria-labelledby="bov-th">
+      <div className="bov-th__hd">
+        <div>
+          <h2 className="bov-card__t" id="bov-th">Monthly take-home</h2>
+          <p className="bov-card__sub">
+            {hasGym ? 'Your share after the gym’s cut.' : 'What came in each month.'}
+            {started && <> Tracking started in {started}.</>}
+          </p>
         </div>
+        <dl className="bov-th__stats">
+          <div>
+            <dt>Monthly average</dt>
+            <dd className="bov-th__v">{avg > 0 ? rupees(avg) : '—'}</dd>
+            <dd className="bov-th__d">
+              {whole.length > 1 ? `${whole[0].label}–${whole[whole.length - 1].label}, full months only` : 'Full months only'}
+            </dd>
+          </div>
+          <div>
+            <dt>Best month</dt>
+            <dd className="bov-th__v">{peak ? rupees(peak.amount) : '—'}</dd>
+            <dd className="bov-th__d">
+              {peak
+                ? <>{MONTHS_LONG[MONTHS_SHORT.indexOf(peak.label.slice(0, 3))] ?? peak.label}
+                    {peak.isCurrent ? ' · the one you are in' : above !== null && above > 0 ? ` · ${above}% above average` : ''}</>
+                : 'Nothing in the last 12 months'}
+            </dd>
+          </div>
+        </dl>
       </div>
-    </Slab>
+
+      {bars.length === 0 ? (
+        <p className="bov-att__none">Nothing has come in during the last six months.</p>
+      ) : (
+        <div className="bov-chart" role="img" aria-label={`Take-home by month: ${bars.map((b) => `${b.label}${b.isCurrent ? ' so far' : ''} ${rupees(b.amount)}`).join(', ')}`}>
+          {avg > 0 && (
+            <div className="bov-chart__avg" style={{ bottom: `${(avg / max) * 100}%` }}>
+              <span>avg {rupeesShortish(avg)}</span>
+            </div>
+          )}
+          {bars.map((b) => (
+            <div
+              key={`${b.year}-${b.month}`}
+              className={`bov-chart__col${b.isCurrent ? ' is-now' : ''}${bestWhole && b === bestWhole ? ' is-best' : ''}`}
+            >
+              <span className="bov-chart__bar" style={{ height: `${b.amount > 0 ? Math.max(2, (b.amount / max) * 100) : 0}%` }}>
+                <span className="bov-chart__val">{rupeesShortish(b.amount)}</span>
+              </span>
+            </div>
+          ))}
+          <div className="bov-chart__axis" aria-hidden="true">
+            {bars.map((b) => (
+              <span key={`${b.year}-${b.month}`} className={b.isCurrent ? 'is-now' : undefined}>
+                {b.label}{b.isCurrent ? ' · so far' : ''}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   );
+}
+
+/** `₹72.6k` — one decimal under a lakh, where `rupeesShort` rounds to `₹73k` and two bars a thousand apart read the same. */
+function rupeesShortish(n: number): string {
+  const a = Math.round(Math.abs(n));
+  if (a >= 1_000 && a < 100_000) return `₹${(a / 1_000).toFixed(1).replace(/\.0$/, '')}k`;
+  return rupeesShort(a);
+}
+
+/* ----------------------------------------------------------------- top clients */
+
+/**
+ * Who the income rests on — the practice report's top five over its twelve months, named from the first month money came
+ * in when that is inside them. The bar is each client's share drawn against the top client's, so the first bar is full
+ * and the rest read as *how far behind*; the percentage beside it is the share of all income.
+ */
+function TopClients({ concentration, firstEarning }: { concentration: Concentration; firstEarning: string | null }) {
+  const top = concentration.top;
+  const lead = Math.max(...top.map((c) => c.share), 1);
+  const spread = concentration.topThreeShare < 60;
+
+  return (
+    <section className="bov-card" aria-labelledby="bov-top">
+      <header className="bov-card__hd">
+        <h2 className="bov-card__t" id="bov-top">
+          Top clients {firstEarning ? `since ${monthName(firstEarning)}` : 'over the last 12 months'}
+        </h2>
+        <Link className="bov-link" href="/business/reports#rpt-top">Full ranking <Arrow /></Link>
+      </header>
+      <div className="bov-top" role="table" aria-label="Top clients by income">
+        <div className="bov-top__r bov-top__r--hd" role="row">
+          <span role="columnheader" className="bov-top__who">Client</span>
+          <span role="columnheader" className="bov-top__share">Share of income</span>
+          <span role="columnheader" className="bov-top__paid">Paid</span>
+        </div>
+        {top.map((c, i) => (
+          <div key={c.clientId} className="bov-top__r" role="row">
+            <span role="cell" className="bov-top__who">
+              <span className="bov-top__n">{i + 1}</span>
+              <Avatar name={c.name} id={c.clientId} size="sm" />
+              {c.deleted ? <span className="bov-top__name">{c.name}</span> : (
+                <Link className="bov-top__name" href={`/clients/${c.clientId}`}>{c.name}</Link>
+              )}
+            </span>
+            <span role="cell" className="bov-top__share">
+              <span className="bov-top__bar" aria-hidden="true"><i style={{ width: `${(c.share / lead) * 100}%` }} /></span>
+              <span className="bov-top__pct">{c.share}%</span>
+            </span>
+            <span role="cell" className="bov-top__paid">{rupees(c.yours)}</span>
+          </div>
+        ))}
+      </div>
+      <p className={`bov-top__foot${spread ? '' : ' is-heavy'}`}>
+        {spread ? <Check /> : <Dot />}
+        {spread
+          ? `Your top 3 clients bring in ${concentration.topThreeShare}% of income, so no single client carries the business.`
+          : `Your top 3 clients bring in ${concentration.topThreeShare}% of income — most of it rests on three people.`}
+      </p>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------- glyphs */
+
+function Arrow() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12h14M13 6l6 6-6 6"/>
+    </svg>
+  );
+}
+
+function Check() {
+  return (
+    <svg className="bov-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12.5l4.5 4.5L19 7.5"/>
+    </svg>
+  );
+}
+
+function Dot() {
+  return <span className="bov-ic bov-ic--dot" aria-hidden="true" />;
 }
