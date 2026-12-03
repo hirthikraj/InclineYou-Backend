@@ -6,6 +6,7 @@ import { getToken } from '@/lib/auth/session';
 import { getMe } from '@/lib/clients/api';
 import type { Query } from './address';
 import type { AssessmentDetailWire } from './detail';
+import { bodyRecordOf, type BodyRecord } from './body';
 import type { AssessmentWire, ScheduleWire, TemplateWire } from './vocab';
 import {
   AssessmentsApiError,
@@ -135,6 +136,43 @@ export async function loadTemplates(): Promise<TemplateWire[] | null> {
   if (!(await getToken())) redirect('/sign-in');
   try {
     return await getTemplates();
+  } catch (error) {
+    if (error instanceof AssessmentsApiError) {
+      if (error.status === 401 || error.status === 403) redirect('/sign-in');
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * THE BODY FOR THE PROGRESS TAB — an overview, not the comparison (that is the Assessments tab's).
+ *
+ * The newest returned assessment of each form, plus the newest few overall, read in detail: each detail's
+ * history covers every reading of its form's measurements, so this handful is the whole record. Capped, because
+ * a weekly form over a year is fifty assessments and the newest one already carries all fifty readings.
+ * `null` on failure, like its siblings: no measurements where the read fell over is a fact the tab must not invent.
+ */
+const BODY_DETAIL_CAP = 6;
+
+export async function loadBodyRecord(clientId: string): Promise<BodyRecord | null> {
+  if (!(await getToken())) redirect('/sign-in');
+  try {
+    const done = (await getClientAssessments(clientId))
+      .filter((a) => a.state === 'done' && a.completedAt !== null)
+      .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+    if (done.length === 0) return bodyRecordOf([], 0, null);
+    const picked: AssessmentWire[] = [];
+    const forms = new Set<string>();
+    for (const a of done) {
+      if (picked.length >= BODY_DETAIL_CAP) break;
+      if (!forms.has(a.templateId) || picked.length < 2) {
+        forms.add(a.templateId);
+        picked.push(a);
+      }
+    }
+    const details = await Promise.all(picked.map((a) => getAssessment(a.id)));
+    return bodyRecordOf(details, done.length, { id: done[0].id, at: done[0].completedAt as number });
   } catch (error) {
     if (error instanceof AssessmentsApiError) {
       if (error.status === 401 || error.status === 403) redirect('/sign-in');

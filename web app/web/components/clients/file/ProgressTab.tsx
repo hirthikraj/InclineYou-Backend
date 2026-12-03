@@ -6,7 +6,8 @@ import { useState } from 'react';
 
 import { useProgressQuery } from '@/components/log/Progress';
 import type { ClientDetailWire } from '@/lib/clients/client-api';
-import { shortDate, type BodyRegion, type ProgressMovement, type ProgressRange, type ProgressView } from '@/lib/log/log';
+import { BODY_GROUPS, windowOf, type BodyMeasure, type BodyRecord } from '@/lib/assessments/body';
+import { RANGE_DAYS, shortDate, type BodyRegion, type ProgressMovement, type ProgressRange, type ProgressView } from '@/lib/log/log';
 
 import { Chevron, Lock } from '@/components/shell/Icons';
 import { Blank } from './shared';
@@ -34,8 +35,13 @@ export function ProgressTab({
   client,
   progress,
   failed = false,
+  body,
+  bodyRange = '8w',
   consented = true,
 }: {
+  /** The body off returned assessments; `null` where that read failed, `undefined` where it was not loaded. */
+  body?: BodyRecord | null;
+  bodyRange?: ProgressRange;
   clientId: string;
   client?: ClientDetailWire;
   /** Whether the client has accepted their invite. Before it the report is locked, and its button says so. */
@@ -48,11 +54,17 @@ export function ProgressTab({
   const router = useRouter();
   const who = voiceOf(client);
   const bare = !!progress && progress.sets === 0 && progress.movements.length === 0 && progress.weeks.length === 0;
+  const range = progress?.range ?? bodyRange;
+  const measured = !!body && body.measures.length > 0;
+  const bodyCard =
+    body === undefined ? null : (
+      <BodyOverview body={body} range={range} clientId={clientId} client={client} consented={consented} />
+    );
 
   return (
     <div className="cfpg">
       <div className="cfpg__tools">
-        {progress && (!bare || progress.range !== 'all') && (
+        {progress && (!bare || measured || progress.range !== 'all') && (
           <Segment label="How far back" mode="single">
             {RANGES.map((r) => (
               <SegmentButton key={r.key} mode="single" pressed={progress.range === r.key} onClick={() => go({ range: r.key })}>
@@ -83,6 +95,7 @@ export function ProgressTab({
         </Button>
       </div>
 
+      {(failed || bare || !progress) && bodyCard}
       {failed ? (
         <Card>
           <Blank>
@@ -103,6 +116,7 @@ export function ProgressTab({
       ) : (
         <>
           <Summary data={progress} who={who} goal={client?.goal ?? null} clientId={clientId} />
+          {bodyCard}
           <div className="cfpg__row">
             <Volume data={progress} />
             <OneExercise data={progress} who={who} go={go} />
@@ -112,6 +126,147 @@ export function ProgressTab({
       )}
     </div>
   );
+}
+
+/* ─────────────────────────────────────────────────────────────── the body ── */
+
+/**
+ * THE BODY, AS AN OVERVIEW. One tile per measurement: the latest reading, what it moved since the window opened,
+ * and its line. Comparing one assessment with another is the Assessments tab's job and the card says where.
+ * Toneless: a waist that went down is ink, like one that went up, because only the trainer knows which was wanted.
+ */
+function BodyOverview({
+  body,
+  range,
+  clientId,
+  client,
+  consented,
+}: {
+  body: BodyRecord | null;
+  range: ProgressRange;
+  clientId: string;
+  client?: ClientDetailWire;
+  consented: boolean;
+}) {
+  const tab = `/clients/${clientId}/assessments`;
+  const days = RANGE_DAYS[range];
+  const from = days === null || !body?.last ? null : body.last.at - days * 86_400_000;
+  const targets = new Map((client?.goalDetail?.measures ?? []).map((m) => [m.key, m.target] as const));
+
+  if (body === null) {
+    return (
+      <Card bare className="cfbd">
+        <div className="cfpg__hd"><h3 className="cfpg__h">Body</h3></div>
+        <p className="cfbd__blank">Body measurements could not be loaded just now. The lifting below is unaffected.</p>
+      </Card>
+    );
+  }
+  if (body.measures.length === 0) {
+    return (
+      <Card bare className="cfbd">
+        <div className="cfpg__hd"><h3 className="cfpg__h">Body</h3></div>
+        <p className="cfbd__blank">
+          {consented
+            ? <>No measurements yet. Weight, girths and fitness tests are taken in an assessment, and land here once one is done.</>
+            : <>Measurements open once the invite is accepted.</>}{' '}
+          {consented && (
+            <Link className="cfpg__lk" href={tab}>
+              Assessments <Chevron size={13} />
+            </Link>
+          )}
+        </p>
+      </Card>
+    );
+  }
+
+  const groups = BODY_GROUPS.map((g) => ({ ...g, list: body.measures.filter((m) => m.group === g.group) })).filter((g) => g.list.length > 0);
+  const short = shortLabels(body.measures);
+
+  return (
+    <Card bare className="cfbd">
+      <div className="cfpg__hd">
+        <h3 className="cfpg__h">Body</h3>
+        <span className="cfpg__aside">
+          From {body.taken} assessment{body.taken === 1 ? '' : 's'}
+          {body.last ? <> · last {shortDate(isoOf(new Date(body.last.at)))}</> : null}
+        </span>
+        <span className="cfpg__gap" />
+        <Link className="cfpg__lk" href={tab}>
+          <span className="cfx-l">Compare assessments</span>
+          <span className="cfx-s">Compare</span> <Chevron size={13} />
+        </Link>
+      </div>
+      {groups.map((g) => (
+        <section key={g.group} className="cfbd__g" aria-label={g.title}>
+          <h4 className="cfbd__gt">{g.title}</h4>
+          <ul className="cfbd__tiles">
+            {g.list.map((m) => (
+              <BodyTile key={m.key} m={m} label={short.get(m.key) ?? m.label} from={from} target={targets.get(m.key)} />
+            ))}
+          </ul>
+        </section>
+      ))}
+      <p className="cfpg__cap">
+        {days === null ? 'Change since the first reading.' : `Each change is against the reading in effect ${range === '8w' ? 'eight weeks' : 'six months'} before the latest.`}{' '}
+        <span className="cfx-l">Open the Assessments tab to set one assessment against another.</span>
+      </p>
+    </Card>
+  );
+}
+
+function BodyTile({ m, label, from, target }: { m: BodyMeasure; label: string; from: number | null; target?: number }) {
+  const w = windowOf(m, from);
+  if (!w) return null;
+  const unit = m.unit === 'seconds' ? 's' : m.unit;
+  const gap = unit && unit !== '%' && unit !== 's' ? ' ' : '';
+  return (
+    <li className="cfbd__t" title={m.label}>
+      <span className="cfbd__l">{label}</span>
+      <span className="cfbd__v">
+        {trim(w.latest.value)}
+        {unit ? <span className="cfbd__u">{gap}{unit}</span> : null}
+      </span>
+      <span className="cfbd__c">
+        {w.change === null ? (
+          'One reading'
+        ) : w.change === 0 ? (
+          <>No change <span className="cfbd__d">since {shortDate(isoOf(new Date(w.base!.at)))}</span></>
+        ) : (
+          <>
+            <b>{signed(w.change)}{gap}{unit}</b> <span className="cfbd__d">since {shortDate(isoOf(new Date(w.base!.at)))}</span>
+          </>
+        )}
+      </span>
+      {target !== undefined && <span className="cfbd__tg">Target {trim(target)}{gap}{unit}</span>}
+      {w.series.length > 1 && <Spark points={w.series} />}
+    </li>
+  );
+}
+
+/** The line, by time; no axis — the tile's numbers are the scale. */
+function Spark({ points }: { points: { at: number; value: number }[] }) {
+  const t0 = points[0].at;
+  const t1 = points[points.length - 1].at;
+  const lo = Math.min(...points.map((p) => p.value));
+  const hi = Math.max(...points.map((p) => p.value));
+  const x = (at: number) => (t1 === t0 ? 50 : ((at - t0) / (t1 - t0)) * 100);
+  const y = (v: number) => (hi === lo ? 14 : 24 - ((v - lo) / (hi - lo)) * 20);
+  const d = points.map((p) => `${x(p.at).toFixed(2)},${y(p.value).toFixed(2)}`).join(' ');
+  const end = points[points.length - 1];
+  return (
+    <svg className="cfbd__sp" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+      <polyline points={d} fill="none" vectorEffect="non-scaling-stroke" />
+      <circle cx={x(end.at)} cy={y(end.value)} r="2.4" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/** `Chest, at the nipple` → `Chest`, unless two measures would share the short name (`Upper arm, left / right`). */
+function shortLabels(list: BodyMeasure[]): Map<string, string> {
+  const head = (l: string) => l.split(',')[0].trim();
+  const count = new Map<string, number>();
+  for (const m of list) count.set(head(m.label), (count.get(head(m.label)) ?? 0) + 1);
+  return new Map(list.map((m) => [m.key, count.get(head(m.label))! > 1 ? m.label : head(m.label)]));
 }
 
 /* ───────────────────────────────────────────────────────────── the summary ── */

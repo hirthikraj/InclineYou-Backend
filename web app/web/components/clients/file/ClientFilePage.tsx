@@ -20,7 +20,7 @@ export async function ClientFilePage({
   clientId: string;
   tab: ClientTab;
   options?: TabOptions;
-  extra?: Promise<Partial<Pick<ClientFileProps, 'progress' | 'progressFailed' | 'assessments' | 'schedules' | 'templates' | 'business' | 'claims'>>>;
+  extra?: Promise<Partial<Pick<ClientFileProps, 'progress' | 'progressFailed' | 'body' | 'bodyRange' | 'assessments' | 'schedules' | 'templates' | 'business' | 'claims'>>>;
 }) {
   const [file, more] = await Promise.all([requireClientFile(clientId, tab, options), extra ?? {}]);
   if (!file.ok) {

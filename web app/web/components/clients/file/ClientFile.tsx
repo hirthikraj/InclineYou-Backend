@@ -9,7 +9,8 @@ import Link from 'next/link';
 import { TopBar } from '@/components/shell/TopBar';
 import { rupees } from '@/lib/today/time';
 import type { ClientFilePayload, ClientNoteWire, TabOptions } from '@/lib/clients/client-api';
-import type { ProgressView } from '@/lib/log/log';
+import type { ProgressRange, ProgressView } from '@/lib/log/log';
+import type { BodyRecord } from '@/lib/assessments/body';
 import type { AssessmentWire, ScheduleWire, TemplateWire } from '@/lib/assessments/vocab';
 
 import { Header } from './Header';
@@ -72,6 +73,10 @@ export interface ClientFileProps {
   progress?: ProgressView | null;
   /** The Progress read failed — drawn as that, never as an empty client. */
   progressFailed?: boolean;
+  /** Only the Progress route loads this: the body off returned assessments. `null` where the read failed. */
+  body?: BodyRecord | null;
+  /** The range the Progress route was asked for, so the body reads the same window when the lifting read failed. */
+  bodyRange?: ProgressRange;
   /**
    * Only the Check-ins route loads this, for Progress's own reason: a second
    * read on the payload every tab shares is a read seven tabs pay for.
@@ -97,6 +102,8 @@ export function ClientFile({
   tab,
   progress = null,
   progressFailed = false,
+  body,
+  bodyRange = '8w',
   assessments = null,
   schedules = null,
   templates = null,
@@ -300,7 +307,7 @@ export function ClientFile({
             </div>
           )}
           {tab === 'progress' && (
-            <ProgressTab clientId={client.id} client={client} progress={progress} failed={progressFailed} consented={hasConsent(client.membershipStatus)} />
+            <ProgressTab clientId={client.id} client={client} progress={progress} failed={progressFailed} body={body} bodyRange={bodyRange} consented={hasConsent(client.membershipStatus)} />
           )}
           {tab === 'assessments' && (
             <ChecksTab

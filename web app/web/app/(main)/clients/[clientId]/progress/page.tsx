@@ -1,8 +1,9 @@
 import { ClientFilePage } from '@/components/clients/file/ClientFilePage';
+import { loadBodyRecord } from '@/lib/assessments/guard';
 import { requireProgress } from '@/lib/log/guard';
 import type { ProgressRange } from '@/lib/log/log';
 
-/** Progress reads set-history and readings (Client file · Progress), beside the header. */
+/** Progress reads set-history and the body off returned assessments (Client file · Progress), beside the header. */
 export const dynamic = 'force-dynamic';
 
 const RANGES = new Set(['8w', '6m', 'all']);
@@ -23,9 +24,11 @@ export default async function Page({
     <ClientFilePage
       clientId={clientId}
       tab="progress"
-      extra={requireProgress(clientId, range, focus).then((p) => ({
+      extra={Promise.all([requireProgress(clientId, range, focus), loadBodyRecord(clientId)]).then(([p, body]) => ({
         progress: p.ok ? p.data : null,
         progressFailed: !p.ok,
+        body,
+        bodyRange: range,
       }))}
     />
   );
