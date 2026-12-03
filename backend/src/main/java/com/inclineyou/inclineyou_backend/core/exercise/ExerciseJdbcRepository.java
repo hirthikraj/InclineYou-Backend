@@ -109,6 +109,24 @@ public class ExerciseJdbcRepository {
                 Map.of("tid", trainerId.toString()), (rs, i) -> new Facet(rs.getString("id"), rs.getInt("n")));
     }
 
+    /**
+     * Exercises per main muscle under a filter (the body map's live counts). The caller passes a filter with no muscle
+     * in it, since what is counted IS the muscle.
+     */
+    public List<Facet> targetCounts(UUID trainerId, Filter f) {
+        return jdbc.query("SELECT lower(e.target) AS id, count(*) AS n FROM exercise e WHERE " + where(f)
+                + " AND e.target IS NOT NULL GROUP BY lower(e.target) ORDER BY n DESC, id",
+                params(trainerId, f), (rs, i) -> new Facet(rs.getString("id"), rs.getInt("n")));
+    }
+
+    /** The same by each muscle an exercise also works: one exercise counts once under each of its secondary muscles. */
+    public List<Facet> secondaryCounts(UUID trainerId, Filter f) {
+        return jdbc.query("SELECT s.v AS id, count(*) AS n FROM exercise e"
+                + " CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(e.secondary_targets, '[]'::jsonb)) AS s(v)"
+                + " WHERE " + where(f) + " GROUP BY s.v ORDER BY n DESC, id",
+                params(trainerId, f), (rs, i) -> new Facet(rs.getString("id"), rs.getInt("n")));
+    }
+
     /** Muscles with the body part each sits under, so a category opens onto its own muscles. */
     public List<ExerciseMeta.Muscle> muscles(UUID trainerId) {
         return jdbc.query("SELECT e.body_part, e.target, count(*) AS n FROM exercise e WHERE " + VISIBLE

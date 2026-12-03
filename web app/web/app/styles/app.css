@@ -34020,3 +34020,161 @@ a.pgl__who:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
 }
 .pgt--tpl .pgt__bulk .bulk__n{font-size:13px;letter-spacing:0}
 .pgt--tpl .pgt__bulk .bulk__c{font-family:inherit;font-size:13px;font-weight:700;letter-spacing:0}
+
+/* ── /programs/exercises — one screen: the body map in a rail, the list beside it (3 Dec 2026) ──────────────
+   ExerciseFinder.tsx. The map rail is sticky inside the page's scroller, so it stays while the list scrolls; on a
+   phone it leaves for a sheet and the picks ride above the list. The figure is white with a soft grey edge to each
+   muscle and the picked ones lime, in both themes (dark draws it charcoal); `is-whole` is cardio, the whole body. */
+.exf{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:20px;
+  align-items:start;padding:4px 24px 32px;
+  --bm-body:#FFFFFF;--bm-shade:#E4E1DA;--bm-line:#8F897E;--bm-whole:#EEF8D2;
+  --bm-t1:#F0F8DA;--bm-t2:#DDF0A6;--bm-t3:#C3E36A;--bm-hov:#F1FAD6}
+[data-theme="dark"] .exf,[data-theme="dark"] .exf-map{--bm-body:#2A2D33;--bm-shade:#1E2125;--bm-line:#5A606A;--bm-whole:#34402A;
+  --bm-t1:rgba(198,242,78,.16);--bm-t2:rgba(198,242,78,.32);--bm-t3:rgba(198,242,78,.52);--bm-hov:#323B24}
+.exf-map{--bm-body:#FFFFFF;--bm-shade:#E4E1DA;--bm-line:#8F897E;--bm-whole:#EEF8D2;--bm-t1:#F0F8DA;--bm-t2:#DDF0A6;--bm-t3:#C3E36A;--bm-hov:#F1FAD6}
+.exf .exf-map{--bm-body:inherit}
+.exf__rail{position:sticky;top:0;background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:14px;overflow:clip}
+.exf__main{min-width:0}
+
+.exf-map__picked{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:52px;padding:12px 14px;border-bottom:1px solid var(--tx-line)}
+.exf-map__none{font-size:12.5px;color:var(--tx-ink-3)}
+.exf-pick{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px 0 11px;border-radius:999px;border:1px solid #86AD1F;
+  background:var(--tx-accent);color:var(--tx-accent-ink);font:600 12px var(--tx-font);cursor:pointer}
+.exf-pick:hover{background:var(--tx-accent-press)}
+.exf-map__clear{margin-left:auto;background:none;border:0;padding:0 4px;color:var(--tx-ink-2);font:500 12px var(--tx-font);text-decoration:underline dotted;cursor:pointer}
+.exf-cardio{display:flex;align-items:center;gap:8px;width:calc(100% - 28px);margin:2px 14px 0;height:38px;padding:0 12px;border-radius:10px;
+  border:1px solid var(--tx-line);background:var(--tx-surface);color:var(--tx-ink);font:600 13px var(--tx-font);cursor:pointer}
+.exf-cardio:hover{background:var(--tx-surface-2)}
+.exf-cardio b{font:500 11px var(--tx-mono);color:var(--tx-ink-3)}
+.exf-cardio span{margin-left:auto;font-weight:400;font-size:12px;color:var(--tx-ink-3)}
+.exf-cardio[aria-pressed="true"]{background:var(--tx-accent);border-color:#86AD1F;color:var(--tx-accent-ink)}
+.exf-cardio[aria-pressed="true"] b,.exf-cardio[aria-pressed="true"] span{color:inherit;opacity:.75}
+.exf-map__foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px}
+.exf-map__legend{font-size:11px;color:var(--tx-ink-2);display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font-variant-numeric:tabular-nums}
+.exf-map__legend > span{display:inline-flex;align-items:center;gap:5px}
+.exf-map__unit{color:var(--tx-ink-3)}
+.exf-sw{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid var(--tx-line-strong)}
+.exf-sw--1{background:var(--bm-t1)} .exf-sw--2{background:var(--bm-t2)} .exf-sw--3{background:var(--bm-t3)}
+.exf-muscles{border-top:1px solid var(--tx-line)}
+.exf-muscles summary{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;font:600 13px var(--tx-font);cursor:pointer;list-style:none}
+.exf-muscles summary::-webkit-details-marker{display:none}
+.exf-muscles summary svg{transition:transform var(--tx-t-fast) var(--tx-ease);color:var(--tx-ink-3)}
+.exf-muscles[open] summary svg{transform:rotate(90deg)}
+.exf-muscles__g{padding:0 14px 10px}
+.exf-muscles__g h3{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-3);margin:2px 0 6px;font-weight:600}
+.exf-muscles__g > div{display:flex;flex-wrap:wrap;gap:6px}
+.exf-chip{height:28px;border:1px solid var(--tx-line);border-radius:999px;background:var(--tx-surface);color:var(--tx-ink);
+  padding:0 10px;font:500 12px var(--tx-font);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.exf-chip:hover{border-color:var(--tx-line-strong);background:var(--tx-surface-2)}
+.exf-chip b{font:500 11px var(--tx-mono);color:var(--tx-ink-3)}
+.exf-chip.is-empty{color:var(--tx-ink-3)}
+.exf-chip[aria-pressed="true"]{background:var(--tx-ink);color:var(--tx-surface);border-color:var(--tx-ink)}
+.exf-chip[aria-pressed="true"] b{color:inherit;opacity:.7}
+
+.bmap{position:relative;padding:8px 10px 0}
+.bmap__svg{display:block;width:100%;height:auto;max-height:min(52vh,500px)}
+.bmap__sil{fill:var(--bm-body)}
+.bmap__scalp{fill:var(--bm-body);stroke:var(--bm-line);stroke-width:1.2px;vector-effect:non-scaling-stroke}
+.bmap__head{fill:var(--bm-body);stroke:var(--bm-body);stroke-width:2.4px;vector-effect:non-scaling-stroke}
+.bmap__skin,.bmap__m{fill:var(--bm-fill);stroke:var(--bm-line);stroke-width:.7px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.bmap__m{cursor:pointer;transition:fill var(--tx-t-fast) var(--tx-ease)}
+.is-whole .bmap__m,.is-whole .bmap__skin,.is-whole .bmap__sil,.is-whole .bmap__scalp,.is-whole .bmap__head{fill:var(--bm-whole)}
+.bmap__m.is-hov{fill:var(--bm-hov)}
+.bmap__m[data-tier="1"]{fill:var(--bm-t1)} .bmap__m[data-tier="2"]{fill:var(--bm-t2)} .bmap__m[data-tier="3"]{fill:var(--bm-t3)}
+.bmap__m.is-on{fill:var(--bm-pick);stroke:#86AD1F;stroke-width:.9px}
+.bmap__m.is-also{fill:var(--bm-t2)}
+.bmap--still .bmap__m{cursor:default}
+.bmap--still .bmap__m.is-hov:not(.is-on):not(.is-also){fill:var(--bm-fill)}
+.bmap__out{fill:none;stroke:var(--bm-line);stroke-width:1.2px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.bmap__g0{stop-color:var(--bm-body)} .bmap__g1{stop-color:var(--bm-shade)}
+.bmap__p0{stop-color:#D6F77A} .bmap__p1{stop-color:#B4E02F}
+.bmap__l{font:500 34px var(--tx-font);fill:var(--tx-ink-3);text-anchor:middle}
+.bmap__tip{position:absolute;pointer-events:none;background:var(--tx-ink);color:var(--tx-surface);font-size:12px;font-weight:600;
+  padding:5px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-130%);opacity:0;transition:opacity var(--tx-t-instant)}
+.bmap__tip.is-on{opacity:1}
+.bmap__tip span{font-weight:400;opacity:.75;margin-left:6px}
+@media (hover:none){.bmap__tip{display:none}}
+
+.exf__tools{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;
+  padding:0 0 10px;margin-bottom:2px;background:var(--tx-canvas)}
+.exf__q{min-width:0}
+.exf__q.search{width:100%;max-width:none}
+.exf__phonebar{display:none}
+.exf__segs{grid-column:1 / -1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.exf__segs > .seg{flex:none;flex-wrap:nowrap}
+.exf__segs > :nth-child(4){margin-left:auto}
+.exf__sep{width:1px;height:20px;background:var(--tx-line);flex:none}
+.exf__sum{font-size:15px;font-weight:700;margin:4px 0 10px}
+.exf__sum span{font-weight:400;color:var(--tx-ink-2)}
+.exf__cap{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:var(--tx-surface-2);font-size:12.5px;color:var(--tx-ink-2)}
+.exf__list{transition:opacity var(--tx-t-fast) var(--tx-ease)}
+.exf__list > .exf-rows{background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:12px;overflow:clip;margin-bottom:12px}
+.exf-g{background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:12px;overflow:clip;margin-bottom:10px}
+.exf-g summary{display:flex;align-items:center;gap:10px;padding:11px 16px;cursor:pointer;list-style:none;font-weight:700;font-size:13.5px}
+.exf-g summary::-webkit-details-marker{display:none}
+.exf-g summary::before{content:"";width:6px;height:6px;border-right:1.6px solid var(--tx-ink-3);border-bottom:1.6px solid var(--tx-ink-3);
+  transform:rotate(-45deg);transition:transform var(--tx-t-fast) var(--tx-ease);flex:none}
+.exf-g[open] summary::before{transform:rotate(45deg)}
+.exf-g summary b{margin-left:auto;font:500 12px var(--tx-mono);color:var(--tx-ink-3)}
+.exf-g summary small{display:block;font-weight:400;font-size:12px;color:var(--tx-ink-2)}
+.exf-g[open] summary{border-bottom:1px solid var(--tx-line)}
+.exf-g--also{margin-top:18px;background:var(--tx-surface-2)}
+.exf-g--also .exf-rows{background:var(--tx-surface)}
+.exf-rows{list-style:none;margin:0;padding:0}
+.exf-rows li + li .exf-r{border-top:1px solid var(--tx-line)}
+.exf-r{width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 16px;
+  border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.exf-r:hover{background:var(--w-hover)}
+.exf-r[aria-current="true"]{background:var(--w-selected)}
+.exf-r > svg{color:var(--tx-ink-3)}
+.exf-r__ic{width:36px;height:36px;border-radius:9px;background:var(--tx-surface-2);display:grid;place-items:center;color:var(--tx-ink-2)}
+.exf-r__t b{display:block;font-weight:600;font-size:13.5px}
+.exf-r__t small{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;color:var(--tx-ink-2);font-size:12px;margin-top:1px}
+.exf-r__lv{display:inline-flex;align-items:center;gap:4px}
+.exf-r__m{color:var(--tx-ink-3)}
+.exf-bars{display:inline-flex;align-items:flex-end;gap:2px;height:10px}
+.exf-bars i{width:3px;border-radius:1px;background:var(--tx-line-strong)}
+.exf-bars i:nth-child(1){height:4px} .exf-bars i:nth-child(2){height:7px} .exf-bars i:nth-child(3){height:10px}
+.exf-bars i.is-f{background:var(--tx-ink-2)}
+
+/* the rail narrows before it goes: a laptop keeps the map beside the list */
+@media (max-width:1180px){ .exf{grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:16px;padding:4px 16px 28px} }
+@media (max-width:900px){
+  .exf{display:block;padding:0 12px 24px}
+  .exf__rail{display:none}
+  .exf__tools{gap:8px;padding-top:8px;margin-inline:-12px;padding-inline:12px}
+  /* Filters sits beside the search, as tall as it. */
+  .exf__filters{height:44px;padding:0 12px}
+  .exf__phonebar{grid-column:1 / -1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
+  .exf__phonebar > *{flex:none}
+  /* kit · level · order: one line that slides, fading at the edge so it says there is more */
+  .exf__segs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px;gap:6px;
+    mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+  .exf__segs::-webkit-scrollbar,.exf__phonebar::-webkit-scrollbar{display:none}
+  .exf__segs > :nth-child(4){margin-left:0}
+  .exf__segs .seg__b{min-height:34px;padding-inline:12px;flex:none}
+  .exf__segs > :last-child{margin-right:16px}
+  .exf__mapbtn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--tx-ink);
+    background:var(--tx-ink);color:var(--tx-surface);font:600 12.5px var(--tx-font);cursor:pointer}
+  .exf-r{padding:9px 12px}
+  .bmap__svg{max-height:56vh}
+}
+.bmap__sil,.bmap__skin,.bmap__scalp,.bmap__head,.bmap__out,.bmap__l{pointer-events:none}
+
+/* The exercise panel's figure: what one exercise works (3 Dec 2026). `exf-map` brings the map's colours. */
+.xp-map{margin:0 0 18px;border:1px solid var(--tx-line);border-radius:12px;background:var(--tx-surface);overflow:clip}
+.xp-map .bmap{padding:10px 12px 0}
+.xp-map .bmap__svg{max-height:300px}
+.xp-map__key{margin:0;padding:10px 14px;border-top:1px solid var(--tx-line);display:grid;gap:6px}
+.xp-map__key > div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;align-items:baseline;font-size:13px}
+.xp-map__key dt{display:inline-flex;align-items:center;gap:6px;color:var(--tx-ink-2);font-size:12px}
+.xp-map__key dd{margin:0;font-weight:600}
+.xp-map__key > div + div dd{font-weight:500}
+.xp-sw{width:10px;height:10px;border-radius:3px;border:1px solid #86AD1F;flex:none}
+.xp-sw--main{background:#C3E36A}
+.xp-sw--also{background:var(--bm-t2);border-color:var(--tx-line-strong)}
+.xp-map__hint{margin:0;padding:0 14px 10px;font-size:11.5px;color:var(--tx-ink-3)}
+/* One exercise has two shades and, for cardio, the whole body under them: the whole-body tint steps back and the
+   "also works" shade steps up, so the three never read as one. */
+.xp-map{--bm-t2:#CDE97E;--bm-whole:#F4F8E6}
+[data-theme="dark"] .xp-map{--bm-t2:rgba(198,242,78,.46);--bm-whole:#2F3529}

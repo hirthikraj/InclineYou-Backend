@@ -8,6 +8,8 @@ import { Glyph } from '@/components/shell/Icons';
 import { useDismiss } from '@/lib/ui/dismiss';
 import { Button } from '@/web-components/ui/Button';
 import { Tag } from '@/web-components/ui/Tag';
+import { CARDIO, muscleLabel } from '@/lib/exercises/muscles';
+import { BodyMap } from './BodyMap';
 
 /* ─────────────────────────────────────────────────── inline icons ── */
 
@@ -303,9 +305,12 @@ export const LOG_TYPE_WORDS: Record<string, string> = {
 export function ExercisePanel({
   exercise: row,
   onClose,
+  onMuscle,
 }: {
   exercise: ExerciseWire;
   onClose: () => void;
+  /** A muscle tapped on the panel's figure: the library lists that muscle. Absent, the figure is only a picture. */
+  onMuscle?: (target: string) => void;
 }) {
   /* A LIST ROW CARRIES NO PROSE. The server drops `description` and `formCues` from
      every list and search read and sends them only on the single-exercise read, so the
@@ -345,9 +350,10 @@ export function ExercisePanel({
   const showBodyPart =
     exercise.bodyPart && exercise.bodyPart !== exercise.muscleGroup;
   /* Whether the Targets block draws — read once, because the muscle chip above it stands down when it does. */
-  const showsTargets =
-    (exercise.target && exercise.target.toLowerCase() !== (exercise.muscleGroup ?? '').toLowerCase()) ||
-    (exercise.secondaryTargets?.length ?? 0) > 0;
+  const main = exercise.target?.toLowerCase() || null;
+  const also = [...new Set((exercise.secondaryTargets ?? []).map(t => t.toLowerCase()))].filter(t => t !== main);
+  /* The figure says the muscle, so the muscle chip above it stands down when it draws. */
+  const showsTargets = Boolean(main) || also.length > 0;
 
   return (
     <>
@@ -405,19 +411,37 @@ export function ExercisePanel({
               *Close-Grip Bench Press* opened to the same four tags and the same
               word, *Chest*, on the one surface whose entire job is telling one
               exercise from another. */}
-          {showsTargets ? (
-            <div style={{ marginBottom: 18 }}>
-              <p className="micro" style={{ marginBottom: 4, marginTop: 0 }}>Targets</p>
-              {exercise.target && (
-                <p style={{ fontSize: 13, margin: 0, fontWeight: 600 }}>{cap(exercise.target)}</p>
-              )}
-              {exercise.secondaryTargets?.length > 0 && (
-                <p style={{ fontSize: 12, margin: '3px 0 0', color: 'var(--tx-ink-3)' }}>
-                  also {exercise.secondaryTargets.join(', ')}
-                </p>
-              )}
-            </div>
-          ) : null}
+          {/* WHAT IT WORKS, on the body (3 Dec 2026): the main muscle in strong lime, the ones it also works in light
+              lime — the two the library records, and no third shade, because nothing records one. A cardio exercise
+              has no muscle of its own and tints the whole body, as the library's Cardio button does. The words stay
+              under the figure: they are what a screen reader reads and what a forearm too small to tap is named by. */}
+          {(main || also.length > 0) && (
+            <section className="exf-map xp-map" aria-label="Muscles worked">
+              <BodyMap
+                picked={main && main !== CARDIO ? [main] : []}
+                also={also}
+                whole={main === CARDIO}
+                label={`What ${exercise.name} works: ${[main && `main ${muscleLabel(main)}`, also.length > 0 && `also ${also.map(muscleLabel).join(', ')}`].filter(Boolean).join('; ')}.`}
+                tipOf={t => (t === main ? 'Main' : also.includes(t) ? 'Also works' : '')}
+                onPick={onMuscle}
+              />
+              <dl className="xp-map__key">
+                {main && (
+                  <div>
+                    <dt><i className="xp-sw xp-sw--main" />Main</dt>
+                    <dd>{muscleLabel(main)}</dd>
+                  </div>
+                )}
+                {also.length > 0 && (
+                  <div>
+                    <dt><i className="xp-sw xp-sw--also" />Also works</dt>
+                    <dd>{also.map(muscleLabel).join(', ')}</dd>
+                  </div>
+                )}
+              </dl>
+              {onMuscle && <p className="xp-map__hint">Tap a muscle to list its exercises</p>}
+            </section>
+          )}
 
           {/* Movement pattern, and the rest of what the library knows about HOW it is done and counted. */}
           {exercise.movementPattern && (

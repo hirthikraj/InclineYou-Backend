@@ -5,6 +5,7 @@ import com.inclineyou.inclineyou_backend.core.exercise.ExerciseJdbcRepository.Af
 import com.inclineyou.inclineyou_backend.core.exercise.ExerciseJdbcRepository.Filter;
 import com.inclineyou.inclineyou_backend.core.exercise.ExerciseJdbcRepository.Hit;
 import com.inclineyou.inclineyou_backend.core.exercise.dto.ExerciseItem;
+import com.inclineyou.inclineyou_backend.core.exercise.dto.ExerciseCounts;
 import com.inclineyou.inclineyou_backend.core.exercise.dto.ExerciseMeta;
 import com.inclineyou.inclineyou_backend.core.exercise.dto.ExercisePage;
 import com.inclineyou.inclineyou_backend.core.exercise.dto.ExerciseRequest;
@@ -91,6 +92,22 @@ public class ExerciseService {
         }
         return new ExercisePage(page.stream().map(Hit::item).toList(), next,
                 includeTotal ? repo.count(trainerId, filter) : null);
+    }
+
+    /**
+     * The body map's live counts: per muscle, under every filter of {@code s} except the three that name a muscle or
+     * a body part ({@code target}, {@code secondary}, {@code bodyPart}), which are ignored — the answer is what each
+     * muscle WOULD list. Always SQL: a filter is what makes it worth asking.
+     */
+    @Transactional(readOnly = true)
+    public ExerciseCounts counts(UUID trainerId, Search s) {
+        String text = s.q() == null || s.q().isBlank() ? null : s.q().strip();
+        if (text != null && text.length() > MAX_Q) throw ApiException.validation("q: at most " + MAX_Q + " characters");
+        var filter = new Filter(text, List.of(), split(s.equipment()), split(s.level()), s.custom(),
+                split(s.equipmentKey()), split(s.equipmentCategory()), List.of(), List.of(),
+                split(s.pattern()), split(s.logType()), split(s.category()));
+        return new ExerciseCounts(repo.count(trainerId, filter), repo.targetCounts(trainerId, filter),
+                repo.secondaryCounts(trainerId, filter));
     }
 
     @Transactional(readOnly = true)

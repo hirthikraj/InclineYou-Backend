@@ -1096,6 +1096,14 @@ alias search and filters as a library one. `PATCH` does not take these yet.
 **`GET /v1/exercises/meta` → `equipmentGroups[].items[].value`** is the string the `equipment` column holds for that
 kit (`gada (mace)`, `body weight`), which is what a create must send so the kit resolves to its `equipment` row.
 
+### `GET /v1/exercises/counts` (3 Dec 2026)
+**Purpose:** the body map's live counts. Takes the list's filters **except** `target`, `secondary` and `bodyPart`
+(not read: the muscle is what is counted) — `q`, `equipment`, `equipmentKey`, `equipmentCategory`, `pattern`,
+`logType`, `category`, `level`, `custom` — and answers `{ total, muscles[{ id, count }], secondary[{ id, count }] }`:
+every visible exercise the filters let through, then per main muscle (`target`, lower-cased) and per muscle an
+exercise also works (`secondaryTargets`; one exercise counts once under each). A muscle with nothing is absent, not 0.
+Always SQL, no ETag. Tier `STANDARD`. `ExerciseLibraryTest.countsPerMuscleUnderFilters` pins it.
+
 ### `GET /v1/exercises/categories`
 **Purpose:** the library's *By categories* view. **V9.**
 

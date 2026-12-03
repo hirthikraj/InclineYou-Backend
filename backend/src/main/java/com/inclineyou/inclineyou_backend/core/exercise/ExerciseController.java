@@ -1,5 +1,6 @@
 package com.inclineyou.inclineyou_backend.core.exercise;
 
+import com.inclineyou.inclineyou_backend.core.exercise.dto.ExerciseCounts;
 import com.inclineyou.inclineyou_backend.core.exercise.dto.ExerciseItem;
 import com.inclineyou.inclineyou_backend.core.exercise.dto.ExerciseMeta;
 import com.inclineyou.inclineyou_backend.core.exercise.dto.ExercisePage;
@@ -42,6 +43,25 @@ public class ExerciseController {
                                @RequestParam(defaultValue = "false") boolean includeTotal) {
         return service.search(trainerId(), new ExerciseService.Search(q, bodyPart, equipment, equipmentKey, equipmentCategory,
                 level, target, secondary, pattern, logType, category, custom), limit, cursor, includeTotal);
+    }
+
+    /**
+     * The body map's live counts (3 Dec 2026): exercises per main and per secondary muscle under the other filters.
+     * Takes the list's filters; {@code target}, {@code secondary} and {@code bodyPart} are not among them, because
+     * the muscle is what is counted. Declared above {@code /{id}} for the reason {@code /meta} is.
+     */
+    @GetMapping("/counts")
+    public ExerciseCounts counts(@RequestParam(required = false) String q,
+                                 @RequestParam(required = false) String equipment,
+                                 @RequestParam(required = false) String equipmentKey,
+                                 @RequestParam(required = false) String equipmentCategory,
+                                 @RequestParam(required = false) String pattern,
+                                 @RequestParam(required = false) String logType,
+                                 @RequestParam(required = false) String category,
+                                 @RequestParam(required = false) String level,
+                                 @RequestParam(required = false) Boolean custom) {
+        return service.counts(trainerId(), new ExerciseService.Search(q, null, equipment, equipmentKey, equipmentCategory,
+                level, null, null, pattern, logType, category, custom));
     }
 
     /**

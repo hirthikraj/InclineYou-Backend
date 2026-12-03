@@ -279,6 +279,33 @@ class ExerciseLibraryTest {
                 r.getResponse().getHeader("Cache-Control"));
     }
 
+    @Test
+    @DisplayName("counts: per main and per secondary muscle under the other filters, ignoring muscle filters, own rows only")
+    void countsPerMuscleUnderFilters() throws Exception {
+        create("{\"name\":\"Zqx count one\",\"target\":\"zqxmuscle\",\"level\":\"beginner\",\"secondaryTargets\":[\"zqxhelper\"]}");
+        create("{\"name\":\"Zqx count two\",\"target\":\"zqxmuscle\",\"level\":\"expert\",\"secondaryTargets\":[\"zqxhelper\",\"zqxother\"]}");
+        create("{\"name\":\"Zqx count three\",\"target\":\"zqxhelper\",\"level\":\"beginner\"}");
+        signedInAs(other);
+        create("{\"name\":\"Zqx count theirs\",\"target\":\"zqxmuscle\",\"level\":\"beginner\"}");
+        signedInAs(owner);
+
+        mvc.perform(get("/v1/exercises/counts").param("q", "Zqx count"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.muscles[?(@.id == 'zqxmuscle')].count").value(hasItem(2)))
+                .andExpect(jsonPath("$.muscles[?(@.id == 'zqxhelper')].count").value(hasItem(1)))
+                .andExpect(jsonPath("$.secondary[?(@.id == 'zqxhelper')].count").value(hasItem(2)))
+                .andExpect(jsonPath("$.secondary[?(@.id == 'zqxother')].count").value(hasItem(1)));
+        // a level narrows every count; a muscle filter is not a parameter of this read, so it cannot narrow them
+        mvc.perform(get("/v1/exercises/counts").param("q", "Zqx count").param("level", "beginner"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.muscles[?(@.id == 'zqxmuscle')].count").value(hasItem(1)))
+                .andExpect(jsonPath("$.secondary[?(@.id == 'zqxother')]").isEmpty());
+        mvc.perform(get("/v1/exercises/counts").param("q", "Zqx count").param("target", "zqxhelper"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(3));
+    }
+
     /* ── helpers ────────────────────────────────────────────────────────── */
 
     private int metaTotal() throws Exception {

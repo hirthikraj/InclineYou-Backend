@@ -308,6 +308,46 @@ export async function getExercises(params: ExerciseSearchParams = {}): Promise<E
   return { exercises: rows.slice(offset, offset + size).map(wireOf), total };
 }
 
+/**
+ * THE BODY MAP'S LIVE COUNTS (`GET /v1/exercises/counts`, 3 Dec 2026): per main muscle and per muscle an exercise also
+ * works, under every filter but the muscle ones. Null when the server predates the route (404), so the map falls
+ * back to the whole-library counts of `/meta` instead of failing the page.
+ */
+export interface ExerciseCounts {
+  total: number;
+  muscles: Record<string, number>;
+  secondary: Record<string, number>;
+}
+
+export async function getExerciseCounts(params: Omit<ExerciseSearchParams, 'target' | 'secondary' | 'bodyPart' | 'page' | 'size'>): Promise<ExerciseCounts | null> {
+  const qs = new URLSearchParams();
+  if (params.q) qs.set('q', params.q);
+  const list = (name: string, values?: string[]) => {
+    if (values && values.length > 0) qs.set(name, values.join(','));
+  };
+  list('equipmentKey', params.equipmentKey);
+  list('equipmentCategory', params.equipmentCategory);
+  list('pattern', params.pattern);
+  list('level', params.level);
+  list('logType', params.logType);
+  list('category', params.category);
+  const source = params.source ?? 'all';
+  if (source === 'incline') qs.set('custom', 'false');
+  if (source === 'mine' || source === 'draft') qs.set('custom', 'true');
+  try {
+    const r = await call<{ total: number; muscles: { id: string; count: number }[]; secondary: { id: string; count: number }[] }>(
+      `/v1/exercises/counts${qs.size ? `?${qs.toString()}` : ''}`,
+    );
+    const map = (xs: { id: string; count: number }[]) => Object.fromEntries(xs.map(x => [x.id, x.count]));
+    return { total: r.total, muscles: map(r.muscles), secondary: map(r.secondary) };
+  } catch (error) {
+    /* A server that predates the route reads `counts` as an exercise id: 400 (not a UUID) or 404. The map then
+       draws `/meta`'s counts rather than the page failing over a nicety. */
+    if (error instanceof ExercisesApiError && (error.status === 404 || error.status === 400)) return null;
+    throw error;
+  }
+}
+
 /** `/meta` is read by two callers of one request (the facets and the category cards): once each render. */
 const metaOf = cache(() => call<MetaV11>('/v1/exercises/meta'));
 

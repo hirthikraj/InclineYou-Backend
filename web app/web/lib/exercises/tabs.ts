@@ -1,43 +1,35 @@
-import type { PageTab } from '@/components/shell/PageTabs';
 import type { ExerciseSource, LibraryMeta } from './api';
+import { TRAIN_WITH, type TrainWith } from './muscles';
 
 /**
- * THE LIBRARY'S TWO WAYS IN, AND THE ADDRESS THAT HOLDS EACH.
+ * THE LIBRARY'S ADDRESS — one screen, every choice a search parameter (3 Dec 2026).
  *
- * **Categories** is the default: pick a body part and then its muscles — the way a
- * trainer who is building a session thinks. **Search** is every filter at once, for
- * the trainer who knows what they want and wants it narrowed by several things —
- * including kit, which is how a home-visit trainer asks what they can do with a
- * barbell and two kettlebells. (An **Equipment** tab of kit tiles was removed on
- * 23 Nov 2026; an old `?view=equipment&ekey=…` link lands on Search with that kit.)
+ * The library was two tabs, *Body map* and *Search & filter*, and each sent the trainer to the other: *See all* and
+ * a typed search left the map, and a muscle could not be picked from the search. They are one screen now — the map
+ * is a filter that stays on screen beside the list — so there is no `view`. The parameters are the old search
+ * tab's, plus `train` (*Training with*):
  *
- * Every choice is a search parameter, so the first paint is already the right
- * page, a link can be sent, and the back button leaves a drill-down rather than
- * the screen. The drill-down parameters (`group`, `muscle`) and
- * the search filters (`body`, `muscles`, …) have DIFFERENT names on purpose: the
- * first narrow a tile the trainer opened, the second are a form they filled in,
- * and one parameter doing both would make a tab switch carry over a filter the
- * new tab does not draw.
+ * - `muscles` — the main muscles picked on the map, several at once (OR-ed); cardio is `cardiovascular system`;
+ * - `q`, `kit`, `pattern`, `level`, `counted`, `type`, `also`, `body`, `source` — the list's filters (AND-ed);
+ * - `train` — a kit preset (*Home visit*, *No kit*), the quick form of `kit`;
+ * - `page` — only when no muscle is picked: then the list is the whole library, a page at a time.
+ *
+ * Older addresses still land: `view=search` and `view=categories` are ignored, `muscle=x` is `muscles=x`, a body
+ * part (`group=`) is read as its biggest muscle (`resolveMuscles`, which needs the facets), and the retired
+ * Equipment tab's `ekey=` is `kit=`.
  */
-export type LibraryView = 'categories' | 'search';
-
-export const LIBRARY_TABS: { key: LibraryView; label: string }[] = [
-  { key: 'categories', label: 'Categories' },
-  { key: 'search', label: 'Search & filter' },
-];
-
 export const EXERCISES_BASE = '/programs/exercises';
 export const EXERCISES_PAGE_SIZE = 24;
+/** With muscles picked the list is read whole, to group it; past this it says so rather than paging groups. */
+export const PICKED_LIMIT = 200;
 
 export interface LibraryQuery {
-  view: LibraryView;
-  /** Categories: the body part opened, and optionally one of its muscles. */
-  group: string;
-  muscle: string;
-  /** Search: every filter. Lists are OR-ed within a filter and AND-ed between filters. */
-  q: string;
-  body: string[];
   muscles: string[];
+  /** An older address's body part; `resolveMuscles` turns it into a muscle. Never written. */
+  group: string;
+  q: string;
+  train: TrainWith;
+  body: string[];
   also: string[];
   kit: string[];
   pattern: string[];
@@ -48,29 +40,23 @@ export interface LibraryQuery {
   page: number;
 }
 
-export const emptyQuery = (view: LibraryView = 'categories'): LibraryQuery => ({
-  view, group: '', muscle: '', q: '',
-  body: [], muscles: [], also: [], kit: [], pattern: [], level: [], counted: [], type: [],
+export const emptyQuery = (): LibraryQuery => ({
+  muscles: [], group: '', q: '', train: 'any',
+  body: [], also: [], kit: [], pattern: [], level: [], counted: [], type: [],
   source: 'all', page: 0,
 });
 
-const LISTS = ['body', 'muscles', 'also', 'kit', 'pattern', 'level', 'counted', 'type'] as const;
+const LISTS = ['muscles', 'body', 'also', 'kit', 'pattern', 'level', 'counted', 'type'] as const;
 
-/** The address of a state. Defaults are left out, so the bare route is the categories grid. */
+/** The address of a state. Defaults are left out, so the bare route is the whole library. */
 export function libraryHref(next: Partial<LibraryQuery>): string {
   const q = { ...emptyQuery(), ...next };
   const qs = new URLSearchParams();
-  if (q.view !== 'categories') qs.set('view', q.view);
-  if (q.view === 'categories') {
-    if (q.group) qs.set('group', q.group);
-    if (q.group && q.muscle) qs.set('muscle', q.muscle);
-  }
-  if (q.view === 'search') {
-    if (q.q) qs.set('q', q.q);
-    for (const key of LISTS) if (q[key].length > 0) qs.set(key, q[key].join(','));
-    if (q.source !== 'all') qs.set('source', q.source);
-  }
-  if (q.page) qs.set('page', String(q.page));
+  if (q.q) qs.set('q', q.q);
+  for (const key of LISTS) if (q[key].length > 0) qs.set(key, q[key].join(','));
+  if (q.train !== 'any') qs.set('train', q.train);
+  if (q.source !== 'all') qs.set('source', q.source);
+  if (q.page && q.muscles.length === 0) qs.set('page', String(q.page));
   const s = qs.toString();
   return s ? `${EXERCISES_BASE}?${s}` : EXERCISES_BASE;
 }
@@ -83,50 +69,33 @@ const many = (raw: string | string[] | undefined) =>
 const SOURCES: ExerciseSource[] = ['all', 'incline', 'mine', 'draft'];
 
 export function parseQuery(sp: Raw): LibraryQuery {
-  /* the retired Equipment tab: its links still land somewhere useful — Search, with the kit they had opened */
-  const legacyKit = one(sp.view) === 'equipment';
-  const view = legacyKit ? 'search' : LIBRARY_TABS.some(t => t.key === one(sp.view)) ? (one(sp.view) as LibraryView) : 'categories';
   const n = Number.parseInt(one(sp.page), 10);
   const source = SOURCES.includes(one(sp.source) as ExerciseSource) ? (one(sp.source) as ExerciseSource) : 'all';
+  const muscles = many(sp.muscles);
+  const legacy = one(sp.muscle);
+  if (legacy && !muscles.includes(legacy)) muscles.push(legacy);
   return {
-    view,
-    group: one(sp.group), muscle: one(sp.muscle),
+    muscles,
+    group: one(sp.group),
     q: one(sp.q).slice(0, 100),
-    body: many(sp.body), muscles: many(sp.muscles), also: many(sp.also),
-    kit: legacyKit ? many(sp.ekey) : many(sp.kit),
+    train: TRAIN_WITH.some(t => t.value === one(sp.train)) ? (one(sp.train) as TrainWith) : 'any',
+    body: many(sp.body), also: many(sp.also),
+    kit: one(sp.view) === 'equipment' ? many(sp.ekey) : many(sp.kit),
     pattern: many(sp.pattern), level: many(sp.level), counted: many(sp.counted), type: many(sp.type),
     source, page: Number.isFinite(n) && n > 0 ? n : 0,
   };
 }
 
 /**
- * Does this state ask for a list of exercises at all, or is it a grid of tiles?
- *
- * Categories has three levels — the body parts, the muscles inside one, then that one's
- * exercises — so a body part with more than one muscle is still a grid. One with a single
- * muscle (shoulders, neck) has nothing to choose, and lists at once.
+ * The muscles in force: the ones the address names that the library has (a typo or a retired muscle drops out
+ * rather than listing nothing), or an older address's body part read as its biggest muscle.
  */
-export function wantsList(q: LibraryQuery, meta: LibraryMeta): boolean {
-  if (q.view === 'categories') {
-    /* A body part LISTS at once (25 Nov 2026). It used to open onto a tile per muscle and list nothing, so
-       a chest exercise was three clicks away and the list's own *All muscles* pill jumped back to the tiles.
-       The muscles are pills over the list now, *All muscles* first. `meta` stays a parameter for callers. */
-    void meta;
-    return q.group !== '';
-  }
-  return true;
-}
-
-export function libraryTabs(): PageTab[] {
-  return LIBRARY_TABS.map(t => ({
-    key: t.key,
-    label: t.label,
-    /* Pressing a tab means *show me that tab's front door*, from wherever you are:
-       a strip that remembered the drill-down would be a tab that cannot be used to
-       leave it. */
-    href: libraryHref({ view: t.key }),
-    count: null,
-  }));
+export function resolveMuscles(q: LibraryQuery, meta: LibraryMeta): string[] {
+  const has = (t: string) => meta.muscles.some(m => m.target === t);
+  const picked = q.muscles.filter(has);
+  if (picked.length > 0 || !q.group) return picked;
+  const top = [...meta.muscles].sort((a, b) => b.count - a.count).find(m => m.bodyPart === q.group);
+  return top ? [top.target] : [];
 }
 
 export const EXERCISE_SOURCES: { value: ExerciseSource; label: string }[] = [

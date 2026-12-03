@@ -89,10 +89,13 @@ export function SearchFilters({
   meta,
   query,
   onChange,
+  hide = [],
 }: {
   meta: LibraryMeta;
   query: LibraryQuery;
   onChange: (next: Partial<LibraryQuery>) => void;
+  /** Groups a screen asks some other way — the library's body map is its body part, muscle and *also works*. */
+  hide?: ('body' | 'muscles' | 'also')[];
 }) {
   const bodyOptions = [...meta.bodyParts]
     .sort((a, b) => BODY_ORDER.indexOf(a.id) - BODY_ORDER.indexOf(b.id))
@@ -126,9 +129,15 @@ export function SearchFilters({
           options={EXERCISE_SOURCES.map(o => ({ value: o.value, label: o.label }))}
         />
       </div>
-      <Group heading="Body part" options={bodyOptions} selected={query.body} onChange={v => onChange({ body: v })} limit={10} open />
-      <Group heading="Muscle" options={muscleOptions} selected={query.muscles} onChange={v => onChange({ muscles: v })} />
-      <Group heading="Also works" options={alsoOptions} selected={query.also} onChange={v => onChange({ also: v })} />
+      {!hide.includes('body') && (
+        <Group heading="Body part" options={bodyOptions} selected={query.body} onChange={v => onChange({ body: v })} limit={10} open />
+      )}
+      {!hide.includes('muscles') && (
+        <Group heading="Muscle" options={muscleOptions} selected={query.muscles} onChange={v => onChange({ muscles: v })} />
+      )}
+      {!hide.includes('also') && (
+        <Group heading="Also works" options={alsoOptions} selected={query.also} onChange={v => onChange({ also: v })} />
+      )}
 
       <details className="lf-g" open={query.kit.length > 0}>
         <summary>
