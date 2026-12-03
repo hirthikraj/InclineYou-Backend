@@ -46,6 +46,8 @@ export interface PageTab {
   /** A figure beside the label. Omitted, never drawn as a zero — a strip that
    *  says *Pending 0* has spent a badge to say nothing happened. */
   count?: number | null;
+  /** `warn` draws the count amber — a queue that still wants something (Workouts' *Missed*). */
+  tone?: 'warn';
 }
 
 export function PageTabs({
@@ -87,7 +89,7 @@ export function PageTabs({
           {...(t.key === current ? { 'aria-current': 'page' as const } : {})}
         >
           {t.label}
-          {t.count != null && t.count > 0 && <span className="rail__n">{t.count}</span>}
+          {t.count != null && t.count > 0 && <span className={`rail__n${t.tone ? ` rail__n--${t.tone}` : ''}`}>{t.count}</span>}
         </Link>
       ))}
     </nav>

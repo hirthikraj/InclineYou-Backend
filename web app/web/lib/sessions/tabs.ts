@@ -121,18 +121,19 @@ export function parsePage(raw: string | string[] | undefined): number {
   return Number.isInteger(n) && n > 0 ? n : 0;
 }
 
-/** The strip, with a count on every tab but the one you are reading — the
- *  count on the current tab is the figure the page below already states.
+/** The strip, with a count on every tab — the current one too since the 3 Dec 2026 reference, because the header no
+ *  longer states the three counts. *Missed* is amber, not red: red is for money overdue and for verbs that destroy.
  *  The filters do NOT ride along: a tab is a different list, and carrying
  *  *last 7 days* onto *Templates* would filter a shelf that has no dates. */
 export function workoutsTabs(
-  current: WorkoutsView,
+  _current: WorkoutsView,
   counts: Partial<Record<WorkoutsView, number | null>> = {},
 ): PageTab[] {
   return WORKOUTS_TABS.map(t => ({
     key: t.key,
     label: t.label,
     href: workoutsHref(t.key),
-    count: t.key === current ? null : counts[t.key] ?? null,
+    count: counts[t.key] ?? null,
+    tone: t.key === 'missed' ? 'warn' : undefined,
   }));
 }

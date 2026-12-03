@@ -9,7 +9,6 @@ import { fetchWorkoutTemplate, fetchWorkoutTemplates, removeWorkoutTemplates } f
 import { fromWire, type Draft } from '@/lib/workouts/draft';
 import { durationLabel } from '@/lib/workouts/estimate';
 import { markDone, markNoShow } from '@/lib/schedule/actions';
-import { groupByDay } from '@/lib/sessions/group';
 import {
   parseDays,
   parseMode,
@@ -21,231 +20,24 @@ import {
   type WorkoutsQuery,
   type WorkoutsView,
 } from '@/lib/sessions/tabs';
-import { clockParts, dateStamp, formatSpan } from '@/lib/today/time';
 import { TopBar } from '@/components/shell/TopBar';
 import { PageTabs } from '@/components/shell/PageTabs';
-import { Glyph } from '@/components/shell/Icons';
 import { PlusIcon, TrashIcon } from './Icons';
 import { RowMenu, type RowMenuItem } from '@/web-components/ui/RowMenu';
 import { useToast } from '@/lib/toast/store';
 import { Button } from '@/web-components/ui/Button';
 import { BulkBar } from '@/web-components/ui/BulkBar';
 import { Modal, ModalHost } from '@/web-components/ui/Modal';
-import { DayRule } from '@/web-components/ui/DayRule';
 import { EmptyState } from '@/web-components/ui/EmptyState';
 import { PageHeader } from '@/web-components/ui/PageHeader';
-import { Pager } from '@/web-components/ui/Pager';
 import { SearchField } from '@/web-components/ui/SearchField';
 import { Skeleton, SkeletonLine, SkeletonRow } from '@/web-components/ui/Skeleton';
-import { WorkoutRow, WorkoutRowHead, type WorkoutStatus } from '@/web-components/ui/WorkoutRow';
-import { TemplateRow, TemplateRowHead } from '@/web-components/ui/TemplateRow';
+import { CheckboxCell } from '@/web-components/ui/Checkbox';
 import { WorkoutBuilder } from './workout/WorkoutBuilder';
+import { SessionList, statusOf } from './SessionList';
+import { Segment, SegmentButton } from '@/web-components/ui/Segment';
 
-function ClockIcon({ size = 14 }: { size?: number }) {
-  return (
-    <Glyph size={size}>
-      <path d="M12 7.5V12l3.5 2" />
-      <circle cx="12" cy="12" r="8.5" />
-    </Glyph>
-  );
-}
-
-/**
- * FOUR STATUSES NOW, AND THE FOURTH IS A CORRECTION.
- *
- * A row still `scheduled` whose slot is in the PAST is not booked — it is a
- * question nobody has answered. It was drawn as `Booked`, in the blue this
- * product reserves for a commitment still ahead, under a tab called *Missed*:
- * on the seeded book, five of that tab's twenty-seven rows said so.
- * `lib/sessions/api.ts` merges the two kinds into one bucket on the explicit
- * grounds that *"the status tag on the row is what tells them apart"* — this
- * is the function that makes that sentence true.
- */
-function statusOf(row: SessionRow, now: number): WorkoutStatus {
-  if (row.status === 'done' || row.status === 'completed') return 'done';
-  if (row.status === 'no_show' || row.status === 'noshow') return 'missed';
-  return row.scheduledAt < now ? 'unmarked' : 'scheduled';
-}
-
-/* ─────────────────────────────────────────────────────────── the table ── */
-
-/**
- * THE THREE SESSION TABS, AS A PAGED AND DAY-RULED LIST.
- *
- * ── IT IS PAGED, AND IT WAS NOT ─────────────────────────────────────────────
- *
- * Every row of the bucket was rendered. On the seeded book that is **361 rows
- * in a 466px scroller — 16,981px of content, thirty-six screens** — closed by
- * a line reading *1 to 361 of 361*, which is a range statement with nothing
- * outside its range. `lib/sessions/tabs.ts` carries the argument for the page
- * size, and for why the page is in the address while the search is not.
- *
- * ── AND THE DAY IS A RULE, NOT A COLUMN ─────────────────────────────────────
- *
- * Those 361 rows sat across 52 days, so the 108px Date column printed
- * `Thu · 17 Sep` seven times, then `Wed · 16 Sep` eight, then `Mon · 14 Sep`
- * nine. The only information in a column of repeats is where the repeats
- * change, and that is a heading's job. `c-dayrule` draws it; `WorkoutRow` lost
- * the track and is seven columns.
- *
- * Grouping happens AFTER the slice — see `groupByDay`'s own note. A day
- * straddling a page boundary is ruled at the foot of one page and again at the
- * head of the next, which is exactly what it is.
- */
-function WorkoutTable({
-  rows,
-  total,
-  now,
-  page,
-  view,
-  query,
-  emptyText,
-  filtered,
-  onClearSearch,
-  menuFor,
-}: {
-  /** The page. Already searched and sliced by the caller. */
-  rows: SessionRow[];
-  /** How many rows the tab holds after the search — the pager's denominator. */
-  total: number;
-  now: number;
-  page: number;
-  view: WorkoutsView;
-  query: WorkoutsQuery;
-  emptyText: string;
-  /** Whether the search is narrowing — an empty list then means "no match". */
-  filtered: boolean;
-  onClearSearch: () => void;
-  menuFor: (row: SessionRow) => RowMenuItem[];
-}) {
-  /* NO SELECTION HERE ANY MORE — `WorkoutRow`'s own header carries the whole
-     argument. The short version: the tick boxes had no verb behind them on any
-     of these three tabs, and the verb they implied is one a trainer must not
-     have. A completed workout and a missed one are RECORDS of a day that has
-     been; a booked one is a commitment somebody is expecting to be kept. The
-     ways a session legitimately ends — marked done, marked a no-show, or
-     cancelled from the schedule — are all one session at a time, all in front
-     of the person and the time, and all with a pack balance behind them. */
-
-  /* ONLY WHAT DIFFERS. On *Completed* every row is Logged and the tab already says so; on a book of in-person
-     sessions every row is In person. A column that repeats one word down 25 rows is furniture. Decided per page. */
-  const showMode = rows.some(r => r.mode === 'remote') && rows.some(r => r.mode !== 'remote');
-  const showStatus = new Set(rows.map(r => statusOf(r, now))).size > 1;
-
-  const groups = useMemo(() => groupByDay(rows, r => r.scheduledAt, now), [rows, now]);
-
-  if (total === 0) {
-    return (
-      <div className="pgt__body">
-        <EmptyState
-          kind={filtered ? 'filtered' : 'first-run'}
-          icon={<ClockIcon size={28} />}
-          title={filtered ? 'No workouts match' : 'Nothing here yet'}
-          body={filtered ? 'Try a shorter search, or a different tab.' : emptyText}
-          action={filtered ? (
-            <Button variant="secondary" onClick={onClearSearch}>Clear the search</Button>
-          ) : undefined}
-        />
-      </div>
-    );
-  }
-
-  /* PAST THE END — `?page=40` on a list three pages long, which is reachable by
-     hand and reachable honestly: a link sent last month to page 9 of *Missed*
-     is page 9 of nothing once those sessions are marked. `Pager` draws nothing
-     at all when there is one page, so without this branch the trainer gets a
-     blank pane and no control to leave it. `ExerciseLibrary` answers the same
-     case the same way, and for the same reason it is not clamped silently in
-     the guard: a URL that says page 40 and draws page 1 is a URL that lies. */
-  if (rows.length === 0) {
-    const pages = Math.ceil(total / WORKOUTS_PAGE_SIZE);
-    return (
-      <div className="pgt__body">
-        <EmptyState
-          kind="filtered"
-          title="That page is past the end"
-          body={`This list is ${pages} page${pages === 1 ? '' : 's'} long. The link you followed points past it.`}
-          action={
-            <Button variant="secondary" href={workoutsHref(view, { ...query, page: 0 })}>
-              Back to the first page
-            </Button>
-          }
-        />
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <div className="pgt__body pgt__body--ruled">
-        <WorkoutRowHead showMode={showMode} showStatus={showStatus} />
-        <ul className="pgt__l" role="list">
-          {groups.map(group => (
-            /* THE RULE AND ITS ROWS ARE ONE ITEM WITH A NESTED LIST, not a rule
-               loose among the rows. A flat `<ul>` with headings scattered
-               through it is announced as a list of 29 things when there are 25
-               sessions and four days; nested, it is *Thu · 17 Sep, list, 7
-               items*, which is the structure the rules draw. */
-            <li key={group.at} className="pgt__g">
-              <DayRule
-                day={group.label}
-                relative={group.relative}
-                count={group.rows.length}
-                noun="workouts"
-              />
-              <ul className="pgt__l" role="list">
-                {group.rows.map(row => {
-                  const { time, meridiem } = clockParts(row.scheduledAt);
-                  return (
-                    <li key={row.id}>
-                      <WorkoutRow
-                        name={row.clientName}
-                        clientId={row.clientId}
-                        href={`/sessions/${row.id}`}
-                        workout={row.dayLabel ?? row.programName}
-                        program={row.dayLabel ? row.programName : null}
-                        time={time}
-                        meridiem={meridiem}
-                        duration={formatSpan(row.minutes)}
-                        mode={row.mode}
-                        status={statusOf(row, now)}
-                        showMode={showMode}
-                        showStatus={showStatus}
-                        menu={
-                          <RowMenu
-                            label={`${row.clientName}'s workout on ${group.label}`}
-                            items={menuFor(row)}
-                          />
-                        }
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* THE RANGE LINE IS THE PAGER'S NOW. It was a `.pgt__range` reading
-          *1 to 361 of 361* under the last of 361 rows — the same sentence the
-          pager's count line says, except that this one also moves you. Pinned
-          to the foot of `.pgt` rather than scrolling with the rows: a control
-          reached by scrolling past everything it exists to save you scrolling
-          past is not a control. */}
-      <Pager
-        className="pgt__foot"
-        page={page}
-        size={WORKOUTS_PAGE_SIZE}
-        total={total}
-        href={p => workoutsHref(view, { ...query, page: p })}
-        label="Workout list pages"
-        noun="workouts"
-        shallow
-      />
-    </>
-  );
-}
+/* The three session tabs are `SessionList` (3 Dec 2026, from the reference); its header says what changed. */
 
 /* ────────────────────────────────────────────────── the templates tab ── */
 
@@ -279,6 +71,23 @@ function WorkoutTable({
  * three. A shelf this short draws no pager either — `Pager` returns `null` at
  * one page, so the foot is simply not there until there is a second one.
  */
+type TplSort = 'edited' | 'name' | 'long';
+const TPL_SORTS: { key: TplSort; label: string }[] = [
+  { key: 'edited', label: 'Recently edited' },
+  { key: 'name', label: 'Name' },
+  { key: 'long', label: 'Longest' },
+];
+
+/** *3d ago* near the present, a date past four weeks — the program shelf's stamp. */
+function editedAgo(at: number, now: number): string {
+  const days = Math.floor((now - at) / 86_400_000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days}d ago`;
+  if (days < 28) return `${Math.floor(days / 7)}w ago`;
+  return new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
 function TemplateShelf({
   rows,
   total,
@@ -287,6 +96,7 @@ function TemplateShelf({
   onOpen,
   onNew,
   onClearSearch,
+  now,
 }: {
   rows: WorkoutTemplateSummaryWire[];
   /** The shelf's size before the search, for the empty state's wording. */
@@ -299,6 +109,8 @@ function TemplateShelf({
   onOpen: (id: string) => void;
   onNew: () => void;
   onClearSearch: () => void;
+  /** The server's clock, for *Edited 3d ago*. */
+  now: number;
 }) {
   /* THIS TAB KEEPS ITS SELECTION AND THE OTHER THREE LOST THEIRS, and the
      difference is not that a template is less important — it is that a
@@ -314,6 +126,7 @@ function TemplateShelf({
      them back. `Shelf.tsx` argues both halves at length. */
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
+  const [sort, setSort] = useState<TplSort>('edited');
   const [deleting, startDelete] = useTransition();
   const router = useRouter();
   const { show } = useToast();
@@ -415,82 +228,103 @@ function TemplateShelf({
     );
   }
 
-  const showCreated = rows.some(r => dateStamp(r.createdAt) !== dateStamp(r.updatedAt));
+  /* THE SORT (3 Dec 2026, the program shelf's): what moved last, what it is called, and the longest session first —
+     there is no use count on a workout template, so *Most used* has no twin here. */
+  const sorted = [...rows].sort((x, y) =>
+    sort === 'name' ? x.name.localeCompare(y.name)
+      : sort === 'long' ? y.estimatedMinutes - x.estimatedMinutes || x.name.localeCompare(y.name)
+        : y.updatedAt - x.updatedAt);
 
   return (
-    <div className="pgt">
-      <div className="pgt__body">
-        {/* THE BAR TAKES THE HEAD ROW'S PLACE, which is the only band on this
-            tab it can take without moving anything: there is no toolbar here
-            to replace — no sort chips, no goal filters — and `BulkBar`'s rule
-            is *in place, so nothing on the screen moves when a checkbox is
-            ticked*. Drawn ABOVE the head, the table under the pointer would
-            drop by the bar's height on the first tick and the row a trainer
-            meant to tick second would be a different row.
-
-            Nothing is lost by standing the head down. The select-all it held
-            is the bar's leading checkbox, in the same place on the same edge;
-            the column names go, and every figure below already carries its own
-            noun as text (`.wtrow__k`) precisely so that the head is
-            expendable. `.wtrow__bulk` sits sticky in the head's own band and
-            is sized to it. */}
+    /* THE PROGRAM SHELF'S CARD (3 Dec 2026): its count, the sort and *New template* over Template · Shape · Length
+       and the row verbs — `.pgt--tpl` and `.tpl__*` are `Shelf.tsx`'s classes, so the two shelves of Fitness are
+       drawn alike. The ticks and the bulk delete stay: a template is a blueprint nobody has done yet. */
+    <div className="pgt pgt--tpl pgt--wtpl">
+      <div className="pgt__hd">
         {picked > 0 ? (
+          /* The bar takes the controls' place, so nothing under the pointer moves when a box is ticked. */
           <BulkBar
-            className="wtrow__bulk"
+            className="pgt__bulk"
             count={picked}
             total={rows.length}
             noun="workout templates"
             one="workout template"
             onSelectAll={toggleAll}
             actions={
-              <Button
-                variant="danger"
-                size="sm"
-                icon={<TrashIcon size={13} />}
-                onClick={() => setConfirming(true)}
-              >
+              <Button variant="danger" size="sm" icon={<TrashIcon size={13} />} onClick={() => setConfirming(true)}>
                 Delete
               </Button>
             }
           />
         ) : (
-          <TemplateRowHead
-            showCreated={showCreated}
-            allSelected={false}
-            someSelected={false}
-            onSelectAll={next => setSelected(next ? new Set(rows.map(r => r.id)) : new Set())}
-          />
+          <>
+            <p className="pgt__count">
+              {rows.length} workout template{rows.length === 1 ? '' : 's'}
+              {filtered && total !== rows.length ? ` of ${total}` : ''}
+            </p>
+            <div className="pgt__sort">
+              <span className="pgt__sortk">Sort</span>
+              <Segment label="Sort the list" mode="single">
+                {TPL_SORTS.map(o => (
+                  <SegmentButton mode="single" pressed={sort === o.key} key={o.key} onClick={() => setSort(o.key)}>
+                    {o.label}
+                  </SegmentButton>
+                ))}
+              </Segment>
+              <Button variant="primary" size="sm" className="pgt__new" onClick={onNew}>
+                <PlusIcon />
+                New template
+              </Button>
+            </div>
+          </>
         )}
-        <ul className="pgt__l" role="list">
-          {rows.map(row => {
+      </div>
+
+      <div className="pgt__body">
+        <div className="tpl__hr" aria-hidden="true">
+          <span />
+          <span>Workout template</span>
+          <span>Shape</span>
+          <span>Length</span>
+          <span />
+        </div>
+        <ul className="pgt__l tpl__l" role="list">
+          {sorted.map(row => {
+            const on = selected.has(row.id);
+            const busy = busyId === row.id;
+            const shape = `${row.exerciseCount} movement${row.exerciseCount === 1 ? '' : 's'} · ${row.setCount} set${row.setCount === 1 ? '' : 's'}`;
+            const length = durationLabel(row.estimatedMinutes);
             return (
               <li key={row.id}>
-                {/* THE NAME OPENS IT, and there is no second control on the
-                    row: every verb a template has — rename, delete, save — is
-                    in the builder the name opens, beside the Save each is the
-                    opposite of. The duration is the server's
-                    `estimatedMinutes`: the shelf no longer carries the sets
-                    (a phone downloaded all of them to print this one number),
-                    so the backend's `WorkoutEstimate` — a copy of
-                    `estimate.ts`, kept in step with it — works it out. */}
-                <TemplateRow
-                  name={row.name}
-                  notes={row.notes}
-                  duration={durationLabel(row.estimatedMinutes)}
-                  movements={row.exerciseCount}
-                  sets={row.setCount}
-                  created={dateStamp(row.createdAt)}
-                  updated={dateStamp(row.updatedAt)}
-                  selected={selected.has(row.id)}
-                  onSelect={next => toggle(row.id, next)}
-                  onOpen={() => onOpen(row.id)}
-                  busy={busyId === row.id}
-                  showCreated={showCreated}
-                  menu={
+                <div className={on ? 'tpl__r tpl__r--on' : 'tpl__r'}>
+                  <span className="tpl__ck">
+                    <CheckboxCell label={`Select ${row.name}`} checked={on} onChange={e => toggle(row.id, e.currentTarget.checked)} />
+                  </span>
+                  <span className="tpl__nm">
+                    <span className="tpl__nl">
+                      {/* The name opens the builder, stretched over the row; the box and the verbs sit above it. */}
+                      <button type="button" className="tpl__n" onClick={() => onOpen(row.id)} aria-busy={busy || undefined}>
+                        {row.name}
+                      </button>
+                    </span>
+                    <span className="tpl__ed">
+                      Edited {editedAgo(row.updatedAt, now)}
+                      {row.notes ? ` · ${row.notes}` : ''}
+                    </span>
+                  </span>
+                  {/* The phone's one line; the two columns stand down there. */}
+                  <span className="tpl__pm">{shape} · {length}</span>
+                  <span className="tpl__sh">{shape}</span>
+                  <span className="tpl__use">{length}</span>
+                  <span className="tpl__acts">
+                    <Button variant="secondary" size="sm" className="tpl__edit" onClick={() => onOpen(row.id)} disabled={busy}>
+                      {busy ? 'Opening…' : 'Edit'}
+                    </Button>
                     <RowMenu
                       label={row.name}
+                      className="tpl__more"
                       items={[
-                        { key: 'open', label: 'Open', onSelect: () => onOpen(row.id) },
+                        { key: 'open', label: 'Edit', onSelect: () => onOpen(row.id) },
                         { separator: true, key: 'sep' },
                         {
                           key: 'del',
@@ -503,8 +337,8 @@ function TemplateShelf({
                         },
                       ]}
                     />
-                  }
-                />
+                  </span>
+                </div>
               </li>
             );
           })}
@@ -552,6 +386,12 @@ function TemplateShelf({
 }
 
 /* ─────────────────────────────────────────────────────── main component ── */
+
+const MODES: { label: string; mode: WorkoutsQuery['mode'] }[] = [
+  { label: 'All', mode: undefined },
+  { label: 'In person', mode: 'floor' },
+  { label: 'Online', mode: 'remote' },
+];
 
 const EMPTY: Record<WorkoutsView, string> = {
   completed: 'No completed workouts yet. They appear here once a session is logged.',
@@ -722,16 +562,18 @@ export function Workouts({
         : view === 'scheduled' ? data.scheduled
           : view === 'missed' ? data.missed
             : [];
+    /* THE MODE IS IN THE ADDRESS (`?mode=`) — the reference's *All · In person · Online*, before the search. */
+    const byMode = query.mode ? rows.filter(r => r.mode === query.mode) : rows;
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
+    if (!q) return byMode;
     /* THE PROGRAM IS SEARCHABLE NOW, BECAUSE IT IS DRAWN NOW. A trainer who can
        read *Hypertrophy Block 2* under a day label and cannot type it has been
        shown a fact the box pretends not to know. */
-    return rows.filter(r =>
+    return byMode.filter(r =>
       r.clientName.toLowerCase().includes(q) ||
       (r.dayLabel ?? '').toLowerCase().includes(q) ||
       (r.programName ?? '').toLowerCase().includes(q));
-  }, [data, view, search]);
+  }, [data, view, search, query.mode]);
 
   /* THE PAGE IS IN THE URL AND THE SEARCH IS NOT, so typing has to put the page
      back — otherwise a trainer on page 8 who types three letters is looking at
@@ -856,58 +698,53 @@ export function Workouts({
     <>
       <TopBar crumb="Fitness · Workouts" title="Workouts" />
 
-      <main className="main body--flush pg" id="main-content">
+      <main className={`main body--flush pg${view === 'templates' ? '' : ' pg--wsl'}`} id="main-content">
         <PageHeader
-          className="ph--pglist ph--pgshelf"
-          /* THE COUNT BADGE IS GONE. `CountBadge` caps at ninety-nine, so a page
-             holding 569 sessions wore the word **99+** beside its title — a
-             figure true of every number over ninety-nine, and therefore about
-             none of them — directly above a line that states all three counts
-             exactly. One of the two had to go, and it was not the exact one. */
+          className="ph--pglist ph--pgshelf ph--wsl"
+          /* What the page is, not three counts: the tabs carry every count now (the reference). */
           title="Workouts"
-          sub={<>
-            {counts.completed} completed · {counts.scheduled} booked
-            {counts.missed > 0 && ` · ${counts.missed} missed`}
-          </>}
-          actions={<>
-            {/* IT OPENS THE BUILDER NOW. It used to lead to the Templates
-                tab, because there was no workout-template model and a builder
-                would have had nothing to save. There is one, so the primary is
-                the verb again rather than a link to the screen that explained
-                its own absence. */}
+          sub="Every session your clients train, across all programs"
+          actions={
             <Button variant="primary" onClick={() => setBuilder({})}>
               <PlusIcon />
               New workout template
             </Button>
-          </>}
+          }
         >
-          {/* `.pgtabs` — tabs left, search right, `/programs`' own row. In
-              `children` and not `tabs`, because `PageTabs` brings its own
-              `.ph__tabs` and that slot would nest one inside another. */}
-          <div className="pgtabs">
-            <PageTabs
-              label="Workouts view"
-              current={view}
-              tabs={workoutsTabs(view, counts)}
-              shallow
-            />
-            {/* `SearchField`, where this was a hand-written `<label class=
-                "search">` with its own icon and its own `aria-label` — a design
-                system component re-drawn at the call-site, three lines short of
-                the original. What the component brings that the copy did not is
-                the polite live region: the trainer who cannot see the table
-                shrink is told *6 of 361 workouts* once the typing stops. */}
-            <SearchField
-              className="pgtabs__q"
-              label={view === 'templates' ? 'Search workout templates' : 'Search your workouts'}
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              count={search.trim()
-                ? { shown, total: searchTotal, noun: view === 'templates' ? 'templates' : 'workouts' }
-                : undefined}
-            />
-          </div>
+          <PageTabs label="Workouts view" current={view} tabs={workoutsTabs(view, counts)} shallow />
         </PageHeader>
+
+        {/* THE TOOLBAR, under the tabs and over the list: the search, the mode (session tabs only — a template has
+            no mode) and how much of the tab is on screen. */}
+        <div className={`wsl__bar${view === 'templates' ? ' wsl__bar--tpl' : ''}`}>
+          {view === 'templates' && (
+            <p className="pgsh__what">One session written once — the movements, sets and targets — ready for any client&rsquo;s week.</p>
+          )}
+          <SearchField
+            className="wsl__q"
+            label={view === 'templates' ? 'Search workout templates' : 'Client, workout or program'}
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            count={search.trim()
+              ? { shown, total: searchTotal, noun: view === 'templates' ? 'templates' : 'workouts' }
+              : undefined}
+          />
+          {view !== 'templates' && (
+            <Segment label="Where the session happens" mode="single">
+              {MODES.map(m => (
+                <SegmentButton
+                  key={m.label}
+                  mode="single"
+                  pressed={query.mode === m.mode}
+                  onClick={() => window.history.pushState(null, '', workoutsHref(view, { ...query, mode: m.mode, page: 0 }))}
+                >
+                  {m.label}
+                </SegmentButton>
+              ))}
+            </Segment>
+          )}
+          {view !== 'templates' && <span className="wsl__n">{pageRows.length} of {shown} shown</span>}
+        </div>
 
         {view === 'templates' ? (
           <>
@@ -928,8 +765,7 @@ export function Workouts({
               </div>
             ) : (
             <TemplateShelf
-              /* Keyed on the tab for `WorkoutTable`'s reason — ticks that
-                 outlive the list they were made on name rows nobody sees. */
+              /* Keyed on the tab — ticks that outlive the list they were made on name rows nobody sees. */
               key={view}
               rows={shelf}
               total={templates.length}
@@ -938,25 +774,28 @@ export function Workouts({
               onOpen={openSaved}
               onNew={() => setBuilder({})}
               onClearSearch={() => setSearch('')}
+              now={data.now}
             />
             )}
           </>
         ) : (
-          <div className="pgt">
-            <WorkoutTable
-              /* Keyed on the tab AND the page: every key in the list changes at
-                 once on a page turn, and a stale day rule is the first thing the
-                 eye would land on while React reconciled the difference. */
-              key={`${view}:${page}`}
+          <div className="wsl">
+            <SessionList
+              /* Keyed on the tab AND the page: every key changes at once on a page turn. */
+              key={`${view}:${page}:${query.mode ?? ''}`}
               rows={pageRows}
               total={bucket.length}
               now={data.now}
               page={page}
               view={view}
               query={query}
+              missed={data.missed}
               emptyText={EMPTY[view]}
-              filtered={search.trim().length > 0}
-              onClearSearch={() => setSearch('')}
+              filtered={search.trim().length > 0 || query.mode != null}
+              onClearFilters={() => {
+                setSearch('');
+                if (query.mode) window.history.pushState(null, '', workoutsHref(view, { ...query, mode: undefined, page: 0 }));
+              }}
               menuFor={menuFor}
             />
           </div>
