@@ -3,6 +3,7 @@ package com.inclineyou.inclineyou_backend.core.client.dto;
 import com.inclineyou.inclineyou_backend.core.client.ClientPhoneGuard;
 import com.inclineyou.inclineyou_backend.shared.util.Text;
 import com.inclineyou.inclineyou_backend.shared.wire.Patch;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -13,6 +14,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * {@code PATCH /v1/clients/{id}} (A6) — any subset of the client's own fields.
@@ -44,19 +46,35 @@ public record UpdateClientRequest(
         Patch<@Pattern(regexp = Lead.SOURCES, message = Lead.SOURCES_MESSAGE) String> leadSource,
         Patch<@Size(max = 80, message = "at most 80 characters") String> leadSourceDetail,
         Patch<java.util.UUID> interestedPackId,
-        Patch<LocalDate> nextFollowUpOn
+        Patch<LocalDate> nextFollowUpOn,
+        /* V54 (3 Dec 2026): the goal's why, its date and up to three measures — consent-locked like the goal itself.
+           An empty list clears the measures, as null does. */
+        Patch<@Size(max = 280, message = "at most 280 characters") String> goalWhy,
+        Patch<LocalDate> goalTargetOn,
+        Patch<@Size(max = 3, message = "at most 3 measures") List<@Valid GoalTarget>> goalTargets
 ) {
     public UpdateClientRequest {
         name = Patch.map(name, String::strip);
         phone = Patch.map(phone, Text::orNull);
         goal = Patch.map(goal, Text::orNull);
         leadSourceDetail = Patch.map(leadSourceDetail, Text::orNull);
+        goalWhy = Patch.map(goalWhy, Text::orNull);
+        goalTargets = Patch.map(goalTargets, l -> l == null || l.isEmpty() ? null : List.copyOf(l));
+    }
+
+    /** One measure the goal is aimed at: a catalogue key and the reading that would mean it is reached. */
+    public record GoalTarget(@NotBlank(message = "required") String key, @NotNull(message = "required") BigDecimal target) {}
+
+    /** Anything on the goal's line beyond its wording. */
+    public boolean touchesGoalDetail() {
+        return goalWhy != null || goalTargetOn != null || goalTargets != null;
     }
 
     public boolean isEmpty() {
         return name == null && phone == null && dateOfBirth == null && clientType == null
                 && goal == null && heightCm == null && activityLevel == null && gender == null
                 && remindersExcluded == null && portalShowMoney == null
-                && leadSource == null && leadSourceDetail == null && interestedPackId == null && nextFollowUpOn == null;
+                && leadSource == null && leadSourceDetail == null && interestedPackId == null && nextFollowUpOn == null
+                && !touchesGoalDetail();
     }
 }

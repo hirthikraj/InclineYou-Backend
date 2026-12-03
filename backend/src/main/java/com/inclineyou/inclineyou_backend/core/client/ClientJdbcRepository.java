@@ -182,6 +182,25 @@ public class ClientJdbcRepository {
             p.put("followUp", on == null ? null : Date.valueOf(on));
             sets.append(", next_follow_up_on = :followUp");
         }
+        set(sets, p, "goal_why", "goalWhy", req.goalWhy());
+        if (req.goalTargetOn() != null) {
+            LocalDate on = req.goalTargetOn().value();
+            p.put("goalOn", on == null ? null : Date.valueOf(on));
+            sets.append(", goal_target_on = :goalOn");
+        }
+        if (req.goalTargets() != null) {
+            var targets = req.goalTargets().value();
+            if (targets == null) {
+                sets.append(", goal_targets = NULL");
+            } else {
+                // Catalogue keys only (the service checked), so a comma is never inside one.
+                p.put("gtKeys", String.join(",", targets.stream().map(UpdateClientRequest.GoalTarget::key).toList()));
+                p.put("gtVals", String.join(",", targets.stream().map(t -> t.target().toPlainString()).toList()));
+                sets.append(", goal_targets = (SELECT jsonb_agg(jsonb_build_object('key', k, 'target', v) ORDER BY o)"
+                        + " FROM unnest(string_to_array(:gtKeys, ','), string_to_array(:gtVals, ',')::numeric[])"
+                        + " WITH ORDINALITY AS x(k, v, o))");
+            }
+        }
         jdbc.update("UPDATE client SET " + sets.substring(2) + " WHERE id = :cid::uuid", p);
     }
 
@@ -292,7 +311,8 @@ public class ClientJdbcRepository {
      */
     public void delete(UUID clientId) {
         jdbc.update("""
-                UPDATE client SET deleted_at = now(), phone = NULL, date_of_birth = NULL, goal = NULL,
+                UPDATE client SET deleted_at = now(), phone = NULL, date_of_birth = NULL, goal = NULL, goal_why = NULL,
+                       goal_target_on = NULL, goal_targets = NULL, goal_set_on = NULL, goal_set_by = NULL,
                        height_cm = NULL, activity_level = NULL, gender = NULL, metadata = NULL,
                        lead_source_detail = NULL, interested_pack_id = NULL, next_follow_up_on = NULL,
                        membership_status = 'removed', removed_at = now(), removed_by = 'trainer'
@@ -370,6 +390,23 @@ public class ClientJdbcRepository {
     }
 
     // ── the client file ────────────────────────────────────────────────────────
+
+    /** The goal's line (V54): everything but its wording, which {@link #ownFields} reads. */
+    public record GoalLine(String why, String targetOn, String setOn, String setBy, List<UpdateClientRequest.GoalTarget> targets) {}
+
+    public GoalLine goalLine(UUID clientId) {
+        var p = Map.of("cid", clientId.toString());
+        var targets = jdbc.query("""
+                SELECT t->>'key' AS key, (t->>'target')::numeric AS target
+                  FROM client, jsonb_array_elements(COALESCE(goal_targets, '[]'::jsonb)) WITH ORDINALITY AS x(t, o)
+                 WHERE id = :cid::uuid ORDER BY o""", p,
+                (rs, i) -> new UpdateClientRequest.GoalTarget(rs.getString("key"), rs.getBigDecimal("target")));
+        return jdbc.queryForObject("""
+                SELECT goal_why, goal_target_on::text AS target_on, goal_set_on::text AS set_on, goal_set_by
+                  FROM client WHERE id = :cid::uuid""", p,
+                (rs, i) -> new GoalLine(rs.getString("goal_why"), rs.getString("target_on"), rs.getString("set_on"),
+                        rs.getString("goal_set_by"), targets));
+    }
 
     public OwnFields ownFields(UUID clientId) {
         return jdbc.queryForObject("""

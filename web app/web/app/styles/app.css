@@ -31000,3 +31000,236 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
   .ccal__dl > div{padding:8px 0}
   [data-theme="light"] .ccal__panel{background-color:#F6F7F5}
 }
+
+/* ══ CLIENT FILE · PLAN, FROM THE REFERENCE · 3 Dec 2026 ═════════════════════
+   The goal across the top (`GoalCard`), then the current plan beside the plan
+   history (`ProgramTab`). The current plan takes the wider track: it holds a
+   week strip and three figures, where the history is a column of names. */
+.cfplan{display:flex;flex-direction:column;gap:12px}
+.cfplan__row{display:grid;gap:12px;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:stretch}
+.cfplan__row > .card{display:flex;flex-direction:column;min-width:0}
+
+/* Done weeks in the accent's text form, this week in the lime itself: the two
+   greens of the reference, one hue lit twice. On slate the text form IS the
+   lime, so done steps back to a mix with the surface and this week stays the
+   one lime on the card. */
+.cfplan{--cfplan-done:var(--tx-accent-text)}
+[data-theme="dark"] .cfplan{--cfplan-done:color-mix(in srgb,var(--tx-accent) 45%,var(--tx-surface-3))}
+
+/* ── the goal ──
+   Its foot strip, the editor's action bar and the current plan's quiet band sit on the PAGE grey (`--tx-canvas`),
+   lighter than `--tx-surface-2`'s warm step — the reference's pale strip under a white card. */
+.cfgoal{overflow:hidden}
+.cfgoal__hd{display:flex;align-items:flex-start;gap:14px;padding:16px var(--w-cardpad) 15px}
+.cfgoal__ic{flex:0 0 auto;display:grid;place-items:center;inline-size:40px;block-size:40px;border-radius:var(--tx-r2);
+  background-color:var(--tx-accent-soft);color:var(--tx-accent-text);box-shadow:inset 0 0 0 1px var(--tx-accent-line)}
+.cfgoal__txt{flex:1 1 auto;min-width:0}
+.cfgoal__k,.cfcur__k{margin:0;display:flex;align-items:center;gap:8px;font-family:var(--tx-mono);font-size:10px;font-weight:600;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--tx-ink-3)}
+.cfgoal__t{margin:4px 0 0;font-family:var(--tx-brand);font-weight:800;font-size:19px;line-height:1.25;letter-spacing:-.02em;
+  color:var(--tx-ink);text-wrap:balance;max-inline-size:60ch}
+.cfgoal__t--none{color:var(--tx-ink-2)}
+.cfgoal__m{margin:5px 0 0;display:flex;flex-wrap:wrap;column-gap:6px;row-gap:2px;font-size:12.5px;line-height:1.45;color:var(--tx-ink-3);
+  max-inline-size:90ch;text-wrap:pretty}
+.cfgoal__m > span + span::before{content:"·";margin-inline-end:6px;color:var(--tx-ink-off)}
+.cfgoal__m b{font-weight:600;color:var(--tx-ink-2)}
+.cfgoal__hd > .btn{flex:0 0 auto}
+
+.cfgoal__ms{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-top:1px solid var(--tx-line)}
+.cfgoal__mc{display:flex;flex-direction:column;gap:6px;min-width:0;padding:13px var(--w-cardpad) 14px}
+.cfgoal__mc + .cfgoal__mc{border-left:1px solid var(--tx-line)}
+.cfgoal__mn{margin:0;font-size:13px;font-weight:650;color:var(--tx-ink)}
+.cfgoal__mv{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px;font-size:12px;line-height:1.4;color:var(--tx-ink-3);
+  font-variant-numeric:tabular-nums}
+.cfgoal__mv b{font-weight:650;color:var(--tx-ink)}
+.cfgoal__mq{color:var(--tx-ink-3)}
+.cfgoal__bar{display:block;block-size:6px;border-radius:var(--tx-rfull);background-color:var(--tx-surface-3);overflow:hidden;margin-top:2px}
+.cfgoal__fill{display:block;block-size:100%;border-radius:inherit;background-color:var(--cfplan-done);
+  transition:inline-size .5s cubic-bezier(.16,1,.3,1)}
+.cfgoal__ft{margin:0;padding:9px var(--w-cardpad);border-top:1px solid var(--tx-line);background-color:var(--tx-canvas);
+  font-size:12px;line-height:1.45;color:var(--tx-ink-3)}
+
+/* the editor, in place */
+.cfgoal__form{display:flex;flex-direction:column}
+.cfgoal--edit .cfgoal__hd{padding-bottom:6px}
+.cfgoal__fields{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px 14px;padding:8px var(--w-cardpad) 4px}
+.cfgoal__fields .fld{margin:0}
+.cfgoal__wide{grid-column:1 / -1}
+.cfgoal__ta{min-block-size:60px;padding-block:8px;resize:vertical;line-height:1.45}
+.cfgoal__set{margin:0;border:0;padding:12px var(--w-cardpad) 14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-inline-size:0}
+.cfgoal__set legend{padding:0;margin-bottom:8px;float:left;inline-size:100%}
+.cfgoal__set[disabled]{opacity:.55}
+.cfgoal__rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;inline-size:100%}
+.cfgoal__row{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:8px;align-items:center}
+.cfgoal__aff{position:relative;display:block}
+.cfgoal__aff .ctl{inline-size:100%;padding-inline-end:64px}
+.cfgoal__unit{position:absolute;inset-block:0;inset-inline-end:10px;display:flex;align-items:center;font-size:12px;color:var(--tx-ink-3);
+  pointer-events:none}
+.cfgoal__acts{display:flex;align-items:center;gap:8px;padding:11px var(--w-cardpad);border-top:1px solid var(--tx-line);
+  background-color:var(--tx-canvas)}
+.cfgoal__acts > :first-child{flex:1 1 auto;min-width:0}
+.cfgoal__err{margin:0;font-size:12.5px;color:var(--tx-danger)}
+.cfgoal__note{margin:0;font-size:12.5px;color:var(--tx-ink-3)}
+
+/* ── the current plan ── */
+.cfcur{overflow:hidden}
+.cfcur__hd{padding:15px var(--w-cardpad) 0}
+.cfcur__t{margin:6px 0 0;font-family:var(--tx-brand);font-weight:800;font-size:22px;line-height:1.2;letter-spacing:-.025em;color:var(--tx-ink)}
+.cfcur__m{margin:4px 0 0;font-size:12.5px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfcur__k .tag{letter-spacing:.02em;text-transform:none;font-family:var(--tx-font)}
+
+.cfcur__wk{padding:16px var(--w-cardpad) 16px;display:flex;flex-direction:column;gap:9px}
+.cfcur__wkl{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cfcur__wkn{margin:0;font-size:14px;font-weight:700;color:var(--tx-ink);font-variant-numeric:tabular-nums}
+.cfcur__wka{margin:0;font-size:12px;color:var(--tx-ink-3)}
+.cfcur__strip{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.cfcur__seg{display:flex;flex-direction:column;gap:5px;min-width:0}
+.cfcur__bar{display:block;block-size:8px;border-radius:var(--tx-r1);background-color:var(--tx-surface-3);
+  box-shadow:inset 0 0 0 1px var(--tx-line)}
+.cfcur__seg--done .cfcur__bar{background-color:var(--cfplan-done);box-shadow:none}
+.cfcur__seg--now .cfcur__bar{background-color:var(--tx-accent);box-shadow:inset 0 0 0 1px var(--tx-accent-line)}
+.cfcur__lbl{font-size:10.5px;line-height:1.2;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-variant-numeric:tabular-nums}
+.cfcur__seg--now .cfcur__lbl{font-weight:700;color:var(--tx-ink)}
+
+.cfcur__figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border-top:1px solid var(--tx-line)}
+.cfcur__figs > div{display:flex;flex-direction:column;gap:3px;min-width:0;padding:13px var(--w-cardpad) 14px}
+.cfcur__figs > div + div{border-left:1px solid var(--tx-line)}
+.cfcur__figs dt{font-size:12px;font-weight:500;color:var(--tx-ink-3)}
+.cfcur__figs dd{margin:0}
+.cfcur__v{font-family:var(--tx-brand);font-weight:800;font-size:var(--tx-fig-sm);line-height:1.1;letter-spacing:-.03em;
+  color:var(--tx-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cfcur__of{font-family:var(--tx-font);font-size:14px;font-weight:600;letter-spacing:0;color:var(--tx-ink-3)}
+.cfcur__s{font-size:12px;font-weight:600;line-height:1.35;color:var(--tx-ink-2)}
+
+.cfcur__note{margin:0;padding:10px var(--w-cardpad);border-top:1px solid var(--tx-line);font-size:12.5px;line-height:1.45;color:var(--tx-warn)}
+.cfcur__acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:13px var(--w-cardpad);border-top:1px solid var(--tx-line);margin-top:auto}
+.cfcur__chg{margin-inline-start:auto;font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfcur__band{display:flex;align-items:center;gap:10px;padding:11px var(--w-cardpad);border-top:1px solid var(--tx-line);
+  background-color:var(--tx-canvas);color:var(--tx-ink-3)}
+.cfcur__band--warn{background-color:var(--tx-warn-soft);color:var(--tx-warn)}
+.cfcur__band > svg{flex:0 0 auto}
+.cfcur__band p{flex:1 1 auto;min-width:0;margin:0;font-size:12.5px;line-height:1.45;color:var(--tx-ink-2);text-wrap:pretty}
+.cfcur__band b{font-weight:650;color:var(--tx-ink)}
+.cfcur__band .btn{flex:0 0 auto}
+.cfcur--none{justify-content:center}
+
+/* ── the history ── */
+.cfhist__hd{padding:15px var(--w-cardpad) 4px}
+.cfhist__m{margin:3px 0 0;font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfhist__tl{list-style:none;margin:0;padding:10px var(--w-cardpad) 16px}
+.cfhist__i{position:relative;display:grid;grid-template-columns:14px minmax(0,1fr);gap:12px;padding-block:9px}
+/* the spine: from this dot to the next one */
+.cfhist__i:not(:last-child)::after{content:"";position:absolute;inset-inline-start:6.5px;inset-block-start:26px;inset-block-end:-9px;
+  inline-size:1px;background-color:var(--tx-line)}
+.cfhist__dot{margin-top:3px;inline-size:13px;block-size:13px;border-radius:50%;box-sizing:border-box;
+  border:1.5px solid var(--tx-line-strong);background-color:var(--tx-surface)}
+.cfhist__i--todo .cfhist__dot{border-style:dashed;border-color:var(--tx-ink-off)}
+.cfhist__i--live .cfhist__dot{border:2px solid var(--tx-accent-text);background-color:var(--tx-accent);
+  box-shadow:0 0 0 3px var(--tx-accent-soft)}
+.cfhist__i--done .cfhist__dot,.cfhist__i--past .cfhist__dot{border-color:var(--cfplan-done);background-color:var(--cfplan-done)}
+.cfhist__i--gap .cfhist__dot{border-style:dotted}
+.cfhist__b{min-width:0;display:flex;flex-direction:column;gap:3px}
+.cfhist__n{margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13.5px;font-weight:650;color:var(--tx-ink)}
+.cfhist__i--todo .cfhist__n,.cfhist__i--gap .cfhist__n{color:var(--tx-ink-2)}
+.cfhist__d{margin:0;font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfhist__s{margin:0;font-size:12px;line-height:1.45;color:var(--tx-ink-2)}
+.cfhist__pr{display:flex;align-items:center;gap:10px;margin-block:4px 1px}
+.cfhist__bar{flex:1 1 auto;display:block;block-size:5px;border-radius:var(--tx-rfull);background-color:var(--tx-surface-3);overflow:hidden}
+.cfhist__bar > span{display:block;block-size:100%;border-radius:inherit;background-color:var(--tx-ink-off)}
+.cfhist__i--live .cfhist__bar > span{background-color:var(--cfplan-done)}
+.cfhist__c{flex:0 0 auto;font-size:11.5px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfhist__lk{align-self:flex-start;margin-top:3px;font-size:12.5px;font-weight:650;color:var(--tx-accent-text);
+  text-decoration:underline;text-decoration-color:var(--tx-accent-line);text-underline-offset:3px;border-radius:var(--tx-r1)}
+.cfhist__lk:hover{text-decoration-color:currentColor}
+.cfhist__lk:focus-visible{outline:2px solid var(--tx-accent-text);outline-offset:2px}
+
+/* ── narrower: the history goes under the plan; then the measures stack ── */
+@media (max-width:1240px){
+  .cfplan__row{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:900px){
+  .cfgoal__hd{flex-wrap:wrap}
+  .cfgoal__hd > .btn{min-height:40px}
+  .cfgoal__ms{grid-auto-flow:row}
+  .cfgoal__mc + .cfgoal__mc{border-left:0;border-top:1px solid var(--tx-line)}
+  .cfgoal__fields{grid-template-columns:minmax(0,1fr)}
+  .cfgoal__row{grid-template-columns:minmax(0,1fr) 120px}
+  .cfgoal__row > .btn{grid-column:1 / -1;justify-self:start}
+  .cfcur__acts .btn,.cfcur__band .btn,.cfgoal__acts .btn{min-height:44px}
+  .cfcur__band{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;row-gap:10px}
+  .cfcur__band > svg{margin-top:2px}
+  .cfcur__band .btn{grid-column:2;justify-self:start}
+  .cfcur__chg{inline-size:100%;margin-inline-start:0}
+}
+/* ── THE PHONE, FROM ITS OWN REFERENCE (3 Dec 2026) ─────────────────────────
+   Not the desk narrowed: the goal's verb becomes a text *Edit* in the corner,
+   each measure is one row with three figures on the right, the week strip loses
+   its labels, the three figures stay three across with a one-line caption under
+   each, the verbs share the width and the band's verb takes all of it. Copy that
+   has a short form carries both (`.cfx-l` desk, `.cfx-s` phone). */
+.cfx-s{display:none}
+.cfgoal__mvs,.cfcur__ms{display:none}
+@media (max-width:620px){
+  .cfplan .cfx-l{display:none}
+  .cfplan .cfx-s{display:inline}
+  .cfplan{gap:10px}
+
+  /* goal */
+  .cfgoal__hd{position:relative;flex-wrap:nowrap;gap:12px;padding:14px 14px 13px}
+  .cfgoal__ic{inline-size:36px;block-size:36px}
+  .cfgoal__k{padding-inline-end:48px}
+  .cfgoal__t{font-size:17px}
+  /* Inline, not flex: a wrapped line must not open on the separator dot. */
+  .cfgoal__m{display:block;font-size:12px}
+  .cfgoal__m > span + span::before{margin-inline:0 5px}
+  .cfgoal__m > span:not(:first-child){margin-inline-start:5px}
+  .cfgoal__m > .cfgoal__f--set:first-child + span{margin-inline-start:0}
+  .cfgoal__m > .cfgoal__f--set:first-child + span::before{content:none}
+  .cfgoal__f--set{display:none}
+  .cfgoal__hd > .cfgoal__edit{position:absolute;inset-block-start:10px;inset-inline-end:8px;min-height:32px;padding-inline:8px;
+    border-color:transparent;background:none;box-shadow:none;color:var(--tx-accent-text);font-weight:650}
+  .cfgoal__hd > .cfgoal__edit:hover{background-color:var(--tx-accent-soft)}
+  .cfgoal__mc{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:10px;row-gap:7px;padding:11px 14px 12px}
+  .cfgoal__mn{font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cfgoal__mv--long{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .cfgoal__mvs{display:block;margin:0;font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .cfgoal__mvs b{font-weight:700;color:var(--tx-ink)}
+  .cfgoal__mvs .cfgoal__tg{color:var(--tx-accent-text)}
+  .cfgoal__bar{grid-column:1 / -1;margin-top:0}
+  .cfgoal__ft{display:none}
+
+  /* current plan */
+  .cfcur__hd{padding:14px 14px 0}
+  .cfcur__t{font-size:20px}
+  .cfcur__m{font-size:12px}
+  .cfcur__wk{padding:14px 14px 14px;gap:8px}
+  .cfcur__wkl{flex-wrap:nowrap}
+  .cfcur__wkn{font-size:13.5px;white-space:nowrap}
+  .cfcur__wka{text-align:end}
+  .cfcur__strip{gap:3px}
+  .cfcur__bar{block-size:7px}
+  .cfcur__lbl{display:none}
+
+  .cfcur__figs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cfcur__figs > div{padding:11px 12px 12px;gap:2px}
+  .cfcur__figs dt,.cfcur__s{display:none}
+  .cfcur__v{font-size:20px;letter-spacing:-.025em}
+  .cfcur__of{font-family:var(--tx-brand);font-size:13px;font-weight:700;letter-spacing:-.01em}
+  .cfcur__ms{display:flex;flex-direction:column;font-size:11.5px;line-height:1.35;color:var(--tx-ink-3)}
+  .cfcur__ms b{font-weight:700;color:var(--tx-ink-2)}
+  .cfcur__ms .cfcur__up{color:var(--tx-accent-text)}
+
+  .cfcur__acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 14px}
+  .cfcur__acts .btn{justify-content:center;min-height:44px}
+  .cfcur__acts .btn svg{display:none}
+  .cfcur__chg{display:none}
+  .cfcur__band{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px 14px 14px}
+  .cfcur__band > svg{display:none}
+  .cfcur__band .btn{justify-content:center;min-height:44px}
+
+  /* history */
+  .cfhist__hd{padding:14px 14px 2px}
+  .cfhist__tl{padding:8px 14px 14px}
+}
+@media (prefers-reduced-motion:reduce){.cfgoal__fill{transition:none}}

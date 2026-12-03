@@ -1,19 +1,33 @@
+import Link from 'next/link';
+
 import { Plus } from '@/components/shell/Icons';
 import { DAY_MS, startOfDay, startOfWeek } from '@/lib/today/time';
-import type { ClientProgramWire, ClientSessionWire } from '@/lib/clients/client-api';
+import type { ClientDetailWire, ClientProgramWire, ClientSessionWire } from '@/lib/clients/client-api';
 
-import { ListIcon, dateStr, rangeStr } from './shared';
+import { GoalCard } from './GoalCard';
+import { CalendarIcon, ListIcon, dateStr, isoDateStr, rangeStr } from './shared';
 import { Button } from '@/web-components/ui/Button';
 import { Card } from '@/web-components/ui/Card';
 import { EmptyState } from '@/web-components/ui/EmptyState';
-import { Figure, Figures } from '@/web-components/ui/Figures';
-import { KeyValueRow } from '@/web-components/ui/KeyValue';
-import { Meter } from '@/web-components/ui/Meter';
 import { Tag } from '@/web-components/ui/Tag';
-import { Timeline } from '@/web-components/ui/Timeline';
 
 /**
- * PLAN — WHAT THEY ARE ON, WHETHER IT IS STILL GOOD, AND EVERYTHING BEFORE IT.
+ * PLAN — THE GOAL, WHAT THEY ARE ON TOWARDS IT, AND EVERYTHING BEFORE IT.
+ *
+ * ── 3 DEC 2026: REBUILT FROM THE REFERENCE ───────────────────────────────────
+ *
+ * Three cards. The GOAL across the top (`GoalCard`: the client's words, why,
+ * by when, and up to three measures read from assessments — V54), because a
+ * plan is a means and the tab now opens on the end it serves. Under it the
+ * CURRENT PLAN — its dates, a week strip that shows which week this is, three
+ * figures (sessions done against the block and whether that is ahead of its
+ * pace, this week, when it ends) and the two verbs — with a band across its
+ * foot when nothing is lined up after it. Beside it the PLAN HISTORY as a
+ * timeline headed by the NEXT plan, real or not yet planned, so the gap after
+ * this block is a row a trainer sees and not a date they have to work out.
+ * Pace is never toned: two behind is a conversation, not a red figure.
+ *
+ * What follows is the older argument for the block's states, which still holds.
  *
  * Singular now. It was *Programs*, which named the timeline rather than the
  * question: a trainer opening this tab wants the plan the client is following
@@ -133,342 +147,560 @@ function goalLabel(goal: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+/** `Sun 29 Nov`. */
+function dayDate(ms: number): string {
+  const wd = new Date(ms).toLocaleDateString('en-IN', { weekday: 'short' });
+  return `${wd} ${dateStr(ms)}`;
+}
+
+/** `today` · `tomorrow` · `on Sun 29 Nov`. */
+function whenPhrase(ms: number, now: number): string {
+  const d = Math.round((startOfDay(ms) - startOfDay(now)) / DAY_MS);
+  if (d === 0) return 'today';
+  if (d === 1) return 'tomorrow';
+  return `on ${dayDate(ms)}`;
+}
+
+/**
+ * Sessions done against where the block's own pace says it should be by today: the planned count spread evenly over
+ * the block's dates. Positive is ahead. Null where it cannot be said — no end date, not started, nothing planned.
+ */
+function paceOf(p: ClientProgramWire, b: Block | null, now: number): number | null {
+  if (!b || b.endMs === null || b.week === null) return null;
+  const planned = p.progress.sessionsPlanned;
+  if (planned <= 0) return null;
+  const span = b.endMs + DAY_MS - b.startMs;
+  const frac = Math.max(0, Math.min(1, (now - b.startMs) / span));
+  return p.progress.sessionsDone - Math.floor(planned * frac);
+}
+
+function paceLine(d: number | null): string | null {
+  if (d === null) return null;
+  if (d === 0) return 'on plan';
+  return d > 0 ? `${d} ahead of plan` : `${-d} behind plan`;
+}
+
+type Choice = { key: string; label: string; unit: string; group: string };
+
 export function ProgramTab({
   programs,
   sessions,
   client,
+  goalMeasures,
   now,
 }: {
   programs: ClientProgramWire[];
   sessions: ClientSessionWire[];
-  client: { id: string; createdAt: number };
+  client: ClientDetailWire;
+  goalMeasures: Choice[];
   now: number;
 }) {
   /* The server's order: the active plan first, then the rest newest first. */
   const clientId = client.id;
+  const first = client.name.split(' ')[0];
   const sorted = programs;
   const active = sorted.find((p) => p.status === 'active') ?? null;
   /* *Assign* never ends the block already running, so a client can hold two rows with that status. The
      card is about one of them; saying so is the least the tab can do. */
   const liveCount = sorted.filter((p) => p.status === 'active').length;
-
-  const weekStart = startOfWeek(now);
-  const thisWeek = active
-    ? sessions.filter(
-        (s) =>
-          s.scheduledAt >= weekStart &&
-          s.scheduledAt < weekStart + 7 * DAY_MS &&
-          s.workout?.programId === active.id,
-      )
-    : [];
-  /* The tab reads today onward (Client file · Plan), so this week is what is
-     still booked in it, not what was logged earlier in it. */
-  const leftThisWeek = thisWeek.filter((s) => s.status === 'scheduled').length;
-  const dayLabels = [
-    ...new Set(thisWeek.flatMap((s) => (s.workout ? [s.workout.name] : []))),
-  ].join(', ');
-
   const block = active ? blockOf(active, now) : null;
 
-  /* The block's own count, from the server: done sessions whose workout is in
-     this plan, against the plan's workouts. One grouped count, whatever the
-     block's length — the old figure was windowed by a ninety-day fetch. */
-  const kept = active?.progress.sessionsDone ?? 0;
-  const spent = active?.progress.sessionsPlanned ?? 0;
+  /* THE NEXT PLAN: a block assigned to start later. The active one can itself be that (assigned ahead), in which
+     case it is the card and there is no other. */
+  const next =
+    sorted.find((p) => p.id !== active?.id && p.status !== 'completed' && blockOf(p, now)?.state === 'scheduled') ?? null;
 
   const firstStart = sorted.map((p) => p.startDate).filter((d): d is string => !!d).sort()[0] ?? null;
   const showGap = firstStart && new Date(firstStart).getTime() > client.createdAt + 3 * DAY_MS;
 
   return (
-    /* NO `gridTemplateColumns` IN A STYLE ATTRIBUTE. It was set here, and an
-       inline declaration outranks every selector including a media query — so
-       the 1240 rung that stacks this file had to carry an `!important` for the
-       three tabs that did it. `.cfgrid--pl` sets the tracks in the sheet; the
-       rung's note names the two that are left. */
-    <div className="cfgrid cfgrid--pl">
-      {active && block ? (
-        <Card>
-          <Card.Head title={active.name}>
-            <BlockTag state={block.state} daysLeft={block.daysLeft} />
-          </Card.Head>
-          <Card.Body className="cfpl__hd">
-            {/* THE DATES, AND THEY WERE A ROW FOUR LINES DOWN. `Assigned 26 Jul`
-                sat above the figure and `Ends 6 Sep` below three other facts,
-                so the one thing that decides whether the block is still good
-                was split across the card in two different weights. One line,
-                one range, in the meta face. */}
-            <p className="cfpl__range">
-              {rangeStr(block.startMs, block.endMs, 'open ended')}
-              {block.weeks ? ` · ${block.weeks} weeks` : null}
-            </p>
-            {block.week === null ? (
-              <p className="cfpl__wk">
-                Starts <em>{dateStr(block.startMs)}</em>
-              </p>
-            ) : (
-              <p className="cfpl__wk">
-                Week {block.week}
-                {block.weeks ? <em>of {block.weeks}</em> : null}
-              </p>
-            )}
-            {block.weeks && block.week !== null && (
-              /* THE OVERRUN IS A SEGMENT, NOT A FULL BAR. A block a fortnight
-                 past its end drew 100% in the accent, which is the same picture
-                 a block finishing this Sunday draws and the same one a block
-                 that ended in March will draw next year. The second segment is
-                 the days it has run OVER, capped at the block's own length so a
-                 plan forgotten for six months does not draw a bar six times too
-                 long. `warn` and never `danger`: an expired block is the
-                 trainer's housekeeping, not an emergency. */
-              <Meter
-                size="lg"
-                label={`Week ${block.week} of ${block.weeks}`}
-                segments={
-                  block.state === 'overrun'
-                    ? [
-                        { tone: 'acc', value: block.weeks, label: 'the block' },
-                        {
-                          tone: 'warn',
-                          value: Math.min(
-                            block.weeks,
-                            Math.abs(block.daysLeft ?? 0) / 7,
-                          ),
-                          label: 'run over',
-                        },
-                      ]
-                    : [
-                        { tone: 'acc', value: block.week, label: 'done' },
-                        { tone: 'dim', value: block.weeks - block.week, label: 'to run' },
-                      ]
-                }
-              />
-            )}
-            {/* A running block says nothing here: its end is already in the range line above (it was
-                stated a third time as *Running to 4 Nov*, beside *Days to run*). */}
-            {block.state !== 'running' && (
-              <p
-                className={
-                  block.state === 'overrun' || block.state === 'ending'
-                    ? 'cfpl__say cfpl__say--warn'
-                    : 'cfpl__say'
-                }
-              >
-                <BlockSentence state={block.state} daysLeft={block.daysLeft} endMs={block.endMs} />
-              </p>
-            )}
-            {liveCount > 1 && (
-              <p className="cfpl__say cfpl__say--warn">
-                {liveCount} plans are marked active; this is the newest. Assigning does not end the
-                one that was running, so open the older one to close it off.
-              </p>
-            )}
-          </Card.Body>
-          <Card.Body divided flush className="cfpl__figs">
-            <Figures>
-              <Figure
-                label="Done this block"
-                value={spent > 0 ? kept : '—'}
-                of={spent > 0 ? spent : undefined}
-              />
-              <Figure
-                label="Left this week"
-                value={leftThisWeek > 0 ? leftThisWeek : block.state === 'scheduled' ? '—' : 0}
-              />
-              <Figure
-                label={block.state === 'overrun' ? 'Days over' : 'Days to run'}
-                value={block.daysLeft === null ? 'Open' : Math.abs(block.daysLeft)}
-                tone={block.state === 'overrun' ? 'warn' : 'neutral'}
-              />
-            </Figures>
-          </Card.Body>
-          {(active.goal || dayLabels) && (
-            /* TWO COLUMNS, AND THAT IS A MEASUREMENT. `.kv` is a label left and
-               a value right with `space-between` between them; in this card's
-               755px it drew the key at x=105 and the value at x=775 — **590px
-               of nothing** between *Goal* and *Fat loss*, which is a row the
-               eye has to track across rather than read. The rule the roster's
-               tables already follow: cap the COLUMN, never the row. Two tracks
-               puts each pair in ~350px. */
-            <Card.Body divided className="cfpl__facts">
-              {active.goal && <KeyValueRow k="Goal">{goalLabel(active.goal)}</KeyValueRow>}
-              {dayLabels && <KeyValueRow k="This week">{dayLabels}</KeyValueRow>}
-            </Card.Body>
-          )}
-          {/* ── *OPEN THE PLAN* NOW OPENS THE PLAN ──────────────────────────
-
-              It went to `/programs` — the SHELF, which is the trainer's list of
-              blueprints and not this client's plan at all. A trainer following
-              it to change Meera's Thursday landed on the blueprint Meera's copy
-              was made from, and every edit they made there reached everybody
-              except Meera.
-
-              `/clients/:id/program/:programId` is the copy, editable, and it is
-              the route the two-table design has implied since templates
-              existed. *Assign another* still goes to the shelf, because that IS
-              a shelf question: which blueprint next.
-
-              WHICH OF THE TWO IS PRIMARY FOLLOWS THE BLOCK. While it is running
-              the plan is the thing to open; once it is not, the plan is the
-              thing to replace, and leaving both secondary was the screen
-              declining to say which. `Card.Band` rather than a row inside the
-              body, so the verbs sit on the card's floor and line up with the
-              foot of the history beside them. */}
-          <Card.Band>
-            {block.state === 'overrun' || block.state === 'ending' ? (
-              <>
-                <Button href={`/programs/templates?client=${clientId}`} variant="primary" icon={<Plus size={15} />}>
-                  Assign the next plan
-                </Button>
-                <Button
-                  href={`/clients/${clientId}/program/${active.id}`}
-                  variant="secondary"
-                  icon={<ListIcon />}
-                >
-                  Open the plan
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  href={`/clients/${clientId}/program/${active.id}`}
-                  variant="primary"
-                  icon={<ListIcon />}
-                >
-                  Open the plan
-                </Button>
-                <Button href={`/programs/templates?client=${clientId}`} variant="secondary">
-                  Assign another
-                </Button>
-              </>
-            )}
-          </Card.Band>
-        </Card>
-      ) : (
-        /* A SENTENCE IN A BARE CARD WAS NOT A STATE. `c-empty` is the component
-           every other pane reaches for, and what it adds here is the two things
-           the paragraph could not: a mark that this is an empty case rather
-           than a card that failed to load, and the verb in the place a reader
-           is already looking. The body keeps the original sentence — it is the
-           honest half, and a client with no plan is not a client with nothing. */
-        <Card>
-          <EmptyState
-            inCard
-            icon={<ListIcon size={20} />}
-            title="No plan running"
-            body={
-              <>
-                Sessions can still be logged — they just will not be measured
-                against one.
-              </>
-            }
-            action={
-              <Button href={`/programs/templates?client=${clientId}`} variant="primary" icon={<Plus size={15} />}>
-                Assign a plan
-              </Button>
-            }
+    <div className="cfplan">
+      <GoalCard client={client} choices={goalMeasures} />
+      <div className="cfplan__row">
+        {active && block ? (
+          <CurrentPlan
+            clientId={clientId}
+            first={first}
+            p={active}
+            b={block}
+            sessions={sessions}
+            next={next}
+            liveCount={liveCount}
+            now={now}
           />
-        </Card>
-      )}
-
-      {/* A client with no plan already has a card that says so; a second saying *nothing assigned yet*
-          was the same fact twice. */}
-      {(sorted.length > 0 || showGap) && (
-      <Card title="Every plan, newest first">
-        {(
-          <Timeline label="Every plan this client has been on, newest first">
-            {sorted.map((p, i) => {
-              const b = blockOf(p, now);
-              /* `p.id === active?.id`, NOT `p.status === 'active'`. The assign
-                 handler does not end the block already running, so a client can
-                 hold two rows with that status and the list drew *Live* on
-                 both. One live row: the one the card beside this list is
-                 about. */
-              const isLive = p.id === active?.id;
-              return (
-                <Timeline.Item
-                  key={p.id}
-                  live={isLive}
-                  /* EVERY BLOCK IS A COPY OF ITS OWN, so every row is a door to
-                     it. *What were they on in March* is answered by opening
-                     March's plan, and before this the answer was "it is in the
-                     database". The whole row is the door now and not the name
-                     inside it — see `.tl__i--link`. */
-                  href={`/clients/${clientId}/program/${p.id}`}
-                  mark={sorted.length > 1 ? sorted.length - i : undefined}
-                  title={p.name}
-                  aside={
-                    isLive ? (
-                      <Tag tone="acc" style={{ marginLeft: 6 }}>
-                        Live
-                      </Tag>
-                    ) : null
-                  }
-                  /* ── A FINISHED BLOCK HAS NO CURRENT WEEK ──────────────────
-
-                      `blockOf` measures from `startDate` to **now**, which is
-                      right for the live plan above and nonsense for a finished
-                      one: this row read **"12 Jul – 23 Aug · week 9 of 6"** —
-                      a week past the end of a block that ended a fortnight ago.
-
-                      It was unreachable until there were completed programs to
-                      draw, and `/me/plan`'s *Past plans* tab is what put them
-                      in the book. Same rule as the portal's, so the two halves
-                      agree about the tense: the live block states its week, a
-                      finished one states its LENGTH, and its dates say when it
-                      ran.
-
-                      The GOAL is on the row now as well. It is the one field a
-                      past block carries that answers the question the history
-                      is read with — *what were they working on then* — and it
-                      was drawn nowhere but inside the plan. */
-                  meta={
-                    b && (
-                      <>
-                        {rangeStr(b.startMs, b.endMs, 'now')}
-                        {isLive
-                          ? b.week !== null &&
-                            ` · week ${b.week}${b.weeks ? ` of ${b.weeks}` : ''}`
-                          : b.weeks && ` · ${b.weeks} weeks`}
-                        {p.goal ? ` · ${goalLabel(p.goal)}` : null}
-                      </>
-                    )
-                  }
-                />
-              );
-            })}
-            {showGap && (
-              <Timeline.Item
-                dim
-                mark="—"
-                title="No plan"
-                meta={
+        ) : (
+          <Card bare className="cfcur cfcur--none">
+            <EmptyState
+              inCard
+              icon={<ListIcon size={20} />}
+              title="No plan running"
+              body={
+                next ? (
                   <>
-                    {rangeStr(
-                      client.createdAt,
-                      firstStart ? new Date(firstStart).getTime() : null,
-                    )}{' '}
-                    · sessions logged as you went
+                    {next.name} starts {next.startDate ? whenPhrase(new Date(next.startDate).getTime(), now) : 'later'}.
+                    Sessions until then are logged without one.
                   </>
-                }
-              />
-            )}
-          </Timeline>
+                ) : (
+                  <>Sessions can still be logged — they just will not be measured against one.</>
+                )
+              }
+              action={
+                <Button href={`/programs/templates?client=${clientId}`} variant="primary" icon={<Plus size={15} />}>
+                  Assign a plan
+                </Button>
+              }
+            />
+          </Card>
         )}
-      </Card>
-      )}
+
+        {(sorted.length > 0 || showGap) && (
+          <History
+            clientId={clientId}
+            sorted={sorted}
+            active={active}
+            next={next}
+            firstStart={firstStart}
+            showGap={!!showGap}
+            createdAt={client.createdAt}
+            now={now}
+          />
+        )}
+      </div>
     </div>
+  );
+}
+
+/* ──────────────────────────────────────────────────────── the current plan ── */
+
+function CurrentPlan({
+  clientId,
+  first,
+  p,
+  b,
+  sessions,
+  next,
+  liveCount,
+  now,
+}: {
+  clientId: string;
+  first: string;
+  p: ClientProgramWire;
+  b: Block;
+  sessions: ClientSessionWire[];
+  next: ClientProgramWire | null;
+  liveCount: number;
+  now: number;
+}) {
+  const weekStart = startOfWeek(now);
+  const thisWeek = sessions.filter(
+    (s) => s.scheduledAt >= weekStart && s.scheduledAt < weekStart + 7 * DAY_MS && s.workout?.programId === p.id,
+  );
+  const left = thisWeek.filter((s) => s.status === 'scheduled');
+  const doneThisWeek = thisWeek.filter((s) => s.status === 'done').length;
+  const leftNames = [...new Set(left.flatMap((s) => (s.workout ? [s.workout.name] : [])))].join(', ');
+
+  const kept = p.progress.sessionsDone;
+  const planned = p.progress.sessionsPlanned;
+  const pace = paceLine(paceOf(p, b, now));
+  const paceShort = (() => {
+    const d = paceOf(p, b, now);
+    if (d === null) return null;
+    return d === 0 ? 'on plan' : d > 0 ? `${d} ahead` : `${-d} behind`;
+  })();
+  const planHref = `/clients/${clientId}/program/${p.id}`;
+  const nextHref = `/programs/templates?client=${clientId}`;
+
+  /* The line opposite *Week 3 of 6*: what happens next in the block, in the words a trainer would say it. */
+  let ahead: string | null = null;
+  /* The phone says the same in fewer words: *Week 4 starts tomorrow* / *Week 4 starts Thu*, no date. */
+  let aheadShort: string | null = null;
+  if (b.state === 'scheduled') ahead = `Starts ${whenPhrase(b.startMs, now)}`;
+  else if (b.state === 'overrun') ahead = `Ran out ${dayPhrase(b.daysLeft ?? 0)}`;
+  else if (b.week !== null && b.weeks !== null && b.week < b.weeks) {
+    const nextWeek = b.startMs + b.week * 7 * DAY_MS;
+    ahead = `Week ${b.week + 1} starts ${whenPhrase(nextWeek, now)}`;
+    const w = whenPhrase(nextWeek, now);
+    aheadShort = `Week ${b.week + 1} starts ${w.startsWith('on ') ? dayDate(nextWeek).split(' ')[0] : w}`;
+  } else if (b.week !== null && b.weeks !== null) ahead = 'The last week';
+
+  /* The band at the foot: the gap after this block, or the block having run out. */
+  const band =
+    b.state === 'overrun'
+      ? {
+          tone: 'warn' as const,
+          text: (
+            <>
+              <b>{p.name} ran out on {b.endMs === null ? '—' : dateStr(b.endMs)}</b> and nothing has replaced it.
+              Sessions since are logged against an old plan.
+            </>
+          ),
+        }
+      : !next && b.endMs !== null && b.state !== 'scheduled'
+        ? {
+            tone: b.state === 'ending' ? ('warn' as const) : ('quiet' as const),
+            text: (
+              <>
+                Nothing is planned after {dateStr(b.endMs)}. Line up {first}’s next block
+                <span className="cfx-l"> so the training doesn’t lose momentum</span>
+                <span className="cfx-s"> now</span>.
+              </>
+            ),
+          }
+        : null;
+
+  return (
+    <Card bare className="cfcur">
+      <div className="cfcur__hd">
+        <p className="cfcur__k">
+          Current plan <BlockTag state={b.state} daysLeft={b.daysLeft} />
+        </p>
+        <h2 className="cfcur__t">{p.name}</h2>
+        <p className="cfcur__m">
+          {rangeStr(b.startMs, b.endMs, 'open ended')}
+          {b.weeks ? ` · ${b.weeks} weeks` : null}
+          {p.days > 0 ? ` · ${p.days} session${p.days === 1 ? '' : 's'} a week` : null}
+          {p.goal ? ` · ${goalLabel(p.goal)}` : null}
+        </p>
+      </div>
+
+      <div className="cfcur__wk">
+        <div className="cfcur__wkl">
+          <p className="cfcur__wkn">
+            {b.week === null ? 'Not started' : b.weeks ? `Week ${b.week} of ${b.weeks}` : `Week ${b.week}`}
+          </p>
+          {ahead && (
+            <p className="cfcur__wka">
+              {aheadShort ? (
+                <>
+                  <span className="cfx-l">{ahead}</span>
+                  <span className="cfx-s">{aheadShort}</span>
+                </>
+              ) : (
+                ahead
+              )}
+            </p>
+          )}
+        </div>
+        {b.weeks !== null && b.weeks <= 16 && <WeekStrip b={b} />}
+      </div>
+
+      <dl className="cfcur__figs">
+        <div>
+          <dt>Sessions done</dt>
+          <dd className="cfcur__v">
+            {planned > 0 ? (
+              <>
+                {kept}
+                <span className="cfcur__of">
+                  <span className="cfx-l"> of </span>
+                  <span className="cfx-s">/</span>
+                  {planned}
+                </span>
+              </>
+            ) : (
+              kept
+            )}
+          </dd>
+          <dd className="cfcur__s">{pace ?? (planned > 0 ? 'in this block' : 'no sessions planned in it')}</dd>
+          <dd className="cfcur__ms" aria-hidden="true">
+            sessions
+            {paceShort && <b className={paceShort.endsWith('ahead') ? 'cfcur__up' : undefined}>{paceShort}</b>}
+          </dd>
+        </div>
+        <div>
+          <dt>This week</dt>
+          <dd className="cfcur__v">
+            {b.state === 'scheduled' ? '—' : left.length > 0 ? `${left.length} left` : doneThisWeek > 0 ? 'Done' : 'Free'}
+          </dd>
+          <dd className="cfcur__s">
+            {b.state === 'scheduled'
+              ? 'not started yet'
+              : left.length > 0
+                ? leftNames || `${doneThisWeek} done so far`
+                : doneThisWeek > 0
+                  ? 'Nothing left to do'
+                  : 'nothing of this plan booked'}
+          </dd>
+          <dd className="cfcur__ms" aria-hidden="true">
+            this week
+          </dd>
+        </div>
+        <div>
+          <dt>{b.state === 'overrun' ? 'Ran out' : b.state === 'scheduled' ? 'Starts in' : 'Ends in'}</dt>
+          <dd className="cfcur__v">
+            {b.state === 'scheduled'
+              ? daysWord(Math.round((startOfDay(b.startMs) - startOfDay(now)) / DAY_MS))
+              : b.daysLeft === null
+                ? 'Open'
+                : b.daysLeft === 0
+                  ? 'Today'
+                  : b.state === 'overrun'
+                    ? `${daysWord(-b.daysLeft)} ago`
+                    : daysWord(b.daysLeft)}
+          </dd>
+          <dd className="cfcur__s">
+            {b.state === 'scheduled'
+              ? `on ${dayDate(b.startMs)}`
+              : b.endMs === null
+                ? 'no end date'
+                : `on ${dayDate(b.endMs)}`}
+          </dd>
+          <dd className="cfcur__ms" aria-hidden="true">
+            {b.state === 'scheduled'
+              ? `from ${dateStr(b.startMs)}`
+              : b.endMs === null
+                ? 'no end date'
+                : b.state === 'overrun'
+                  ? `since ${dateStr(b.endMs)}`
+                  : `to ${dateStr(b.endMs)}`}
+          </dd>
+        </div>
+      </dl>
+
+      {liveCount > 1 && (
+        <p className="cfcur__note">
+          {liveCount} plans are marked active; this is the newest. Assigning does not end the one that was running, so
+          open the older one to close it off.
+        </p>
+      )}
+
+      <div className="cfcur__acts">
+        <Button href={planHref} variant={b.state === 'overrun' ? 'secondary' : 'primary'} icon={<ListIcon />}>
+          <span>
+            Open<span className="cfx-l"> the</span> plan
+          </span>
+        </Button>
+        <Button href={`${planHref}?edit=1`} variant="secondary">
+          <span>
+            Adjust<span className="cfx-l"> this plan</span>
+          </span>
+        </Button>
+        <span className="cfcur__chg">Last changed {dateStr(p.revisedAt)}</span>
+      </div>
+
+      {band && (
+        <div className={`cfcur__band cfcur__band--${band.tone}`}>
+          <CalendarIcon />
+          <p>{band.text}</p>
+          <Button href={nextHref} variant={b.state === 'overrun' ? 'primary' : 'secondary'} size="sm">
+            Plan what’s next
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function daysWord(n: number): string {
+  return `${n} day${n === 1 ? '' : 's'}`;
+}
+
+/**
+ * One segment a week: the weeks behind (done), this week (the one lime), the weeks to come (track). Labels under
+ * each while there is room for them; past eight weeks only the first, this one and the last keep theirs. A block that
+ * has run out draws every week done and says so in the line above it, not in a colour.
+ */
+function WeekStrip({ b }: { b: Block }) {
+  const weeks = b.weeks ?? 0;
+  const cur = b.state === 'overrun' ? weeks + 1 : b.week ?? 0;
+  const labelled = (w: number) => weeks <= 8 || w === 1 || w === cur || w === weeks;
+  return (
+    <ol className="cfcur__strip" aria-label={b.week === null ? `${weeks} weeks, not started` : `Week ${b.week} of ${weeks}`}>
+      {Array.from({ length: weeks }, (_, i) => {
+        const w = i + 1;
+        const state = w < cur ? 'done' : w === cur ? 'now' : 'next';
+        return (
+          <li key={w} className={`cfcur__seg cfcur__seg--${state}`} aria-current={state === 'now' ? 'step' : undefined}>
+            <span className="cfcur__bar" />
+            <span className="cfcur__lbl">
+              {labelled(w) ? (
+                <>
+                  Wk {w}
+                  {state === 'now' ? <span className="cfcur__now"> · now</span> : null}
+                </>
+              ) : (
+                <span className="vh">Week {w}</span>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────── the history ── */
+
+function History({
+  clientId,
+  sorted,
+  active,
+  next,
+  firstStart,
+  showGap,
+  createdAt,
+  now,
+}: {
+  clientId: string;
+  sorted: ClientProgramWire[];
+  active: ClientProgramWire | null;
+  next: ClientProgramWire | null;
+  firstStart: string | null;
+  showGap: boolean;
+  createdAt: number;
+  now: number;
+}) {
+  /* Weeks actually trained: a finished block's length, the live one's weeks so far, nothing for one still to come. */
+  const weeksTrained = sorted.reduce((sum, p) => {
+    const b = blockOf(p, now);
+    if (!b || b.state === 'scheduled') return sum;
+    if (p.id === active?.id) return sum + (b.week ?? 0);
+    return sum + (b.weeks ?? b.week ?? 0);
+  }, 0);
+  const started = sorted.filter((p) => blockOf(p, now)?.state !== 'scheduled').length;
+  const activeBlock = active ? blockOf(active, now) : null;
+  const rest = sorted.filter((p) => p.id !== next?.id);
+
+  return (
+    <Card bare className="cfhist">
+      <div className="cfhist__hd">
+        <h3 className="card__t">Plan history</h3>
+        <p className="cfhist__m">
+          {started} plan{started === 1 ? '' : 's'}
+          {weeksTrained > 0 ? ` · ${weeksTrained} week${weeksTrained === 1 ? '' : 's'} of training` : ''}
+          {firstStart ? ` since ${isoDateStr(firstStart)}` : ''}
+        </p>
+      </div>
+      <ol className="cfhist__tl" aria-label="Every plan, the next one first">
+        {next ? (
+          <HistoryItem clientId={clientId} p={next} isLive={false} now={now} />
+        ) : (
+          active &&
+          activeBlock &&
+          activeBlock.endMs !== null && (
+            <li className="cfhist__i cfhist__i--todo">
+              <span className="cfhist__dot" aria-hidden="true" />
+              <div className="cfhist__b">
+                <p className="cfhist__n">
+                  Next plan <Tag>Not planned</Tag>
+                </p>
+                <p className="cfhist__d">From {dateStr(activeBlock.endMs + DAY_MS)}</p>
+                <p className="cfhist__s">Nothing lined up after {active.name}.</p>
+                <Link className="cfhist__lk" href={`/programs/templates?client=${clientId}`}>
+                  Plan what’s next
+                </Link>
+              </div>
+            </li>
+          )
+        )}
+        {rest.map((p) => (
+          <HistoryItem key={p.id} clientId={clientId} p={p} isLive={p.id === active?.id} now={now} />
+        ))}
+        {showGap && (
+          <li className="cfhist__i cfhist__i--gap">
+            <span className="cfhist__dot" aria-hidden="true" />
+            <div className="cfhist__b">
+              <p className="cfhist__n">No plan</p>
+              <p className="cfhist__d">
+                {rangeStr(createdAt, firstStart ? new Date(firstStart).getTime() : null)} · sessions logged as you went
+              </p>
+            </div>
+          </li>
+        )}
+      </ol>
+    </Card>
+  );
+}
+
+function HistoryItem({
+  clientId,
+  p,
+  isLive,
+  now,
+}: {
+  clientId: string;
+  p: ClientProgramWire;
+  isLive: boolean;
+  now: number;
+}) {
+  const b = blockOf(p, now);
+  const done = p.progress.sessionsDone;
+  const planned = p.progress.sessionsPlanned;
+  const href = `/clients/${clientId}/program/${p.id}`;
+  /* ── A FINISHED BLOCK HAS NO CURRENT WEEK ──────────────────────────────────
+     The live block states its week, a finished one its LENGTH, and its dates say when it ran — the portal's rule,
+     so the two halves agree about the tense. */
+  const kind: 'live' | 'next' | 'done' | 'paused' | 'past' = isLive
+    ? 'live'
+    : b?.state === 'scheduled'
+      ? 'next'
+      : p.status === 'completed'
+        ? 'done'
+        : p.status === 'paused'
+          ? 'paused'
+          : 'past';
+  const tag =
+    kind === 'live' ? (
+      <Tag tone="acc">
+        Live{b?.week != null && b.weeks ? ` · week ${b.week} of ${b.weeks}` : ''}
+      </Tag>
+    ) : kind === 'next' ? (
+      <Tag>Next</Tag>
+    ) : kind === 'done' ? (
+      <Tag>Completed</Tag>
+    ) : kind === 'paused' ? (
+      <Tag>Paused</Tag>
+    ) : null;
+  const pace = isLive ? paceLine(paceOf(p, b, now)) : null;
+  const ends = isLive && b && b.daysLeft !== null && b.daysLeft > 0 ? `Ends in ${daysWord(b.daysLeft)}.` : null;
+
+  return (
+    <li className={`cfhist__i cfhist__i--${kind}`}>
+      <span className="cfhist__dot" aria-hidden="true" />
+      <div className="cfhist__b">
+        <p className="cfhist__n">
+          {kind === 'next' ? 'Next plan: ' : null}
+          {p.name} {tag}
+        </p>
+        {b && (
+          <p className="cfhist__d">
+            {kind === 'next' ? `From ${dateStr(b.startMs)}` : rangeStr(b.startMs, b.endMs, 'now')}
+            {b.weeks ? ` · ${b.weeks} weeks` : null}
+          </p>
+        )}
+        {planned > 0 && kind !== 'next' && (
+          <div className="cfhist__pr">
+            <span className="cfhist__bar" aria-hidden="true">
+              <span style={{ inlineSize: `${Math.min(100, Math.round((done / planned) * 100))}%` }} />
+            </span>
+            <span className="cfhist__c">
+              {done} of {planned} sessions
+            </span>
+          </div>
+        )}
+        {(pace || ends) && (
+          <p className="cfhist__s">
+            {pace ? `${pace.charAt(0).toUpperCase()}${pace.slice(1)}.` : null} {ends}
+          </p>
+        )}
+        {!isLive && p.goal && <p className="cfhist__s">Goal: {goalLabel(p.goal)}</p>}
+        {!isLive && (
+          <Link className="cfhist__lk" href={href}>
+            {kind === 'next' ? 'Open the plan' : 'View plan and results'}
+          </Link>
+        )}
+      </div>
+    </li>
   );
 }
 
 /* ──────────────────────────────────────────────────── the block's state ── */
 
 /**
- * The tag beside the plan's name, and the only place on the card that says
- * the state in one word.
+ * The tag beside *Current plan*, and the only place on the card that says the state in one word.
  *
- * `warn` and never `danger` on the two that need marking, for the reason the
- * meter's own note gives. `scheduled` takes the neutral tag: a block starting
- * on Monday is not a problem, it is a booking.
+ * `warn` and never `danger` on the two that need marking: an expired block is the trainer's housekeeping, not an
+ * emergency. `scheduled` takes the neutral tag: a block starting on Monday is not a problem, it is a booking.
  */
 function BlockTag({ state, daysLeft }: { state: BlockState; daysLeft: number | null }) {
   if (state === 'overrun') return <Tag tone="warn">Ran out</Tag>;
@@ -476,35 +708,9 @@ function BlockTag({ state, daysLeft }: { state: BlockState; daysLeft: number | n
     return <Tag tone="warn">{daysLeft === 0 ? 'Ends today' : 'Last week'}</Tag>;
   }
   if (state === 'scheduled') return <Tag>Starts later</Tag>;
-  return <Tag tone="acc">Live</Tag>;
-}
-
-/** The same fact as a sentence, because a tag cannot carry the date. */
-function BlockSentence({
-  state,
-  daysLeft,
-  endMs,
-}: {
-  state: BlockState;
-  daysLeft: number | null;
-  endMs: number | null;
-}) {
-  if (state === 'scheduled') return <>Nothing is being measured against it yet.</>;
-  if (state === 'open') return <>No end date, so this block runs until it is replaced.</>;
-  if (state === 'overrun') {
-    return (
-      <>
-        Ran out {dayPhrase(daysLeft ?? 0)}, on {endMs === null ? '—' : dateStr(endMs)}, and
-        nothing has replaced it.
-      </>
-    );
-  }
-  if (state === 'ending') {
-    return (
-      <>
-        Ends {dayPhrase(daysLeft ?? 0)}. The next block is the conversation to have this week.
-      </>
-    );
-  }
-  return <>Running to {endMs === null ? '—' : dateStr(endMs)}.</>;
+  return (
+    <Tag tone="acc" className="cfcur__live">
+      Live
+    </Tag>
+  );
 }

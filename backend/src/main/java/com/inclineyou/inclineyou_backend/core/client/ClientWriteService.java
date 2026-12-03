@@ -107,6 +107,7 @@ public class ClientWriteService {
                 && !consent.consented(clientId)) {
             throw ConsentGate.refusal("their goal, height or activity level");
         }
+        if (req.touchesGoalDetail()) requireGoalDetail(clientId, req);
         String phone = req.phone() == null ? null : req.phone().value();
         boolean numberMoves = req.phone() != null && !java.util.Objects.equals(phone, row.phone());
         // On the portal the number IS their sign-in (an OTP to it), so it is theirs to keep: changing it here would hand
@@ -168,6 +169,39 @@ public class ClientWriteService {
 
 
     /** 18+ in the workspace's calendar (R20, MUST-22) — 422, since it can never succeed as written. */
+
+    /**
+     * V54: the goal's why, date and measures. Writing any of them is the consent-locked profile, like the goal; clearing
+     * stays open. They hang off the goal, so with no goal (now, or after this patch) there is nothing to attach them
+     * to — the database would drop them silently, so it is refused here with a sentence instead. A measure is one the
+     * assessment catalogue knows and never a health item (blood pressure, resting heart rate, visceral fat), because a
+     * health target is an inference this product does not make.
+     */
+    private void requireGoalDetail(java.util.UUID clientId, UpdateClientRequest req) {
+        boolean writes = (req.goalWhy() != null && req.goalWhy().value() != null)
+                || (req.goalTargetOn() != null && req.goalTargetOn().value() != null)
+                || (req.goalTargets() != null && req.goalTargets().value() != null);
+        if (!writes) return;
+        if (!consent.consented(clientId)) throw ConsentGate.refusal("their goal");
+        String goal = req.goal() != null ? req.goal().value() : clients.ownFields(clientId).goal();
+        if (goal == null) throw ApiException.validation("goal: write the goal first; the rest hangs off it");
+        if (req.goalTargetOn() != null && req.goalTargetOn().value() != null
+                && req.goalTargetOn().value().isBefore(WorkspaceClock.today(clock.zone()))) {
+            throw ApiException.validation("goalTargetOn: today or a day after it");
+        }
+        if (req.goalTargets() == null || req.goalTargets().value() == null) return;
+        var seen = new java.util.HashSet<String>();
+        for (var t : req.goalTargets().value()) {
+            var m = com.inclineyou.inclineyou_backend.core.assessment.AssessmentCatalogue.BY_KEY.get(t.key());
+            if (m == null || com.inclineyou.inclineyou_backend.core.assessment.AssessmentCatalogue.HEALTH_MEASUREMENTS.contains(t.key())) {
+                throw ApiException.validation("goalTargets." + t.key() + ": not a measure a goal can aim at");
+            }
+            if (!seen.add(t.key())) throw ApiException.validation("goalTargets." + t.key() + ": named twice");
+            if (!com.inclineyou.inclineyou_backend.core.assessment.AssessmentCatalogue.boundOf(t.key()).allows(t.target())) {
+                throw ApiException.validation("goalTargets." + t.key() + ": not a reading " + m.label().toLowerCase() + " can have");
+            }
+        }
+    }
 
     private void requireAdult(LocalDate dob) {
         if (dob == null) return;

@@ -205,7 +205,7 @@ class LeadTrackingTest {
     }
 
     private static UpdateClientRequest patch(Patch<String> source, Patch<String> detail, Patch<UUID> pack, Patch<LocalDate> followUp) {
-        return new UpdateClientRequest(null, null, null, null, null, null, null, null, null, null, null, source, detail, pack, followUp);
+        return new UpdateClientRequest(null, null, null, null, null, null, null, null, null, null, null, source, detail, pack, followUp, null, null, null);
     }
 
     private String followUp(UUID id) {

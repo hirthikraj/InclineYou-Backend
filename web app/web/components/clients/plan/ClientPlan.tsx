@@ -153,10 +153,13 @@ export function ClientPlan({
      plan this came from, and the list the trainer came from. `plan-origin.ts`
      carries the argument for reading it off the address. */
   from = 'file',
+  /** `?edit=1` — the Plan tab's *Adjust this plan* arrives with the board armed. */
+  editOnOpen = false,
 }: {
   data: ClientPlanData;
   now: number;
   from?: PlanOrigin;
+  editOnOpen?: boolean;
 }) {
   const router = useRouter();
   const { show } = useToast();
@@ -242,7 +245,7 @@ export function ClientPlan({
      `readOnly` did not have to be built for any of it: `WeekBoard`, `DayCard`,
      `DayColumn`, `PhoneProgram` and `AcrossWeeks` all carry the flag already,
      because `CertifiedPreview` needed exactly this shape first. */
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(editOnOpen);
   /** How many changes the last save carried. The review panel needs the number
    *  that went over the wire, and the live diff is zero by then. */
   const [savedChanges, setSavedChanges] = useState<number | null>(null);

@@ -14,9 +14,20 @@ public record ClientDetail(
         String goal,
         List<PinnedNote> pinnedNotes,
         /* V43: female · male · other · prefer_not_to_say, or null when not given. Appended, never reordered. */
-        String gender
+        String gender,
+        /* V54: the goal's why, date and measures — null when there is no goal. Appended, never reordered. */
+        Goal goalDetail
 ) {
     public record PinnedNote(String id, String body, long updatedAt) {}
+
+    /** {@code setOn} / {@code targetOn} are {@code yyyy-MM-dd}; {@code setBy} is trainer or client. */
+    public record Goal(String why, String targetOn, String setOn, String setBy, List<GoalMeasure> measures) {}
+
+    /** {@code start} and {@code now} are assessment readings, null until one exists; one reading is both. */
+    public record GoalMeasure(String key, String label, String unit, BigDecimal target, Reading start, Reading now) {}
+
+    /** {@code at}: epoch ms, when the assessment was completed. */
+    public record Reading(BigDecimal value, long at, String assessmentId) {}
 
     /**
      * The ETag, and deliberately NOT {@code version}: {@code version} is

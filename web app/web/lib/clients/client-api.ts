@@ -136,8 +136,36 @@ export interface ClientDetailWire {
   /** V43: female · male · other · prefer_not_to_say. Absent (not null) when not given — the server omits nulls. */
   gender?: string | null;
   pinnedNotes: { id: string; body: string; updatedAt: number }[];
+  /** V54: the goal's why, date and measures. Absent when there is no goal, or from an older server. */
+  goalDetail?: GoalDetailWire;
   /** V48: where they came from, what they asked about, the next follow-up and the last contact. Absent on an older server. */
   lead?: LeadWire;
+}
+
+/** V54 — a reading off an assessment: `at` is when it was completed, epoch ms. */
+export interface GoalReadingWire {
+  value: number;
+  at: number;
+  assessmentId: string;
+}
+
+/** One measure a goal aims at. `start` and `now` are assessment readings, absent until one exists; one reading is both. */
+export interface GoalMeasureWire {
+  key: string;
+  label: string;
+  unit: string;
+  target: number;
+  start?: GoalReadingWire | null;
+  now?: GoalReadingWire | null;
+}
+
+/** V54 — everything on the goal's line but its wording (`client.goal`). Dates are `yyyy-MM-dd`. */
+export interface GoalDetailWire {
+  why?: string | null;
+  targetOn?: string | null;
+  setOn?: string | null;
+  setBy?: 'trainer' | 'client' | null;
+  measures: GoalMeasureWire[];
 }
 
 /** L4 — one diary row. The log sits on the row itself (R28). */
@@ -314,6 +342,8 @@ export interface ClientFilePayload extends ClientFileHeader {
   nudges: NudgeLogEntry[];
   /** V48 · Overview, for a prospect: what they said each time, newest first. */
   leadContacts: LeadContactWire[];
+  /** Plan · the measures a goal may aim at: the assessment catalogue less its health items. */
+  goalMeasures: { key: string; label: string; unit: string; group: string }[];
 }
 
 export type ClientTab =
@@ -438,7 +468,7 @@ export interface TabOptions {
 
 const EMPTY: Omit<ClientFilePayload, keyof ClientFileHeader> = {
   sessions: [], history: [], payments: [], priceList: [], adjustments: [],
-  programs: [], notes: [], messages: [], nudges: [], leadContacts: [],
+  programs: [], notes: [], messages: [], nudges: [], leadContacts: [], goalMeasures: [],
 };
 
 /** What one tab reads, per the contract's *Per-tab reads* table. */
@@ -495,11 +525,14 @@ export async function getClientFilePayload(
       return { ...out, sessions: await clientSessions(clientId, from, to, 'desc') };
     }
     case 'program': {
-      const [programs, sessions] = await Promise.all([
+      // From this week's Monday, so *This week* can say what is already done in it, not only what is left.
+      const monday = (new Date(dayIso(now) + 'T00:00:00+05:30').getUTCDay() + 6) % 7;
+      const [programs, sessions, goalMeasures] = await Promise.all([
         clientPrograms(clientId),
-        clientSessions(clientId, at(0), at(29)),
+        clientSessions(clientId, at(-monday), at(29)),
+        goalMeasureChoices(),
       ]);
-      return { ...out, programs, sessions };
+      return { ...out, programs, sessions, goalMeasures };
     }
     case 'payments': {
       const [history, payments, list] = await Promise.all([
@@ -582,6 +615,22 @@ export const postLeadContact = (
 export const deleteLeadContact = (clientId: string, contactId: string) =>
   call<void>(`/v1/clients/${cid(clientId)}/lead-contacts/${cid(contactId)}`, { method: 'DELETE' });
 
+/**
+ * What a goal may aim at (V54): the assessment catalogue less the health items, which the server refuses as a target.
+ * An empty list on failure: the editor then offers no measures, and the goal itself still saves.
+ */
+const HEALTH_KEYS = new Set(['visceral', 'resting_hr', 'bp']);
+async function goalMeasureChoices(): Promise<ClientFilePayload['goalMeasures']> {
+  try {
+    const c = await get<{ measurements: { key: string; label: string; unit: string; group: string }[] }>('/v1/assessment-catalog');
+    return (c?.measurements ?? [])
+      .filter((m) => !HEALTH_KEYS.has(m.key))
+      .map(({ key, label, unit, group }) => ({ key, label, unit, group }));
+  } catch {
+    return [];
+  }
+}
+
 /* the client's own fields — Clients A6 */
 
 export const patchClient = (
@@ -596,6 +645,10 @@ export const patchClient = (
     leadSourceDetail?: string | null;
     interestedPackId?: string | null;
     nextFollowUpOn?: string | null;
+    /** V54: the goal's why, date and measures; `null` clears each, an empty list clears the measures. */
+    goalWhy?: string | null;
+    goalTargetOn?: string | null;
+    goalTargets?: { key: string; target: number }[] | null;
   },
   version?: string,
 ) =>

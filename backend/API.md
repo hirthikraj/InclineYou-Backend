@@ -2208,11 +2208,23 @@ accepted or paused, or removed after accepting). Until then:
 | --- | --- |
 | A **third delivered session**. Delivered = marked done or its log opened; a demo counts; no-shows, cancellations and bookings do not; a log already open can always be marked or finished. | `POST /v1/sessions/{id}/start`, a walk-in start, `POST /v1/sessions/{id}/done`; the batch `POST /v1/sessions/done` answers that item `skipped` with `reason: CONSENT_REQUIRED` |
 | Health and body data | `POST /v1/assessments`, `PUT /v1/assessments/{id}/entry`, `POST /v1/assessment-schedules` |
-| The personal profile | `PATCH /v1/clients/{id}` setting `goal`, `heightCm` or `activityLevel` (clearing one is allowed) |
+| The personal profile | `PATCH /v1/clients/{id}` setting `goal`, `goalWhy`, `goalTargetOn`, `goalTargets`, `heightCm` or `activityLevel` (clearing one is allowed) |
 | Notes | `POST /v1/clients/{id}/notes`; `PATCH …/notes/{noteId}` changing `body` or sharing (unshare, unpin, delete and restore are allowed) |
 
 Reads are never refused. The progress-report download is painted in the browser, so that lock is the web's. The free
 allowance is `ConsentGate.FREE_SESSIONS = 2`, mirrored as `FREE_SESSIONS` in the web's `lib/clients/setup.ts`.
+
+### The goal's line (V54, 3 Dec 2026)
+
+`PATCH /v1/clients/{id}` takes `goalWhy` (≤ 280), `goalTargetOn` (today or later) and `goalTargets` (≤ 3 `{key,
+target}`, catalogue keys less `visceral`, `resting_hr`, `bp`; each once; each within `AssessmentCatalogue.boundOf`).
+`null` clears each and `[]` clears the measures. They need a goal (sent or stored) — `400 VALIDATION` on `goal`
+otherwise — and clearing `goal` clears them (`trg_client_goal_stamp`, which also stamps `goal_set_on` / `goal_set_by`
+when the wording changes). Consent-locked like `goal`. `GET /v1/clients/{id}` answers `goalDetail` (absent with no
+goal): `why`, `targetOn`, `setOn`, `setBy`, and `measures[]` with `label`, `unit`, `target` and `start` / `now` read
+from completed assessments every request — START the last reading on or before `setOn` (else the first after), NOW the
+newest. Erasure scrubs all five columns (`trg_client_scrub_erased_goal`) and `client_export()` carries four of them.
+`ClientGoalTest` pins it. The web's Plan tab opens on it (`GoalCard`).
 
 ## "I've paid" — the client reports, the trainer confirms (V50, 23 Nov 2026)
 

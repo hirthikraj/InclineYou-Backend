@@ -66,5 +66,12 @@ export default async function Page({
     );
   }
 
-  return <ClientPlan data={result.data} now={result.now} from={parsePlanOrigin(query.from)} />;
+  return (
+    <ClientPlan
+      data={result.data}
+      now={result.now}
+      from={parsePlanOrigin(query.from)}
+      editOnOpen={query.edit === '1'}
+    />
+  );
 }

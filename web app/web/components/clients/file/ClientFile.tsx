@@ -314,7 +314,7 @@ export function ClientFile({
             />
           )}
           {tab === 'program' && (
-            <ProgramTab programs={payload.programs} sessions={payload.sessions} client={client} now={now} />
+            <ProgramTab programs={payload.programs} sessions={payload.sessions} client={client} goalMeasures={payload.goalMeasures} now={now} />
           )}
           {tab === 'payments' && (
             <PaymentsTab
