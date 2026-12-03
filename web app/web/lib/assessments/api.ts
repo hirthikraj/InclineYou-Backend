@@ -365,3 +365,33 @@ export async function getClientGender(clientId: string): Promise<string | null> 
     return null;
   }
 }
+
+/** What the results page needs about the person, and does not get on the assessment: a pronoun and the goal's aims. */
+export interface ClientFacts {
+  /** `client.gender` — the only source of a pronoun. */
+  gender: string | null;
+  /**
+   * V54's measures: which way each aim points. `from` is the goal's starting reading where there is one; a measure
+   * with no reading yet has no direction to judge against, and nothing is painted for it.
+   */
+  goal: { key: string; target: number; from: number | null }[];
+}
+
+/**
+ * The client's own read, for the results page's *her* and its one use of green (*moved the way her goal needs*).
+ * Empty on any failure: the page then says the client's name and paints nothing — it never guesses either.
+ */
+export async function getClientFacts(clientId: string): Promise<ClientFacts> {
+  try {
+    const c = await api<{
+      gender?: string | null;
+      goalDetail?: { measures?: { key: string; target: number; start?: { value: number } | null }[] } | null;
+    }>(`/v1/clients/${encodeURIComponent(clientId)}`);
+    return {
+      gender: c?.gender ?? null,
+      goal: (c?.goalDetail?.measures ?? []).map((m) => ({ key: m.key, target: m.target, from: m.start?.value ?? null })),
+    };
+  } catch {
+    return { gender: null, goal: [] };
+  }
+}

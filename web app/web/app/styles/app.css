@@ -32583,3 +32583,226 @@ button.cfpg__nm:focus-visible{outline:2px solid var(--tx-accent);outline-offset:
   .asmt__acts > .btn--ghost{display:none}
   .asmt__acts .btn{min-height:50px;font-size:15px}
 }
+
+/* ── A CHECK-IN THAT CAME BACK, ON ONE PAGE (3 Dec 2026, from the reference) ─────────────────────────────────────
+   The summary line across the top, then two columns: the measurements table and the picked row's chart on the
+   left, the answers and the review on the right. The one colour is the goal's: a change that went the way the goal
+   needs is green (`is-good`); nothing is ever red. */
+.asmv__tt{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.asmv__tt .tag{font-size:11px}
+.asmv .ph__acts .asmv__more.asmv__more--all{display:inline-flex}
+.asr{display:flex;flex-direction:column;gap:14px}
+.asr__lead.card{padding:14px 16px 14px;border:1px solid var(--tx-line);border-radius:12px;background:var(--tx-surface)}
+.asr__kick{margin:0 0 6px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-3)}
+.asr__say{margin:0;font-size:17px;font-weight:700;line-height:1.35;color:var(--tx-ink);text-wrap:pretty}
+.asr__chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0;list-style:none}
+.asr__chip{padding:4px 10px;border-radius:99px;background:var(--tx-surface-2);font-size:11.5px;font-weight:600;
+  color:var(--tx-ink-2);font-variant-numeric:tabular-nums}
+.asr__chip.is-good{background:var(--tx-accent-soft);color:var(--tx-ok)}
+.asr__cols{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(280px,1fr);gap:14px;align-items:start}
+.asr__main,.asr__side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.asr__card{min-width:0;overflow:hidden}
+.asr__hd.card__hd{flex-direction:column;align-items:flex-start;gap:2px}
+.asr__sub{margin:0;font-size:11.5px;color:var(--tx-ink-3)}
+
+/* Compare with: a two-part switch, a date, and the columns' own count. */
+.asr__cmp{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:0 16px 12px}
+.asr__cmpl{font-size:11.5px;color:var(--tx-ink-2)}
+.asr__seg{display:inline-flex;padding:2px;border:1px solid var(--tx-line);border-radius:9px;background:var(--tx-surface-2)}
+.asr__seg button{min-height:28px;padding:0 12px;border:0;border-radius:7px;background:none;font:inherit;font-size:12px;
+  font-weight:600;color:var(--tx-ink-2);cursor:pointer}
+.asr__seg button[aria-pressed="true"]{background:var(--tx-surface);color:var(--tx-ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.asr__seg button:focus-visible{outline:2px solid var(--tx-focus);outline-offset:1px}
+.asr__pick.ctl{width:auto;min-height:32px;padding:0 28px 0 10px;font-size:12px}
+
+/* The table. The check-in being read is the lit column; the row being charted carries an accent edge. */
+.asr__tblw{overflow-x:auto;border-top:1px solid var(--tx-line)}
+.asr__tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.asr__tbl th,.asr__tbl td{padding:9px 12px;border-bottom:1px solid var(--tx-line);vertical-align:middle}
+.asr__tbl thead th{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--tx-ink-3);
+  background:var(--tx-surface);vertical-align:bottom}
+.asr__mh{text-align:left;padding-left:16px}
+.asr__vh{text-align:right;white-space:nowrap}
+.asr__vd{display:block;font-size:11px;letter-spacing:0;text-transform:none;font-weight:600;color:var(--tx-ink-2)}
+.asr__vr{display:block}
+.asr__sh{text-align:right;width:72px}
+.asr__tbl .is-this{background:var(--tx-accent-soft)}
+.asr__vh.is-this .asr__vd{color:var(--tx-ink);font-weight:700}
+.asr__tbl tbody tr{cursor:pointer}
+.asr__tbl tbody tr:hover > *{background-image:linear-gradient(rgba(0,0,0,.018),rgba(0,0,0,.018))}
+.asr__m{text-align:left;padding-left:16px;font-weight:400;position:relative;min-width:150px}
+.asr__mb{display:block;padding:0;border:0;background:none;font:inherit;font-size:12.5px;font-weight:700;color:var(--tx-ink);
+  text-align:left;cursor:pointer}
+.asr__mb:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px;border-radius:3px}
+.asr__mg{display:block;margin-top:1px;font-size:10.5px;color:var(--tx-ink-3)}
+.asr__tbl tr.is-sel > th:first-child{box-shadow:inset 3px 0 0 var(--tx-ok)}
+.asr__tbl tr.is-sel > *{background-color:color-mix(in srgb,var(--tx-accent-soft) 55%,transparent)}
+.asr__tbl tr.is-sel > .is-this{background-color:var(--tx-accent-soft)}
+.asr__v{text-align:right;white-space:nowrap}
+.asr__n{display:block;font-family:var(--tx-mono);font-size:12.5px;color:var(--tx-ink-2)}
+.asr__v.is-this .asr__n{font-weight:700;color:var(--tx-ink)}
+.asr__n i{font-style:normal}
+.asr__d{display:block;margin-top:1px;font-size:10.5px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.asr__d.is-good{color:var(--tx-ok);font-weight:600}
+.asr__nm{font-family:var(--tx-mono);font-size:11.5px;color:var(--tx-ink-3)}
+.asr__s{text-align:right;color:var(--tx-ink-2)}
+.asr__spark{display:inline-block;vertical-align:middle}
+
+/* A 0 that may have been a skip: amber, never red — it is a question, not a fault. */
+.asr__zero{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;
+  background:var(--tx-warn-soft);border-bottom:1px solid var(--tx-line)}
+.asr__zero p{margin:0;font-size:12px;line-height:1.45;color:var(--tx-ink-2)}
+.asr__zero b{color:var(--tx-warn)}
+.asr__foot{margin:0;padding:10px 16px 14px;font-size:11.5px;line-height:1.5;color:var(--tx-ink-3)}
+
+/* The chart of the picked row. */
+.asr__chart .card__hd{gap:8px;justify-content:flex-start}
+.asr__chsub{font-size:11.5px;color:var(--tx-ink-3)}
+.asr__chg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(170px,1fr);gap:18px;align-items:start}
+.asr__plot svg{display:block;width:100%;height:auto;overflow:visible}
+.asr__grid{stroke:var(--tx-line);stroke-width:1}
+.asr__line{stroke:var(--tx-ok);stroke-width:1.6}
+.asr__pt{fill:var(--tx-surface);stroke:var(--tx-ok);stroke-width:1.5}
+.asr__pt.is-this{fill:var(--tx-accent);stroke:var(--tx-ok)}
+.asr__xl{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:10.5px;color:var(--tx-ink-3);
+  font-variant-numeric:tabular-nums}
+.asr__xl b{color:var(--tx-ink);font-weight:700}
+.asr__facts{margin:0;display:flex;flex-direction:column}
+.asr__facts > div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--tx-line)}
+.asr__facts > div:last-child{border-bottom:0}
+.asr__facts dt{font-size:11.5px;color:var(--tx-ink-2)}
+.asr__facts dd{margin:0;font-size:12px;font-weight:700;color:var(--tx-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.asr__facts dd.is-good{color:var(--tx-ok)}
+
+/* Her answers: the question small and grey, the answer in bold under it. */
+.asr__ans{margin:0;padding:0;list-style:none}
+.asr__ans li{padding:10px 16px;border-top:1px solid var(--tx-line)}
+.asr__q{margin:0 0 4px;font-size:11.5px;color:var(--tx-ink-3);line-height:1.4}
+.asr__a{margin:0;font-size:13px;font-weight:700;color:var(--tx-ink)}
+.asr__a.asr__nm{font-weight:400}
+.asr__rate{display:flex;align-items:center;gap:10px}
+.asr__rate i{font-style:normal;font-weight:400;font-size:11px;color:var(--tx-ink-3)}
+.asr__dots{display:inline-flex;gap:2px}
+.asr__dots b{width:9px;height:5px;border-radius:1.5px;background:var(--tx-surface-2)}
+.asr__dots b.on{background:var(--tx-ok)}
+
+/* Your review. */
+.asr__rv{display:flex;flex-direction:column;gap:10px}
+.asr__opt{font-weight:400;color:var(--tx-ink-3);font-size:11.5px;margin:0}
+.asr__sugg{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:0;padding:0;list-style:none}
+.asr__sugg button{min-height:26px;padding:0 10px;border:1px solid var(--tx-line-strong);border-radius:99px;background:var(--tx-surface);
+  font:inherit;font-size:11.5px;color:var(--tx-ink-2);cursor:pointer}
+.asr__sugg button:hover{border-color:var(--tx-ink-3);color:var(--tx-ink)}
+.asr__sugg button:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+.asr__mark{width:100%;justify-content:center}
+.asr__done{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.asr__done p{margin:0;font-size:13px;color:var(--tx-ink-2)}
+@media (max-width:1100px){
+  .asr__cols{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:620px){
+  .asr__chg{grid-template-columns:minmax(0,1fr)}
+}
+/* No rule between the table card's head and its Compare row: they read as one block (owner's call, 3 Dec 2026). */
+.asr__hd.card__hd{border-bottom:0;padding-bottom:8px}
+/* The table's columns hold still when the comparison changes: fixed layout, the name a set share, the line a set
+   width, every check-in an equal part of the rest. Wide only when "Show all" adds columns, and then it scrolls. */
+.asr__tbl{table-layout:fixed;min-width:560px}
+.asr__cm{width:30%}
+.asr__cs{width:84px}
+.asr__vh,.asr__v{overflow:hidden;text-overflow:ellipsis}
+.asr__m{min-width:0}
+
+/* ── A CHECK-IN THAT CAME BACK, ON A PHONE (3 Dec 2026, from the reference) ──────────────────────────────────────
+   A sheet: back · name and tag · who, when and which · ⋯ (every desk verb). The summary card, then the measurements
+   as one card per measure with a tile per check-in — the picked card opens with its line and four facts — the
+   zero prompt, the answers and the review, and *Mark as reviewed* pinned at the foot. */
+.asmv__mh,.asmv__mdel,.asr__phone,.asr__pfoot{display:none}
+@media (max-width:620px){
+  .app:has(.asmv--done) .tabs,.app:has(.asmv--done) .top{display:none}
+  .app:has(.asmv--done),
+  .app.app--pane:has(.asmv--done),
+  .app.app.app--rail-min.app--pane:has(.asmv--done){grid-template-rows:0 minmax(0,1fr) 0}
+  .asmv--done .ph--asmv{display:none}
+  .asmv--done .asr__desk{display:none}
+
+  .asmv__mh{display:flex;align-items:center;gap:6px;padding:8px 6px 8px 4px;flex:0 0 auto;
+    background:var(--tx-surface);border-bottom:1px solid var(--tx-line)}
+  .asmv__mback{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--tx-ink);flex:0 0 auto}
+  .asmv__mback:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+  .asmv__mt{min-width:0;flex:1}
+  .asmv__mtt{display:flex;align-items:center;gap:8px;margin:0;min-width:0}
+  .asmv__mtt > span:first-child{font-size:17px;font-weight:700;color:var(--tx-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .asmv__mtt .tag{flex:0 0 auto;font-size:10.5px}
+  .asmv__mts{margin:1px 0 0;font-size:12px;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .asmv__mmore{flex:0 0 44px}
+  .asmv__mdel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:var(--tx-surface);
+    border-bottom:1px solid var(--tx-line)}
+  .asmv__mdel p{margin:0;flex:1 0 100%;font-size:13px;color:var(--tx-ink-2)}
+
+  .asmv--done .asmv__body{padding:12px 12px 0}
+  .asr{gap:12px}
+  .asr__lead.card{padding:14px 16px;border-radius:14px}
+  .asr__say{font-size:19px;line-height:1.3}
+  .asr__chips{flex-direction:column;align-items:flex-start}
+  .asr__chip{font-size:12.5px;padding:5px 12px}
+  .asr__cols{gap:12px}
+  .asr__main,.asr__side{gap:12px}
+
+  .asr__phone{display:flex;flex-direction:column;gap:10px}
+  .asr__ph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 4px 0}
+  .asr__pht{margin:0;font-size:17px;font-weight:700;color:var(--tx-ink)}
+  .asr__phn{font-size:12px;color:var(--tx-ink-3)}
+  .asr__pcmp{display:flex;gap:8px}
+  .asr__seg--ph{flex:1}
+  .asr__seg--ph button{flex:1;min-height:40px;font-size:13px}
+  .asr__pcmp .asr__pick.ctl{flex:0 0 auto;min-height:46px;font-size:13px;max-width:110px}
+  .asr__pnote{margin:0;padding:0 4px;font-size:11.5px;line-height:1.5;color:var(--tx-ink-3)}
+  .asr__mcards{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+  .asr__mc{border:1px solid var(--tx-line);border-radius:14px;background:var(--tx-surface);overflow:hidden}
+  .asr__mc.is-sel{border-color:var(--tx-ok);box-shadow:inset 0 0 0 1px var(--tx-ok)}
+  .asr__mch{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;width:100%;padding:12px 14px 8px;
+    border:0;background:none;font:inherit;text-align:left;color:inherit;cursor:pointer}
+  .asr__mch:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px;border-radius:14px}
+  .asr__mcn{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .asr__mcn b{font-size:15px;font-weight:700;color:var(--tx-ink)}
+  .asr__mcn span{font-size:11.5px;color:var(--tx-ink-3)}
+  .asr__mch .asr__spark{color:var(--tx-ok);margin-top:4px}
+  .asr__tiles{display:grid;gap:6px;padding:0 14px 12px}
+  .asr__tile{display:flex;flex-direction:column;gap:2px;min-width:0;padding:7px 9px;border-radius:9px;background:var(--tx-surface-2)}
+  .asr__tile.is-this{background:var(--tx-accent-soft)}
+  .asr__tk{font-size:10.5px;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .asr__tile.is-this .asr__tk{color:var(--tx-ok);font-weight:600}
+  .asr__tile .asr__n{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .asr__tile .asr__nm{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .asr__tile .asr__d{margin:0}
+  .asr__mcchart{padding:12px 14px 14px;border-top:1px solid var(--tx-line);
+    background:color-mix(in srgb,var(--tx-accent-soft) 40%,var(--tx-surface))}
+  .asr__mcchart .asr__chg{grid-template-columns:minmax(0,1fr);gap:12px}
+  .asr__mcchart .asr__facts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .asr__mcchart .asr__facts > div{flex-direction:column;gap:2px;padding:8px 10px;border:0;border-radius:9px;background:var(--tx-surface)}
+  .asr__mcchart .asr__facts dd{white-space:normal}
+  .asr__pzero{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--tx-warn) 30%,transparent);
+    border-radius:14px;background:var(--tx-warn-soft)}
+  .asr__pzero p{margin:0;font-size:13px;line-height:1.45;color:var(--tx-ink-2)}
+  .asr__pzero b{color:var(--tx-warn)}
+  .asr__pzero .btn{width:100%;justify-content:center;min-height:44px}
+
+  .asr__ans li{padding:12px 16px}
+  .asr__q{font-size:12.5px}
+  .asr__a{font-size:15px}
+  .asr__dots{flex:1;gap:3px}
+  .asr__dots b{flex:1;height:7px}
+  .asr__rv .asr__mark{display:none}
+  .asr__sugg{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  .asr__sugg li{flex:0 0 auto}
+  .asr__sugg button{min-height:34px;font-size:12.5px}
+
+  .asr__pfoot{display:block;position:sticky;bottom:0;z-index:2;margin:0 -12px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    background:var(--tx-surface);border-top:1px solid var(--tx-line)}
+  .asr__pfoot .btn{width:100%;justify-content:center;min-height:52px;font-size:16px}
+}
+/* The phone's date picker stays one line whatever it holds. */
+@media (max-width:620px){
+  .asr__pcmp .asr__pick.ctl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:108px;max-width:108px;line-height:1.2}
+}

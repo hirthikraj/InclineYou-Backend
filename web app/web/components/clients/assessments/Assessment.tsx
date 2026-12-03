@@ -2,9 +2,11 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 
 import { deleteAssessment, markReviewed, moveAssessment, sendAssessment } from '@/lib/assessments/actions';
-import { assessmentHref, assessmentTabs, type AssessmentTab } from '@/lib/assessments/address';
+import { assessmentHref, type AssessmentTab } from '@/lib/assessments/address';
+import { instantLabel } from '@/lib/assessments/day';
 import {
   answerText,
   answered,
@@ -16,7 +18,6 @@ import {
 import { STATUS_LABEL, STATUS_TONE, assessmentTag } from '@/lib/assessments/vocab';
 import { Calendar, Warn } from '@/components/shell/Icons';
 import { TopBar } from '@/components/shell/TopBar';
-import { PageTabs } from '@/components/shell/PageTabs';
 import { Avatar } from '@/web-components/ui/Avatar';
 import { Button } from '@/web-components/ui/Button';
 import { Card, CardBody, CardHead } from '@/web-components/ui/Card';
@@ -33,7 +34,8 @@ import { TextField } from '@/web-components/ui/Field';
 import { CompareSelect } from './CompareSelect';
 import { ReadingBar, type Track } from './ReadingBar';
 import { DateField } from '@/web-components/ui/DateField';
-import { MeasurePanel } from './MeasurePanel';
+import { Results } from './Results';
+import type { ClientFacts } from '@/lib/assessments/api';
 import { assessmentPdfBlob, assessmentPdfFilename, hasAssessmentPdf } from '@/lib/assessments/assessment-pdf';
 import { saveBlob } from '@/lib/reports/share';
 
@@ -92,8 +94,11 @@ export function Assessment({
   compareId,
   within = null,
   trainerName = null,
+  facts = { gender: null, goal: [] },
 }: {
   data: AssessmentDetailWire;
+  /** The client's gender and goal aims, read on the server — the results page's pronoun and its one green. */
+  facts?: ClientFacts;
   /** For the client PDF's "Coached by" line; null leaves it out. */
   trainerName?: string | null;
   tab: AssessmentTab;
@@ -172,6 +177,26 @@ export function Assessment({
     saveBlob(blob, assessmentPdfFilename(data));
   };
 
+  /* SHARE WITH THE CLIENT: the same one-page PDF, handed to the phone's or the browser's own share sheet where there
+     is one, and saved as a file where there is not. Nothing is sent from here — the trainer picks where it goes. */
+  const sharePdf = async () => {
+    setPdf('working');
+    setError(null);
+    const blob = await assessmentPdfBlob({ data, trainerName });
+    setPdf('idle');
+    if (!blob) { setError('This browser could not make the PDF. Try again.'); return; }
+    const file = new File([blob], assessmentPdfFilename(data), { type: 'application/pdf' });
+    if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: data.name });
+      } catch (e) {
+        if (!(e instanceof DOMException && e.name === 'AbortError')) saveBlob(blob, file.name);
+      }
+      return;
+    }
+    saveBlob(blob, file.name);
+  };
+
   /** The list this came from — the file's own tab inside a file, the book-wide list otherwise. */
   const back = within ? `/clients/${within}/assessments` : '/clients/assessments';
 
@@ -232,6 +257,33 @@ export function Assessment({
     { key: 'delete', label: 'Delete', danger: true, onSelect: () => setConfirmDelete(true) },
   ];
 
+  /* The housekeeping of a check-in that came back, behind ⋯ on every width: the PDF, the reviewed mark, Delete. */
+  const doneItems: RowMenuItem[] = [
+    ...(hasAssessmentPdf(data)
+      ? [{ key: 'pdf', label: 'Download the PDF', onSelect: () => void downloadPdf() }]
+      : []),
+    ...(reviewed ? [{ key: 'unreview', label: 'Mark as not reviewed', onSelect: () => review(false) }] : []),
+    { separator: true as const, key: 'sep' },
+    { key: 'delete', label: 'Delete', danger: true, onSelect: () => setConfirmDelete(true) },
+  ];
+
+  const phoneItems: RowMenuItem[] = [
+    { key: 'correct', label: 'Correct readings', href: `/clients/assessments/${data.id}/take` },
+    ...(hasAssessmentPdf(data)
+      ? [{ key: 'share', label: `Share with ${client ? client.name.split(' ')[0] : 'the client'}`, onSelect: () => void sharePdf() }]
+      : []),
+    ...doneItems,
+  ];
+
+  /* *2nd of her 3 check-ins* — this one's place among every check-in the client has had back. */
+  const order = [...data.returned].sort((a, b) => a.at - b.at);
+  const place = order.findIndex((r) => r.id === data.id);
+  const pos = facts.gender === 'female' ? 'her' : facts.gender === 'male' ? 'his' : null;
+  const nth =
+    place >= 0 && order.length > 1
+      ? `${ordinalOf(place + 1)} of ${pos ?? (client ? `${client.name.split(' ')[0]}’s` : 'the client’s')} ${order.length} check-ins`
+      : null;
+
   return (
     <>
       {/* THE PHONE'S WAY OUT, and it is the door the trainer came in by.
@@ -254,7 +306,44 @@ export function Assessment({
         <TopBar crumb="Clients · Assessments" title="Assessments" titleHref="/clients/assessments" />
       )}
 
-      <main className="main body--flush asmv" id="main-content">
+      <main className={done ? 'main body--flush asmv asmv--done' : 'main body--flush asmv'} id="main-content">
+        {/* THE PHONE'S HEADER FOR A CHECK-IN THAT CAME BACK: back · the name with its tag · who and when · ⋯, and the
+            shell's own bars put away under 620px (`app.css`) so the page reads like the sheet it is. Every verb the
+            desk shows as a button is in the ⋯. */}
+        {done && (
+          <header className="asmv__mh">
+            <Link className="asmv__mback" href={back} aria-label={within && client ? `Back to ${client.name}` : 'Back to assessments'}>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
+            </Link>
+            <div className="asmv__mt">
+              <p className="asmv__mtt">
+                <span>{data.name}</span>
+                <Tag tone={assessmentTag(data.state, data.sentAt, data.reviewedAt).tone}>
+                  {assessmentTag(data.state, data.sentAt, data.reviewedAt).label}
+                </Tag>
+              </p>
+              <p className="asmv__mts">
+                {client?.name}
+                {data.completedAt ? ` · answered ${instantLabel(data.completedAt)}` : ''}
+                {place >= 0 && order.length > 1 ? ` · ${ordinalOf(place + 1)} of ${order.length}` : ''}
+              </p>
+            </div>
+            <RowMenu label={data.name} menuLabel="More for this check-in" className="asmv__mmore" items={phoneItems} />
+          </header>
+        )}
+        {done && confirmDelete && (
+          <div className="asmv__mdel" role="alert">
+            <p>Delete this check-in and its readings for good?</p>
+            <Button variant="danger" disabled={busy} onClick={remove}>
+              Delete for good
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setConfirmDelete(false)}>
+              Keep it
+            </Button>
+          </div>
+        )}
         <PageHeader
           className="ph--asmv"
           crumbs={
@@ -294,8 +383,33 @@ export function Assessment({
               }
             />
           }
-          title={data.name}
+          title={
+            done ? (
+              <span className="asmv__tt">
+                {data.name}
+                <Tag tone={assessmentTag(data.state, data.sentAt, data.reviewedAt).tone}>
+                  {assessmentTag(data.state, data.sentAt, data.reviewedAt).label}
+                </Tag>
+              </span>
+            ) : (
+              data.name
+            )
+          }
           sub={
+            done ? (
+              <span className="asmv__who">
+                {client && <Avatar name={client.name} id={client.id} size="sm" />}
+                {client && (
+                  <InlineLink href={`/clients/${client.id}`} className="asmv__name">
+                    {client.name}
+                  </InlineLink>
+                )}
+                <span className="asmv__when">
+                  · answered {data.completedAt ? instantLabel(data.completedAt) : DATE.format(when)}
+                  {nth && <> · {nth}</>}
+                </span>
+              </span>
+            ) : (
             <span className="asmv__who">
               {client && <Avatar name={client.name} id={client.id} size="sm" />}
               {client && (
@@ -326,8 +440,38 @@ export function Assessment({
               )}
               </span>
             </span>
+            )
           }
           actions={
+            done ? (
+              confirmDelete ? (
+                <>
+                  <Button variant="danger" disabled={busy} onClick={remove}>
+                    Delete for good
+                  </Button>
+                  <Button variant="ghost" disabled={busy} onClick={() => setConfirmDelete(false)}>
+                    Keep it
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="secondary" href={`/clients/assessments/${data.id}/take`}>
+                    Correct readings
+                  </Button>
+                  {hasAssessmentPdf(data) && (
+                    <Button variant="secondary" disabled={busy || pdf === 'working'} onClick={() => void sharePdf()}>
+                      {pdf === 'working' ? 'Making the PDF…' : `Share with ${client ? client.name.split(' ')[0] : 'the client'}`}
+                    </Button>
+                  )}
+                  <RowMenu
+                    label={data.name}
+                    menuLabel="More for this check-in"
+                    className="asmv__more asmv__more--all"
+                    items={doneItems}
+                  />
+                </>
+              )
+            ) : (
             <>
               {/* THE VERBS THIS SCREEN OWNS. An assessment is the trainer's to
                   take in the session, or the client's to take on their own once
@@ -404,21 +548,9 @@ export function Assessment({
                 </>
               )}
             </>
+            )
           }
         >
-          {hasTapes && (
-            <PageTabs
-              label="This check-in"
-              current={current}
-              tabs={assessmentTabs(
-                data.id,
-                current,
-                { measurements: data.readings.length },
-                compareId,
-                within,
-              )}
-            />
-          )}
         </PageHeader>
 
         <div className="asmv__body">
@@ -436,13 +568,8 @@ export function Assessment({
               </Button>
             </div>
           )}
-          {current === 'measurements' ? (
-            <MeasurePanel
-              data={data}
-              compareId={compareId}
-              compare={compare}
-              onCompare={setCompare}
-            />
+          {done ? (
+            <Results data={data} facts={facts} compareId={compareId} onCompare={setCompare} />
           ) : (
             <Summary
               data={data}
@@ -890,6 +1017,12 @@ function NotBack({ data }: { data: AssessmentDetailWire }) {
       )}
     </div>
   );
+}
+
+function ordinalOf(n: number): string {
+  const t = n % 100;
+  if (t >= 11 && t <= 13) return `${n}th`;
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 }
 
 /** Today moved by `months`, as YYYY-MM-DD on this device's calendar. */

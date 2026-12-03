@@ -1,6 +1,7 @@
 import { Assessment } from '@/components/clients/assessments/Assessment';
 import { Unavailable } from '@/components/today/Unavailable';
 import { parseAssessmentTab, parseCompare } from '@/lib/assessments/address';
+import { getClientFacts } from '@/lib/assessments/api';
 import { requireAssessment } from '@/lib/assessments/guard';
 
 export const metadata = { title: 'Assessment · Clients · InclineYou' };
@@ -42,8 +43,11 @@ export default async function Page(props: {
     );
   }
 
+  const facts = result.data.clientId ? await getClientFacts(result.data.clientId) : { gender: null, goal: [] };
+
   return (
     <Assessment
+      facts={facts}
       data={result.data}
       trainerName={result.trainerName}
       tab={parseAssessmentTab(params.tab)}
