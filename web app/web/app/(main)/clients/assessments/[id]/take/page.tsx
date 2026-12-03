@@ -1,5 +1,7 @@
 import { Take } from '@/components/clients/assessments/Take';
 import { Unavailable } from '@/components/today/Unavailable';
+import { getClientGender } from '@/lib/assessments/api';
+import { todayIst } from '@/lib/assessments/day';
 import { requireAssessment } from '@/lib/assessments/guard';
 
 export const metadata = { title: 'Take an assessment · Clients · InclineYou' };
@@ -29,5 +31,7 @@ export default async function Page(props: {
     );
   }
   const from = typeof params.from === 'string' && params.from ? params.from : null;
-  return <Take data={result.data} from={from} />;
+  const gender = result.data.clientId ? await getClientGender(result.data.clientId) : null;
+  /* Today on India's calendar, worked out once on the server so *was due 23 Nov* prints the same on both renders. */
+  return <Take data={result.data} from={from} gender={gender} today={todayIst()} />;
 }

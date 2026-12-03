@@ -21,22 +21,21 @@ import {
 } from '@/lib/assessments/vocab';
 import { Button } from '@/web-components/ui/Button';
 import { Chip } from '@/web-components/ui/Chip';
-import { Fold } from '@/web-components/ui/Fold';
+import { Checkbox } from '@/web-components/ui/Checkbox';
 import { ListRow } from '@/web-components/ui/ListRow';
 import { MarkupField } from '@/web-components/ui/MarkupField';
 import { Message } from '@/web-components/ui/Message';
 import { Modal, ModalHost } from '@/web-components/ui/Modal';
 import { Select } from '@/web-components/ui/Select';
-import { Switch, SwitchRow } from '@/web-components/ui/Switch';
+import { SwitchRow } from '@/web-components/ui/Switch';
+import { Segment, SegmentButton } from '@/web-components/ui/Segment';
 import { TextField } from '@/web-components/ui/Field';
 import { useDismiss } from '@/lib/ui/dismiss';
 import { usePhone } from '@/lib/ui/phone';
-import { ChoiceList } from '@/web-components/ui/ChoiceList';
 import { ScreenSheet } from '@/web-components/ui/ScreenSheet';
-import { SearchField } from '@/web-components/ui/SearchField';
-import { Bin, Checklist, Plus } from './Icons';
+import { Bin, Plus, Trend } from './Icons';
 import { QuestionBody, QuestionBuilder } from '@/components/assessments/QuestionBuilder';
-import { Chevron, ChevronDown, ChevronUp, Ruler } from '@/components/shell/Icons';
+import { Chevron, ChevronDown, ChevronUp } from '@/components/shell/Icons';
 
 /**
  * THE ASSESSMENT EDITOR — one dialog, the whole blueprint, one save.
@@ -89,17 +88,15 @@ import { Chevron, ChevronDown, ChevronUp, Ruler } from '@/components/shell/Icons
 /** Which screen the phone editor is showing. The desk ignores it. */
 type Screen =
   | { kind: 'summary' }
-  | { kind: 'measurements' }
-  | { kind: 'questions' }
-  | { kind: 'add' }
-  | { kind: 'question'; id: string };
+  | { kind: 'review' }
+  | { kind: 'question'; id: string; from: 'summary' | 'review' };
 
-/** What each answer type looks like to the client — the *Add a question* screen's second line. */
-const KIND_EXAMPLE: Record<AnswerKind, string> = {
-  yesno: 'Did anything hurt this week?',
-  rating: 'How was your energy, out of 10?',
-  text: 'Answered in their own words',
-  choice: 'They pick from answers you write',
+/** What each answer type asks of the client — the line under *Write your own*'s four types. */
+const KIND_HINT: Record<AnswerKind, string> = {
+  yesno: 'Answered yes or no.',
+  rating: 'Answered on a scale of 1 to 10. You can change the scale after adding it.',
+  text: 'Answered in their own words.',
+  choice: 'They pick from answers you write. You’ll write the answers next.',
 };
 
 export function TemplateEditor({
@@ -137,13 +134,14 @@ export function TemplateEditor({
      the assessment with a tape in hand, so the tapes are the substance and the questions the addendum. It
      opened a new template on a bank of eleven questions and *Add them all*, which is the wrong first
      thing to be offered. */
-  const [open, setOpen] = useState<'measurements' | 'questions' | null>('measurements');
+  const [tab, setTab] = useState<'measurements' | 'questions'>('measurements');
   const [dirty, setDirty] = useState(false);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, startSave] = useTransition();
 
   const touch = () => setDirty(true);
+  const named = name.trim() !== '';
 
   const phone = usePhone();
   /* The phone sheet slides out before it unmounts (`useDismiss`); on a desk there is
@@ -152,15 +150,12 @@ export function TemplateEditor({
   const [screen, setScreen] = useState<Screen>({ kind: 'summary' });
   const [dir, setDir] = useState<'forward' | 'back' | null>(null);
   const [showDesc, setShowDesc] = useState(Boolean(template?.description));
-  const [mQuery, setMQuery] = useState('');
   const [starterId, setStarterId] = useState('');
 
   const go = (next: Screen) => { setDir('forward'); setScreen(next); };
   const back = () => {
     setDir('back');
-    setScreen(
-      screen.kind === 'question' || screen.kind === 'add' ? { kind: 'questions' } : { kind: 'summary' },
-    );
+    setScreen(screen.kind === 'question' && screen.from === 'review' ? { kind: 'review' } : { kind: 'summary' });
   };
 
   /* START FROM ONE OF YOUR OWN. Most new templates are an existing one with a
@@ -281,123 +276,128 @@ export function TemplateEditor({
           setQuestions={(q) => { setQuestions(q); touch(); }}
           groups={groups}
           byKey={byKey}
-          bank={bank}
-          mQuery={mQuery}
-          setMQuery={setMQuery}
+          library={catalog?.questions ?? []}
+          tab={tab}
+          setTab={setTab}
           closing={closing}
           sheetRef={sheetRef}
         />
       ) : (
       <Modal
         sheet
-        title={template ? 'Edit template' : 'New template'}
-        width={640}
-        className="asm-ed"
+        title={template ? 'Edit template' : 'New assessment template'}
+        sub="Pick what to measure and what to ask. You can reuse it for any client."
+        width={960}
+        className="asm-ed asm-ed2"
         foot={
           <>
+            {/* WHY CREATE IS GREYED, said where the button is — a disabled button that does not say why is a
+                puzzle. The server still refuses a blank name; this only says it first. */}
+            <span className="asm-ed2__hint">
+              {named ? asksLine(measurements.keys.length, questions.items.length) : `Give it a name to ${template ? 'save' : 'create'} it.`}
+            </span>
             <Button variant="ghost" onClick={close} disabled={saving}>Cancel</Button>
-            <Button variant="primary" onClick={save} disabled={saving}>
-              {saving ? 'Saving…' : template ? 'Update' : 'Create'}
+            <Button variant="primary" onClick={save} disabled={saving || !named}>
+              {saving ? 'Saving…' : template ? 'Save changes' : 'Create template'}
             </Button>
           </>
         }
       >
-        {/* `alert`, so a refusal is announced: it sits at the top of a body that scrolls while Create is pinned
-            at the foot, so a trainer pressing Create from the bottom neither saw nor heard the failure. */}
+        {/* `alert`, so a refusal is announced: Create is pinned at the foot, below a body that scrolls. */}
         {error && <Message tone="err" alert>{error}</Message>}
 
-        {startField && <div className="asm-ed__start">{startField}</div>}
+        <div className="asm-ed2__grid">
+          <div className="asm-ed2__main">
+            <div className={startField ? 'asm-ed2__top' : undefined}>
+              <TextField
+                id="asm-name"
+                label="Name"
+                value={name}
+                maxLength={120}
+                placeholder="e.g. Month 3 review"
+                onChange={(e) => { setName(e.target.value); touch(); }}
+              />
+              {startField}
+            </div>
 
-        <TextField
-          id="asm-name"
-          label="Template name"
-          value={name}
-          maxLength={120}
-          placeholder="e.g. Month 3 review"
-          onChange={(e) => { setName(e.target.value); touch(); }}
-        />
-
-        {/* `MarkupField`, and its other half is `Markup` — a field edited with
-            the markers and printed as a bare string anywhere shows the
-            asterisks to whoever reads it, and on this field that reader is the
-            CLIENT. The two ship together; see `ui/Markup.tsx`. */}
-        <MarkupField
-          label="Description"
-          /* Drawn, where this component's default is to hide it — see the prop.
-             The field above this one carries a visible label and a form where
-             one of two fields is labelled reads as half-written. */
-          hideLabel={false}
-          value={description}
-          onChange={(v) => { setDescription(v); touch(); }}
-          placeholder="What this template is for, and anything to remember when you take it."
-          className="mt3"
-        />
-
-        {/* THE CLIENT'S SIDE OF THE FORM, one switch. It says what changes — where it shows up and what stays — because a
-            switch that moves a form into somebody else's portal is the one control here a trainer should not have to guess at. */}
-        <SwitchRow
-          className="mt3"
-          checked={clientCanStart}
-          onChange={(on) => { setClientCanStart(on); touch(); }}
-          title="Clients can start this themselves"
-          example="It shows under Start a new one in their portal. Turning it off hides it; ones already started stay."
-        />
-
-        <p className="sh__l" style={{ margin: '18px 0 10px' }}>Assessment content</p>
-
-        <Fold
-          icon={<Ruler size={15} />}
-          title="Measurements"
-          /* THE COUNT STAYS WHEN THE BLOCK IS OFF, and this read
-             `measurements.on ? … : null` until it was driven: the head went
-             blank the moment the switch was thrown, which is the opposite of
-             what both `Fold` and `AssessmentTemplateRow` argue for. A block
-             switched off still HOLDS its contents — proved over the wire — so
-             the head has to go on saying so, or a trainer who changes their
-             mind believes they have lost them. */
-          count={measurements.keys.length}
-          sub="Measurements to collect"
-          open={open === 'measurements'}
-          onOpenChange={(next) => setOpen(next ? 'measurements' : null)}
-          off={!measurements.on}
-          control={
-            <Switch
-              checked={measurements.on}
-              label="Collect measurements"
-              onChange={(on) => { setMeasurements({ ...measurements, on }); touch(); }}
+            {/* THE CLIENT READS THIS. The reference calls it *Note to yourself*, but the portal prints a template's
+                description under its name where a client starts it, so the label says who sees it. `MarkupField`
+                because the reader is the client — `ui/Markup.tsx`. */}
+            <MarkupField
+              label="Description (optional · your clients see it)"
+              hideLabel={false}
+              value={description}
+              onChange={(v) => { setDescription(v); touch(); }}
+              placeholder="What it’s for, and anything to remember when you take it."
+              className="mt3"
             />
-          }
-        >
-          <MeasurementPicker
-            groups={groups}
+
+            <SwitchRow
+              className="mt3 asm-ed2__sw"
+              checked={clientCanStart}
+              onChange={(on) => { setClientCanStart(on); touch(); }}
+              title="Clients can fill this in themselves"
+              example="It appears in their portal to start any time. Good for weekly check-ins. Turning it off hides it; ones already started stay."
+            />
+
+            <div className="asm-ed2__tabs">
+              <Segment label="What it asks for" mode="single">
+                <SegmentButton mode="single" pressed={tab === 'measurements'} onClick={() => setTab('measurements')} count={measurements.keys.length}>
+                  Measurements
+                </SegmentButton>
+                <SegmentButton mode="single" pressed={tab === 'questions'} onClick={() => setTab('questions')} count={questions.items.length}>
+                  Questions
+                </SegmentButton>
+              </Segment>
+            </div>
+
+            {tab === 'measurements' ? (
+              <>
+                {/* A BLOCK SWITCHED OFF STILL HOLDS ITS PICKS (`Fold`'s old rule), so it says so and offers them back. */}
+                {!measurements.on && measurements.keys.length > 0 && (
+                  <SwitchRow
+                    className="asm-ed2__off"
+                    checked={false}
+                    onChange={(on) => { setMeasurements({ ...measurements, on }); touch(); }}
+                    title="Collect measurements"
+                    example={`Switched off. The ${measurements.keys.length} picked are kept and come back when it is on.`}
+                  />
+                )}
+                <MeasureList
+                  groups={groups}
+                  keys={measurements.keys}
+                  onChange={(keys) => { setMeasurements({ on: keys.length > 0 ? true : measurements.on, keys }); touch(); }}
+                />
+              </>
+            ) : (
+              <>
+                {!questions.on && questions.items.length > 0 && (
+                  <SwitchRow
+                    className="asm-ed2__off"
+                    checked={false}
+                    onChange={(on) => { setQuestions({ ...questions, on }); touch(); }}
+                    title="Ask questions"
+                    example={`Switched off. The ${questions.items.length} written are kept and come back when it is on.`}
+                  />
+                )}
+                <QuestionBuilder
+                  items={questions.items}
+                  bank={bank}
+                  onChange={(items) => { setQuestions({ on: items.length > 0 ? true : questions.on, items }); touch(); }}
+                />
+              </>
+            )}
+          </div>
+
+          <AsksFor
             byKey={byKey}
-            keys={measurements.keys}
-            onChange={(keys) => { setMeasurements({ ...measurements, keys }); touch(); }}
+            measurements={measurements}
+            questions={questions}
+            onRemoveKey={(k) => { setMeasurements({ ...measurements, keys: measurements.keys.filter((x) => x !== k) }); touch(); }}
+            onRemoveQuestion={(id) => { setQuestions({ ...questions, items: questions.items.filter((q) => q.id !== id) }); touch(); }}
+            onOpenQuestion={() => setTab('questions')}
           />
-        </Fold>
-
-        <Fold
-          icon={<Checklist />}
-          title="Questions"
-          count={questions.items.length}
-          sub="Answers are kept with the assessment"
-          open={open === 'questions'}
-          onOpenChange={(next) => setOpen(next ? 'questions' : null)}
-          off={!questions.on}
-          control={
-            <Switch
-              checked={questions.on}
-              label="Ask questions"
-              onChange={(on) => { setQuestions({ ...questions, on }); touch(); }}
-            />
-          }
-        >
-          <QuestionBuilder
-            items={questions.items}
-            bank={bank}
-            onChange={(items) => { setQuestions({ ...questions, items }); touch(); }}
-          />
-        </Fold>
+        </div>
       </Modal>
       )}
 
@@ -426,156 +426,196 @@ export function TemplateEditor({
 
 interface Def { key: string; label: string; group: string; unit: string; charted: boolean }
 
+/** `6 measurements · 2 questions`, or `Nothing asked yet`. */
+function asksLine(m: number, q: number): string {
+  const parts = [
+    m > 0 ? `${m} ${m === 1 ? 'measurement' : 'measurements'}` : null,
+    q > 0 ? `${q} ${q === 1 ? 'question' : 'questions'}` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'Nothing asked yet';
+}
+
 /**
- * WHAT IS BEING COLLECTED, THEN WHAT COULD BE.
+ * THE CATALOGUE AS ONE CHECKLIST (3 Dec 2026, from the reference).
  *
- * Chosen first and as removable tokens, because the question a trainer opens
- * this block with is *what am I already asking for* — a catalogue of twenty-one
- * rows with six of them ticked somewhere down it answers that only by being
- * read end to end.
- *
- * ── THE ORDER OF THE CHOSEN LIST IS THE ORDER OF THE ASK ────────────────────
- *
- * Not the catalogue's. A trainer who adds *Waist* last wants it last, because
- * the list is the order they will take the tape round somebody — and re-sorting
- * their picks into the catalogue's order would silently overrule the one thing
- * about this block that is theirs.
+ * Every measurement on one list under its group's heading, a chip per group to narrow it, and a tick per row.
+ * Ticking APPENDS, so the order on the right — *This template asks for* — is the order the trainer chose, which is
+ * the order they take the tape round somebody; the catalogue's order never overrules it. *Charted* marks the six
+ * with a metric, the ones the client's progress chart draws.
  */
-function MeasurementPicker({
+function MeasureList({
   groups,
-  byKey,
   keys,
   onChange,
 }: {
   groups: { label: string; rows: Def[] }[];
-  byKey: Map<string, Def>;
   keys: string[];
   onChange: (next: string[]) => void;
 }) {
+  const [only, setOnly] = useState<string | null>(null);
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
 
   if (groups.length === 0) {
-    /* The catalogue is a LENIENT read — `lib/assessments/api.ts` says why — so
-       this is a real state rather than a defensive branch, and it says what the
-       trainer can still do rather than only what is missing. */
+    /* The catalogue is a LENIENT read — `lib/assessments/api.ts` says why — so this is a real state. */
     return (
       <p className="small" style={{ margin: 0 }}>
-        The measurement catalogue could not be loaded, so nothing can be added right now. Whatever
-        this assessment already collects is untouched.
+        The measurement catalogue could not be loaded, so nothing can be added right now. Whatever this assessment
+        already collects is untouched.
       </p>
     );
   }
 
+  const shown = only ? groups.filter((g) => g.label === only) : groups;
+  const toggle = (k: string) => onChange(keys.includes(k) ? keys.filter((x) => x !== k) : [...keys, k]);
+
   return (
-    <div className="asm-pick">
-      <div className="asm-pick__hd">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onChange(keys.length === total ? [] : groups.flatMap((g) => g.rows.map((r) => r.key)))}
-        >
-          {keys.length === total ? 'Clear all' : 'Select all'}
-        </Button>
-        <span className="asm-pick__n">{keys.length} of {total}</span>
+    <div className="asm-ml">
+      <div className="asm-ml__chips" role="group" aria-label="Show measurements from">
+        <Chip pressed={only === null} onClick={() => setOnly(null)} className="asm-ml__chip">
+          All <span className="asm-ml__n">{total}</span>
+        </Chip>
+        {groups.map((g) => (
+          <Chip key={g.label} pressed={only === g.label} onClick={() => setOnly(only === g.label ? null : g.label)} className="asm-ml__chip">
+            {g.label} <span className="asm-ml__n">{g.rows.length}</span>
+          </Chip>
+        ))}
       </div>
 
-      {keys.length > 0 && (
-        <div className="asm-pick__chips">
-          {keys.map((k) => {
-            const def = byKey.get(k);
-            return (
-              <Chip
-                key={k}
-                /* A key with no row behind it is a measurement the catalogue
-                   dropped. Drawn as ITSELF rather than hidden — the same call
-                   `/settings/profile`'s pickers make about an unknown id: ugly,
-                   honest, and removable. */
-                title={def ? `${def.group} · ${def.unit || 'no unit'}` : 'Not in the catalogue'}
-                removeLabel={`Stop collecting ${def?.label ?? k}`}
-                onRemove={() => onChange(keys.filter((x) => x !== k))}
-              >
-                {def?.label ?? k}
-              </Chip>
-            );
-          })}
-        </div>
-      )}
-
-      <p className="asm-rule">Available measurements</p>
-
-      {groups.map((g) => (
-        <MeasurementGroup
-          key={g.label}
-          group={g}
-          keys={keys}
-          onAdd={(key) => onChange([...keys, key])}
-        />
-      ))}
+      <div className="asm-ml__box">
+        {shown.map((g) => (
+          <section key={g.label} aria-label={g.label}>
+            <h4 className="asm-ml__gh">{g.label} · {g.rows.length}</h4>
+            <ul className="asm-ml__l">
+              {g.rows.map((row) => (
+                <li key={row.key}>
+                  <Checkbox
+                    className="asm-ml__row"
+                    checked={keys.includes(row.key)}
+                    onChange={() => toggle(row.key)}
+                    label={
+                      <>
+                        <span className="asm-ml__lb">
+                          {row.label}
+                          {row.charted && <span className="asm-ml__cs">Charted over time</span>}
+                        </span>
+                        {row.charted && (
+                          <span className="asm-ml__ch"><Trend size={12} />Charted</span>
+                        )}
+                        <span className="asm-ml__u">{row.unit || '—'}</span>
+                      </>
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <p className="asm-ml__foot">Charted measurements are drawn on the client’s progress chart over time.</p>
     </div>
   );
 }
 
-/** One heading and its rows, folded. */
-function MeasurementGroup({
-  group,
-  keys,
-  onAdd,
+/**
+ * WHAT IS BEING ASKED, IN ORDER — the dialog's right-hand pane.
+ *
+ * The question a trainer opens a template with is *what am I already asking for*, and a checklist of twenty-odd rows
+ * with six ticked somewhere down it answers that only by being read end to end. So the picks collect here, in the
+ * order they were added, each removable. A key the catalogue no longer has is drawn as itself rather than hidden:
+ * ugly, honest and removable.
+ */
+function AsksFor({
+  byKey,
+  measurements,
+  questions,
+  onRemoveKey,
+  onRemoveQuestion,
+  onOpenQuestion,
+  hideQuestions = false,
 }: {
-  group: { label: string; rows: Def[] };
-  keys: string[];
-  onAdd: (key: string) => void;
+  byKey: Map<string, Def>;
+  measurements: { on: boolean; keys: string[] };
+  questions: { on: boolean; items: QuestionWire[] };
+  onRemoveKey: (k: string) => void;
+  onRemoveQuestion: (id: string) => void;
+  onOpenQuestion: (id: string) => void;
+  /** The phone's Review draws its questions as a reorderable list of its own, so this pane leaves them out. */
+  hideQuestions?: boolean;
 }) {
-  const left = group.rows.filter((r) => !keys.includes(r.key));
-  const [open, setOpen] = useState(left.length > 0);
+  const m = measurements.keys;
+  const q = questions.items;
+  const empty = m.length === 0 && q.length === 0;
 
   return (
-    <Fold
-      flush
-      title={group.label}
-      count={left.length}
-      open={open}
-      onOpenChange={setOpen}
-      className="asm-grp"
-    >
-      <ul className="asm-grp__l">
-        {group.rows.map((row) => {
-          const already = keys.includes(row.key);
-          return (
-            <li key={row.key}>
-              <button
-                type="button"
-                className="asm-add"
-                disabled={already}
-                onClick={() => onAdd(row.key)}
-              >
-                <span className="asm-add__p" aria-hidden="true">
-                  {already ? <TickGlyph /> : <Plus size={15} />}
-                </span>
-                {row.label}
-                {/* THE UNIT, AND THE ONE THING THAT SEPARATES THESE ROWS.
-                    Six of the twenty-one carry a `metric`, and those six are
-                    the ones that reach the client's Progress chart. A picker
-                    that drew twenty-one equal rows would hide a real
-                    difference; `on the chart` is that difference in three
-                    words. See `MeasurementDefRow` for why it is not hidden. */}
-                <span className="asm-add__u">
-                  {row.unit}
-                  {row.charted ? ' · on the chart' : ''}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </Fold>
+    <aside className="asm-ed2__side" aria-label="This template asks for">
+      <p className="asm-ed2__sl">This template asks for</p>
+      {/* BOTH COUNTS ONCE ANYTHING IS ASKED, zero included — the reference's *1 measurement · 0 questions*. */}
+      <p className="asm-ed2__st">
+        {empty
+          ? 'Nothing yet'
+          : `${m.length} ${m.length === 1 ? 'measurement' : 'measurements'} · ${q.length} ${q.length === 1 ? 'question' : 'questions'}`}
+      </p>
+
+      {empty ? (
+        <p className="asm-ed2__empty">
+          Tick measurements or write questions on the left. They’ll collect here in the order you add them.
+        </p>
+      ) : (
+        <>
+          {m.length > 0 && (
+            <div className={measurements.on ? 'asm-ed2__blk' : 'asm-ed2__blk asm-ed2__blk--off'}>
+              <p className="asm-ed2__bh">
+                Measurements{!measurements.on && <span> · switched off</span>}
+              </p>
+              <ol className="asm-ed2__ol">
+                {m.map((k) => {
+                  const def = byKey.get(k);
+                  return (
+                    <li key={k}>
+                      <span className="asm-ed2__it">
+                        {def?.label ?? k}
+                        <span className="asm-ed2__iu">{def ? def.unit : 'not in the catalogue'}</span>
+                      </span>
+                      <button type="button" className="asm-ed2__x" aria-label={`Stop collecting ${def?.label ?? k}`} onClick={() => onRemoveKey(k)}>
+                        <XGlyph />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+          {q.length > 0 && !hideQuestions && (
+            <div className={questions.on ? 'asm-ed2__blk' : 'asm-ed2__blk asm-ed2__blk--off'}>
+              <p className="asm-ed2__bh">
+                Questions{!questions.on && <span> · switched off</span>}
+              </p>
+              <ol className="asm-ed2__ol">
+                {q.map((item, i) => (
+                  <li key={item.id}>
+                    <button type="button" className="asm-ed2__it asm-ed2__it--q" onClick={() => onOpenQuestion(item.id)} title="Edit it">
+                      {item.text || `Question ${i + 1}, not written yet`}
+                      <span className="asm-ed2__iu">{KIND_LABEL[item.kind]}</span>
+                    </button>
+                    <button type="button" className="asm-ed2__x" aria-label={`Remove ${item.text || `question ${i + 1}`}`} onClick={() => onRemoveQuestion(item.id)}>
+                      <XGlyph />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </>
+      )}
+    </aside>
   );
 }
 
-function TickGlyph() {
+function XGlyph() {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m4 12 5.5 6L20 6" />
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M6 6l12 12M18 6 6 18" />
     </svg>
   );
 }
@@ -586,34 +626,19 @@ function TickGlyph() {
 /* ═════════════════════════════════════════════════════ the phone editor ══ */
 
 /**
- * THE SAME TEMPLATE, AS SCREENS (21 Nov 2026, from a phone screenshot).
+ * THE SAME TEMPLATE ON A PHONE, AS ONE SHEET (3 Dec 2026, from its reference).
  *
- * The desk dialog on a phone was a box over a page with its own scroller and a
- * pinned foot, and the name, a five-line description and a three-line switch all
- * came before the first measurement. This is the phone's shape for the same
- * draft, held by `TemplateEditor` above and saved by the same one Save:
+ * It replaced five drill-in screens. Everything is on one scrolling sheet in the desk dialog's order — name, start
+ * from, who can start it, then Measurements | Questions — and the foot is pinned: the counts, *Review N* and Create,
+ * so the verb is in reach however far down the checklist the trainer is. Two screens are left to drill into:
  *
- *   SUMMARY       the whole template on one screen — name, two rows that say what
- *                 is in each block and open it, who can start it, and the
- *                 description behind *Add a description* (the part edited least).
- *   MEASUREMENTS  a checklist (`c-choicelist`), grouped as the catalogue is, with
- *                 search. Ticking appends, so the order is still the order the
- *                 trainer chose — `MeasurementPicker`'s rule.
- *   QUESTIONS     the asked list; a row opens the question, ↑ ↓ move it (a drag
- *                 is unreliable under a thumb, and SC 2.5.7 wants the
- *                 non-dragging path anyway), *Add a question* opens —
- *   ADD           the four answer types, each with an example of what the client
- *                 sees, then the suggested questions from the catalogue's bank.
- *   QUESTION      the wording, the type, and `QuestionBody` — the desk card's own
- *                 controls — with *Remove this question* last.
+ *   REVIEW     what the template asks for, in order — the desk's right-hand pane, which a phone has no room beside.
+ *   QUESTION   one question's wording, type and answers (`QuestionBody`), reached from Review, from *Your
+ *              questions*, or straight after writing a Multiple choice one, whose answers are still to be written.
  *
- * ── A BLOCK'S SWITCH IS NOT ON THE SUMMARY ──────────────────────────────────
- *
- * Ticking a measurement or adding a question turns its block on, so for most
- * templates the switch is a second way to say what the list already says. It
- * survives where it still means something: a block switched OFF that still holds
- * its picks (the desk's `Fold` keeps them) says so on its row, and its screen
- * opens on the switch to bring them back.
+ * Questions are *Write your own* (wording and one of four types, then Add) and the library as a checklist: ticking a
+ * library question asks it, unticking stops asking it. Ticking anything turns its block on, so a block's switch is
+ * only drawn when it is off and still holds picks.
  */
 function PhoneEditor(p: {
   isNew: boolean;
@@ -640,216 +665,40 @@ function PhoneEditor(p: {
   setQuestions: (q: { on: boolean; items: QuestionWire[] }) => void;
   groups: { label: string; rows: Def[] }[];
   byKey: Map<string, Def>;
-  bank: QuestionWire[];
-  mQuery: string;
-  setMQuery: (v: string) => void;
+  library: QuestionWire[];
+  tab: 'measurements' | 'questions';
+  setTab: (t: 'measurements' | 'questions') => void;
   closing: boolean;
   sheetRef: React.Ref<HTMLDivElement>;
 }) {
   const { screen, measurements: m, questions: qs } = p;
   const keys = m.keys;
   const items = qs.items;
+  const named = p.name.trim() !== '';
+  const picks = keys.length + items.length;
 
   const setKeys = (next: string[]) => p.setMeasurements({ on: next.length > 0 ? true : m.on, keys: next });
   const setItems = (next: QuestionWire[]) => p.setQuestions({ on: next.length > 0 ? true : qs.on, items: next });
 
-  const done = (
-    <Button variant="secondary" size="sm" onClick={p.back}>Done</Button>
+  const counts = `${keys.length} ${keys.length === 1 ? 'measurement' : 'measurements'} · ${items.length} ${items.length === 1 ? 'question' : 'questions'}`;
+  const foot = (
+    <>
+      <div className="asm-pf">
+        <span className="asm-pf__t">
+          <b>{counts}</b>
+          <span>{named ? (p.isNew ? 'Ready to create.' : 'Ready to save.') : `Give it a name to ${p.isNew ? 'create' : 'save'} it.`}</span>
+        </span>
+        {picks > 0 && (
+          <button type="button" className="asm-pf__rv" onClick={() => p.go({ kind: 'review' })}>
+            Review {picks}
+          </button>
+        )}
+      </div>
+      <Button variant="primary" size="lg" wide onClick={p.save} disabled={p.saving || !named}>
+        {p.saving ? 'Saving…' : p.isNew ? 'Create template' : 'Save changes'}
+      </Button>
+    </>
   );
-
-  /* ── SUMMARY ─────────────────────────────────────────────────────────── */
-  if (screen.kind === 'summary') {
-    const labels = keys.map((k) => p.byKey.get(k)?.label ?? k);
-    const mSub = keys.length === 0
-      ? 'None yet: choose what to measure'
-      : `${m.on ? '' : 'Switched off · '}${labels.slice(0, 3).join(' · ')}${labels.length > 3 ? ` · +${labels.length - 3}` : ''}`;
-    const qSub = items.length === 0
-      ? 'None yet: add a question'
-      : `${qs.on ? '' : 'Switched off · '}${items[0].text || 'Untitled question'}${items.length > 1 ? ` · +${items.length - 1}` : ''}`;
-
-    return (
-      <ScreenSheet
-        closing={p.closing}
-        surfaceRef={p.sheetRef}
-        className="asm-ph"
-        title={p.isNew ? 'New template' : 'Edit template'}
-        screen="summary"
-        direction={p.dir}
-        backLabel="Close"
-        onBack={p.close}
-        action={
-          <Button variant="primary" size="sm" onClick={p.save} disabled={p.saving}>
-            {p.saving ? 'Saving…' : p.isNew ? 'Create' : 'Save'}
-          </Button>
-        }
-      >
-        {p.error && <Message tone="err" alert>{p.error}</Message>}
-        {p.startField && <div className="asm-ed__start">{p.startField}</div>}
-
-        <TextField
-          id="asm-name"
-          label="Template name"
-          value={p.name}
-          maxLength={120}
-          placeholder="e.g. Month 3 review"
-          onChange={(e) => p.setName(e.target.value)}
-        />
-
-        <p className="sh__l asm-ph__sec">What it asks for</p>
-        <div className="asm-ph__rows">
-          <ListRow
-            onClick={() => p.go({ kind: 'measurements' })}
-            title="Measurements"
-            sub={mSub}
-            right={<span className="asm-ph__chev"><span className="asm-ph__n">{keys.length}</span><Chevron size={16} /></span>}
-            rightInline
-          />
-          <ListRow
-            onClick={() => p.go({ kind: 'questions' })}
-            title="Questions"
-            sub={qSub}
-            right={<span className="asm-ph__chev"><span className="asm-ph__n">{items.length}</span><Chevron size={16} /></span>}
-            rightInline
-          />
-        </div>
-
-        <p className="sh__l asm-ph__sec">Who can start it</p>
-        <SwitchRow
-          checked={p.clientCanStart}
-          onChange={p.setClientCanStart}
-          title="Clients can start this themselves"
-          example="It shows under Start a new one in their portal."
-        />
-
-        {p.showDesc ? (
-          <MarkupField
-            label="Description"
-            hideLabel={false}
-            value={p.description}
-            onChange={p.setDescription}
-            placeholder="What this template is for, and anything to remember when you take it."
-            className="mt3"
-          />
-        ) : (
-          <Button variant="ghost" className="mt3" onClick={() => p.setShowDesc(true)}>
-            <Plus size={14} />
-            Add a description
-          </Button>
-        )}
-      </ScreenSheet>
-    );
-  }
-
-  /* ── MEASUREMENTS ────────────────────────────────────────────────────── */
-  if (screen.kind === 'measurements') {
-    const q = p.mQuery.trim().toLowerCase();
-    const known = new Set(p.groups.flatMap((g) => g.rows.map((r) => r.key)));
-    const unknown = keys.filter((k) => !known.has(k));
-    const total = known.size;
-    const shown = p.groups
-      .map((g) => ({ ...g, rows: q ? g.rows.filter((r) => r.label.toLowerCase().includes(q)) : g.rows }))
-      .filter((g) => g.rows.length > 0);
-
-    const option = (r: Def) => ({
-      id: r.key,
-      text: (
-        <>
-          <span>{r.label}</span>
-          <span className="asm-ph__u">{r.unit}{r.charted ? ' · on the chart' : ''}</span>
-        </>
-      ),
-    });
-
-    return (
-      <ScreenSheet closing={p.closing} surfaceRef={p.sheetRef} className="asm-ph" title="Measurements" screen="measurements" direction={p.dir}
-        backLabel="Back to the template" onBack={p.back} action={done}>
-        {!m.on && keys.length > 0 && (
-          <SwitchRow
-            checked={false}
-            onChange={(on) => p.setMeasurements({ ...m, on })}
-            title="Collect measurements"
-            example={`Switched off. The ${keys.length} below are kept and come back when it is on.`}
-          />
-        )}
-        {p.groups.length === 0 ? (
-          <p className="small" style={{ margin: 0 }}>
-            The measurement catalogue could not be loaded, so nothing can be added right now. Whatever this
-            template already collects is untouched.
-          </p>
-        ) : (
-          <>
-            <SearchField
-              label="Search measurements"
-              placeholder="Search measurements"
-              value={p.mQuery}
-              onChange={(e) => p.setMQuery(e.target.value)}
-            />
-            <div className="asm-ph__bar">
-              <span>{keys.length} of {total} selected</span>
-              {keys.length > 0 && (
-                <Button variant="ghost" size="sm" onClick={() => setKeys(unknown)}>Clear all</Button>
-              )}
-            </div>
-            {unknown.length > 0 && !q && (
-              <div className="asm-ph__grp">
-                <p className="sh__l">Not in the catalogue</p>
-                <ChoiceList name="m-unknown" label="Not in the catalogue" multiple value={keys}
-                  options={unknown.map((k) => ({ id: k, text: k }))} onChange={setKeys} />
-              </div>
-            )}
-            {shown.length === 0 ? (
-              <p className="small asm-ph__grp">Nothing matches &ldquo;{p.mQuery}&rdquo;.</p>
-            ) : shown.map((g) => (
-              <div key={g.label} className="asm-ph__grp">
-                <p className="sh__l">{g.label}</p>
-                {/* `value` is the WHOLE list, so a tick appends and an untick filters — the order the
-                    trainer built is kept across groups, which is `MeasurementPicker`'s rule. */}
-                <ChoiceList name={`m-${g.label}`} label={g.label} multiple value={keys}
-                  options={g.rows.map(option)} onChange={setKeys} />
-              </div>
-            ))}
-          </>
-        )}
-      </ScreenSheet>
-    );
-  }
-
-  /* ── ADD A QUESTION ──────────────────────────────────────────────────── */
-  if (screen.kind === 'add') {
-    const write = (q: QuestionWire) => {
-      setItems([...items, q]);
-      p.go({ kind: 'question', id: q.id });
-    };
-    return (
-      <ScreenSheet closing={p.closing} surfaceRef={p.sheetRef} className="asm-ph" title="Add a question" screen="add" direction={p.dir}
-        backLabel="Back to the questions" onBack={p.back}>
-        <p className="sh__l" style={{ marginTop: 0 }}>Write your own</p>
-        <div className="asm-ph__rows">
-          {KIND_ORDER.map((k) => (
-            <ListRow key={k} onClick={() => write(blankQuestion(`q_new_${Date.now().toString(36)}`, k))}
-              title={KIND_LABEL[k]} sub={KIND_EXAMPLE[k]}
-              right={<Chevron size={16} />} />
-          ))}
-        </div>
-        {p.bank.length > 0 && (
-          <>
-            <p className="sh__l asm-ph__sec">Suggested</p>
-            <div className="asm-ph__rows">
-              {p.bank.map((q) => (
-                <ListRow
-                  key={q.id}
-                  onClick={() => { setItems([...items, q]); p.back(); }}
-                  title={q.text}
-                  sub={KIND_LABEL[q.kind]}
-                  right={<Plus size={16} />}
-                />
-              ))}
-            </div>
-          </>
-        )}
-      </ScreenSheet>
-    );
-  }
 
   /* ── ONE QUESTION ────────────────────────────────────────────────────── */
   if (screen.kind === 'question') {
@@ -859,7 +708,8 @@ function PhoneEditor(p: {
       const patch = (next: Partial<QuestionWire>) => setItems(items.map((x) => (x.id === q.id ? { ...x, ...next } : x)));
       return (
         <ScreenSheet closing={p.closing} surfaceRef={p.sheetRef} className="asm-ph" title={`Question ${i + 1}`} screen={`q-${q.id}`} direction={p.dir}
-          backLabel="Back to the questions" onBack={p.back} action={done}>
+          backLabel={screen.from === 'review' ? 'Back to the review' : 'Back to the template'} onBack={p.back}
+          action={<Button variant="secondary" size="sm" onClick={p.back}>Done</Button>}>
           <TextField
             id={`asm-q-${q.id}`}
             label="Question"
@@ -887,50 +737,209 @@ function PhoneEditor(p: {
         </ScreenSheet>
       );
     }
-    /* The question went (removed on another screen); fall through to the list. */
+    /* The question went (removed elsewhere); fall through to the sheet. */
   }
 
-  /* ── QUESTIONS ───────────────────────────────────────────────────────── */
-  return (
-    <ScreenSheet closing={p.closing} surfaceRef={p.sheetRef} className="asm-ph" title="Questions" screen="questions" direction={p.dir}
-      backLabel="Back to the template" onBack={p.back} action={done}>
-      {!qs.on && items.length > 0 && (
-        <SwitchRow
-          checked={false}
-          onChange={(on) => p.setQuestions({ ...qs, on })}
-          title="Ask questions"
-          example={`Switched off. The ${items.length} below are kept and come back when it is on.`}
+  /* ── REVIEW ──────────────────────────────────────────────────────────── */
+  if (screen.kind === 'review') {
+    return (
+      <ScreenSheet closing={p.closing} surfaceRef={p.sheetRef} className="asm-ph asm-ph--rv" title="Review" screen="review" direction={p.dir}
+        backLabel="Back to the template" onBack={p.back}
+        action={<Button variant="secondary" size="sm" onClick={p.back}>Done</Button>}>
+        <AsksFor
+          byKey={p.byKey}
+          measurements={m}
+          questions={qs}
+          onRemoveKey={(k) => p.setMeasurements({ ...m, keys: keys.filter((x) => x !== k) })}
+          onRemoveQuestion={(id) => p.setQuestions({ ...qs, items: items.filter((x) => x.id !== id) })}
+          onOpenQuestion={(id) => p.go({ kind: 'question', id, from: 'review' })}
+          hideQuestions={items.length > 1}
         />
-      )}
-      {items.length === 0 ? (
-        <p className="small" style={{ margin: '0 0 14px' }}>
-          Nothing is asked yet. Write your own, or pick from the suggested ones.
-        </p>
-      ) : (
-        <div className="asm-ph__rows" role="list" aria-label="Questions this template asks">
-          {items.map((q, i) => (
-            <div key={q.id} className="asm-ph__qr" role="listitem">
-              <ListRow
-                onClick={() => p.go({ kind: 'question', id: q.id })}
-                title={q.text || 'Untitled question'}
-                sub={`${i + 1} · ${KIND_LABEL[q.kind]}`}
-              />
-              <Button variant="ghost" size="sm" iconOnly label={`Move question ${i + 1} up`}
-                icon={<ChevronUp size={16} />} disabled={i === 0}
-                onClick={() => setItems(moved(items, i, i - 1))} />
-              <Button variant="ghost" size="sm" iconOnly label={`Move question ${i + 1} down`}
-                icon={<ChevronDown size={16} />} disabled={i === items.length - 1}
-                onClick={() => setItems(moved(items, i, i + 1))} />
+        {items.length > 1 && (
+          <>
+            <p className="asm-ed2__bh" style={{ marginTop: 18 }}>Questions · tap one to edit it</p>
+            <div className="asm-ph__rows" role="list" aria-label="Question order">
+              {items.map((q, i) => (
+                <div key={q.id} className="asm-ph__qr" role="listitem">
+                  <ListRow title={q.text || 'Untitled question'} sub={`${i + 1} · ${KIND_LABEL[q.kind]}`}
+                    onClick={() => p.go({ kind: 'question', id: q.id, from: 'review' })} />
+                  <Button variant="ghost" size="sm" iconOnly label={`Move question ${i + 1} up`}
+                    icon={<ChevronUp size={16} />} disabled={i === 0}
+                    onClick={() => setItems(moved(items, i, i - 1))} />
+                  <Button variant="ghost" size="sm" iconOnly label={`Move question ${i + 1} down`}
+                    icon={<ChevronDown size={16} />} disabled={i === items.length - 1}
+                    onClick={() => setItems(moved(items, i, i + 1))} />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
-      <div className="mt3">
-        <Button variant="secondary" wide onClick={() => p.go({ kind: 'add' })}>
+          </>
+        )}
+      </ScreenSheet>
+    );
+  }
+
+  /* ── THE SHEET ───────────────────────────────────────────────────────── */
+  const libraryIds = new Set(p.library.map((q) => q.id));
+  const own = items.filter((q) => !libraryIds.has(q.id));
+
+  return (
+    <ScreenSheet
+      closing={p.closing}
+      surfaceRef={p.sheetRef}
+      className="asm-ph asm-ph--one"
+      title={p.isNew ? 'New template' : 'Edit template'}
+      screen="summary"
+      direction={p.dir}
+      dismiss="close"
+      backLabel="Close"
+      onBack={p.close}
+      foot={foot}
+    >
+      {p.error && <Message tone="err" alert>{p.error}</Message>}
+
+      <TextField
+        id="asm-name"
+        label="Name"
+        value={p.name}
+        maxLength={120}
+        placeholder="e.g. Month 3 review"
+        onChange={(e) => p.setName(e.target.value)}
+      />
+      {p.startField && <div className="mt3 asm-ph__start">{p.startField}</div>}
+
+      {p.showDesc ? (
+        <MarkupField
+          label="Description (optional · your clients see it)"
+          hideLabel={false}
+          value={p.description}
+          onChange={p.setDescription}
+          placeholder="What it’s for, and anything to remember when you take it."
+          className="mt3"
+        />
+      ) : (
+        <Button variant="ghost" size="sm" className="mt2 asm-ph__desc" onClick={() => p.setShowDesc(true)}>
           <Plus size={14} />
-          Add a question
+          Add a description
         </Button>
+      )}
+
+      <SwitchRow
+        className="mt3 asm-ed2__sw"
+        checked={p.clientCanStart}
+        onChange={p.setClientCanStart}
+        title="Clients can fill it in"
+        example="Shows in their portal to start any time"
+      />
+
+      <div className="asm-ed2__tabs">
+        <Segment label="What it asks for" mode="single">
+          <SegmentButton mode="single" pressed={p.tab === 'measurements'} onClick={() => p.setTab('measurements')} count={keys.length}>
+            Measurements
+          </SegmentButton>
+          <SegmentButton mode="single" pressed={p.tab === 'questions'} onClick={() => p.setTab('questions')} count={items.length}>
+            Questions
+          </SegmentButton>
+        </Segment>
       </div>
+
+      {p.tab === 'measurements' ? (
+        <>
+          {!m.on && keys.length > 0 && (
+            <SwitchRow className="asm-ed2__off" checked={false} onChange={(on) => p.setMeasurements({ ...m, on })}
+              title="Collect measurements" example={`Switched off. The ${keys.length} picked are kept and come back when it is on.`} />
+          )}
+          <MeasureList groups={p.groups} keys={keys} onChange={setKeys} />
+        </>
+      ) : (
+        <>
+          {!qs.on && items.length > 0 && (
+            <SwitchRow className="asm-ed2__off" checked={false} onChange={(on) => p.setQuestions({ ...qs, on })}
+              title="Ask questions" example={`Switched off. The ${items.length} written are kept and come back when it is on.`} />
+          )}
+          <WriteOwn
+            onAdd={(q) => {
+              setItems([...items, q]);
+              /* A multiple-choice question is not finished until it has answers, so it opens straight away. */
+              if (q.kind === 'choice') p.go({ kind: 'question', id: q.id, from: 'summary' });
+            }}
+          />
+
+          {own.length > 0 && (
+            <>
+              <p className="asm-ph__lh">Your questions</p>
+              <div className="asm-ph__rows">
+                {own.map((q) => (
+                  <ListRow key={q.id} title={q.text || 'Untitled question'} sub={KIND_LABEL[q.kind]}
+                    right={<Chevron size={16} />}
+                    onClick={() => p.go({ kind: 'question', id: q.id, from: 'summary' })} />
+                ))}
+              </div>
+            </>
+          )}
+
+          {p.library.length > 0 && (
+            <>
+              <p className="asm-ph__lh">Or pick from your library</p>
+              <ul className="asm-ml__box asm-ml__l asm-ph__lib">
+                {p.library.map((q) => {
+                  const on = items.some((x) => x.id === q.id);
+                  return (
+                    <li key={q.id}>
+                      <Checkbox
+                        className="asm-ml__row"
+                        align="start"
+                        checked={on}
+                        onChange={() => setItems(on ? items.filter((x) => x.id !== q.id) : [...items, { ...q, options: q.options.map((o) => ({ ...o })) }])}
+                        label={
+                          <span className="asm-ph__libt">
+                            <span>{q.text}</span>
+                            <span className="asm-ph__libk">{KIND_LABEL[q.kind]}</span>
+                          </span>
+                        }
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </>
+      )}
     </ScreenSheet>
+  );
+}
+
+/** *Write your own*: the wording, one of four answer types, and Add. */
+function WriteOwn({ onAdd }: { onAdd: (q: QuestionWire) => void }) {
+  const [text, setText] = useState('');
+  const [kind, setKind] = useState<AnswerKind>('yesno');
+  const add = () => {
+    const q = blankQuestion(`q_new_${Date.now().toString(36)}`, kind);
+    onAdd({ ...q, text: text.trim() });
+    setText('');
+  };
+  return (
+    <div className="asm-wo">
+      <p className="asm-wo__h">Write your own</p>
+      <TextField
+        id="asm-wo-text"
+        label="Your question"
+        hideLabel
+        value={text}
+        maxLength={200}
+        placeholder="What do you want to ask?"
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="asm-wo__k" role="radiogroup" aria-label="Answer type">
+        {KIND_ORDER.map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={kind === k}
+            className={kind === k ? 'asm-wo__b asm-wo__b--on' : 'asm-wo__b'} onClick={() => setKind(k)}>
+            {KIND_LABEL[k]}
+          </button>
+        ))}
+      </div>
+      <p className="asm-wo__hint">{KIND_HINT[kind]}</p>
+      <Button variant="secondary" wide onClick={add} disabled={text.trim() === ''}>Add question</Button>
+    </div>
   );
 }

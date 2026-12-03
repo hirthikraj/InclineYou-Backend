@@ -39,7 +39,12 @@ export function SearchField({
     <>
       <label className={['search', className].filter(Boolean).join(' ')} style={width ? { maxWidth: width } : undefined}>
         <Search size={15} />
-        <input type="search" placeholder={label} aria-label={label} {...input} />
+        {/* `suppressHydrationWarning` (3 Dec 2026): a phone's browser — its autofill, a password manager, an extension —
+            writes attributes onto a search box before React hydrates, and React reported *A tree hydrated but some
+            attributes … didn't match* at this line. Every attribute this component writes is the same on both sides,
+            so a difference here is never ours. It covers THIS element's attributes only, as on `<html>` in the root
+            layout; the value is still React's. */}
+        <input type="search" placeholder={label} aria-label={label} suppressHydrationWarning {...input} />
       </label>
       {count ? (
         <span className="vh" role="status" aria-live="polite">

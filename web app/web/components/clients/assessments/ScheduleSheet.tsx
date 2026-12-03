@@ -45,6 +45,7 @@ export function ScheduleSheet({
   templates,
   clientId: presetClient,
   onPortal: presetOnPortal,
+  templateId: presetTemplate,
   onClose,
 }: {
   /** Not read when `clientId` is given. */
@@ -54,12 +55,14 @@ export function ScheduleSheet({
   clientId?: string;
   /** Whether that client is on the portal. Not read unless `clientId` is given — the roster says it for a picked one. */
   onPortal?: boolean;
+  /** The template it opens on — a row's *Schedule* on the Templates tab. */
+  templateId?: string;
   onClose: (booked: boolean) => void;
 }) {
   const router = useRouter();
   const roster = clients.filter((c) => c.status !== 'archived');
   const [clientId, setClientId] = useState(presetClient ?? '');
-  const [templateId, setTemplateId] = useState(templates[0]?.id ?? '');
+  const [templateId, setTemplateId] = useState(presetTemplate ?? templates[0]?.id ?? '');
   const [date, setDate] = useState(defaultDate());
   const [every, setEvery] = useState('once');
   const [send, setSend] = useState(true);

@@ -43,3 +43,28 @@ export function Envelope({ size = 15 }: { size?: number }) {
     </Glyph>
   );
 }
+
+/** A template — a page with lines on it, the tile beside each name on the shelf. */
+export function Doc({ size = 15 }: { size?: number }) {
+  return (
+    <Glyph size={size}>
+      <path d="M7 3.5h7l4 4v13H7z" />
+      <path d="M14 3.5v4h4M9.8 12h5.4M9.8 15.4h5.4" />
+    </Glyph>
+  );
+}
+
+/** *Charted* — a rising line, beside a measurement the client's progress chart draws. */
+export function Trend({ size = 12 }: { size?: number }) {
+  return <Glyph size={size} d="m3.5 16 5-5 3.5 3.5L20 6.5M15 6.5h5v5" />;
+}
+
+/** A note about the screen, not a warning: the ringed *i* the Take screen's notice opens with. */
+export function Info({ size = 13 }: { size?: number }) {
+  return (
+    <Glyph size={size}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5.2M12 7.9v.1" />
+    </Glyph>
+  );
+}

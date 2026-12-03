@@ -352,3 +352,16 @@ export async function getClientSchedules(clientId: string): Promise<ScheduleWire
 export async function getTemplates(): Promise<TemplateWire[]> {
   return (await request<Shelf>('/v1/assessment-templates')).items;
 }
+
+/**
+ * The client's gender, for the Take screen's one sentence that names them by pronoun (*Nothing here is sent to him*).
+ * The assessment detail carries no gender, and a pronoun comes from `client.gender` or not at all — so this is the
+ * client's own read, and null on any failure: the sentence then says the client's name instead of guessing.
+ */
+export async function getClientGender(clientId: string): Promise<string | null> {
+  try {
+    return (await api<{ gender?: string | null }>(`/v1/clients/${encodeURIComponent(clientId)}`))?.gender ?? null;
+  } catch {
+    return null;
+  }
+}

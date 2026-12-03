@@ -15,6 +15,7 @@ import {
 } from '@/lib/assessments/address';
 import { toReview, type AssessmentWire, type StatusFilter } from '@/lib/assessments/vocab';
 import { whatsappUrl } from '@/lib/clients/billing';
+import { dayLabel, instantLabel } from '@/lib/assessments/day';
 import { TopBar } from '@/components/shell/TopBar';
 import { PageTabs } from '@/components/shell/PageTabs';
 import { Avatar } from '@/web-components/ui/Avatar';
@@ -255,12 +256,7 @@ const FILTER_SUB: Record<StatusFilter, string | undefined> = {
   done: 'Newest first.',
 };
 
-const DAY = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
 const DAY_MS_ = 86_400_000;
-
-function dayOf(iso: string): Date {
-  return new Date(`${iso}T00:00:00`);
-}
 
 /** Whole days from `a` to `b`, both `yyyy-MM-dd`. */
 function daysBetween(a: string, b: string): number {
@@ -323,7 +319,7 @@ function Summary({
           counts.review === 0
             ? 'All read'
             : oldest
-              ? `Oldest from ${DAY.format(dayOf(rowDay(oldest)))}`
+              ? `Oldest from ${dayLabel(rowDay(oldest))}`
               : 'Newest first in the list'
         }
       />
@@ -337,7 +333,7 @@ function Summary({
             : counts.today > 0
               ? `${counts.today} due today · ${after} booked after today`
               : board.coming[0]
-                ? `Next on ${DAY.format(dayOf(board.coming[0].dueOn))} · ${after} booked`
+                ? `Next on ${dayLabel(board.coming[0].dueOn)} · ${after} booked`
                 : `${after} booked`
         }
       />
@@ -514,7 +510,7 @@ function standing(r: AssessmentWire, c: ClientWire | undefined, today: string): 
   return {
     tag: 'Reviewed',
     tone: 'ok',
-    note: r.reviewedAt != null ? `Reviewed ${DAY.format(new Date(r.reviewedAt))}` : 'Reviewed',
+    note: r.reviewedAt != null ? `Reviewed ${instantLabel(r.reviewedAt)}` : 'Reviewed',
     when,
   };
 }
@@ -539,7 +535,7 @@ function takeLabel(c: ClientWire | undefined, sent: boolean): string {
 }
 
 function reminderText(r: AssessmentWire, c: ClientWire | undefined, today: string): string {
-  const due = r.dueOn === today ? 'it’s due today' : r.dueOn < today ? `it was due on ${DAY.format(dayOf(r.dueOn))}` : `it’s due on ${DAY.format(dayOf(r.dueOn))}`;
+  const due = r.dueOn === today ? 'it’s due today' : r.dueOn < today ? `it was due on ${dayLabel(r.dueOn)}` : `it’s due on ${dayLabel(r.dueOn)}`;
   return `Hi ${firstName(c)}, a quick reminder to fill in your ${r.name} — ${due}. You’ll find it under Assessments in your client portal. Thank you!`;
 }
 
@@ -591,7 +587,7 @@ function AsmRow({ r, ctx }: { r: AssessmentWire; ctx: RowCtx }) {
   return (
     <li className="asb__row">
       <span className="asb__date">
-        <b>{DAY.format(dayOf(rowDay(r)))}</b>
+        <b>{dayLabel(rowDay(r))}</b>
         <em className={s.whenTone ? `asb__when asb__when--${s.whenTone}` : 'asb__when'}>{s.when}</em>
       </span>
       <Link className="asb__who" href={open} title={`${name} · ${r.name}`}>
@@ -601,7 +597,7 @@ function AsmRow({ r, ctx }: { r: AssessmentWire; ctx: RowCtx }) {
           <span className="asb__dm">{r.name}{what ? ` · ${what}` : ''}</span>
           {/* THE PHONE'S LINE: no date column there, so the date rides with the name of the assessment. */}
           <span className="asb__pm">
-            {r.name} · {DAY.format(dayOf(rowDay(r)))} ·{' '}
+            {r.name} · {dayLabel(rowDay(r))} ·{' '}
             <em className={s.whenTone ? `asb__when asb__when--${s.whenTone}` : 'asb__when'}>{s.when}</em>
           </span>
         </span>

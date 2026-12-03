@@ -60,6 +60,8 @@ export function ScreenSheet({
   surfaceRef,
   children,
   className,
+  dismiss = 'back',
+  foot,
 }: {
   title: ReactNode;
   /** The key of the screen being shown. Changing it is a navigation — see above. */
@@ -77,6 +79,13 @@ export function ScreenSheet({
   action?: ReactNode;
   /** Leaving: plays the exit. Pair with `useDismiss` — see above. */
   closing?: boolean;
+  /**
+   * `close`: the sheet's first screen as a dialog — the title at the left and an × at the right, which runs `onBack`.
+   * The default `back` is the chevron a drilled-in screen draws.
+   */
+  dismiss?: 'back' | 'close';
+  /** Pinned under the body: a sheet whose one verb has to stay in reach while a long list scrolls. */
+  foot?: ReactNode;
   /** `useDismiss`'s ref, so the hook can wait for the exit on this element. */
   surfaceRef?: Ref<HTMLDivElement>;
   children: ReactNode;
@@ -102,10 +111,12 @@ export function ScreenSheet({
       aria-modal="true"
       aria-labelledby={`${id}-t`}
     >
-      <header className="scrsh__hd">
-        <button type="button" className="scrsh__back" onClick={onBack} aria-label={backLabel}>
-          <ChevronLeft size={20} />
-        </button>
+      <header className={dismiss === 'close' ? 'scrsh__hd scrsh__hd--close' : 'scrsh__hd'}>
+        {dismiss === 'back' && (
+          <button type="button" className="scrsh__back" onClick={onBack} aria-label={backLabel}>
+            <ChevronLeft size={20} />
+          </button>
+        )}
         {/* `tabIndex={-1}`: focusable by the navigation above, never a tab stop. */}
         <h2
           key={screen}
@@ -118,10 +129,19 @@ export function ScreenSheet({
           {title}
         </h2>
         {action ? <span className="scrsh__act">{action}</span> : null}
+        {dismiss === 'close' && (
+          <button type="button" className="scrsh__back" onClick={onBack} aria-label={backLabel}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        )}
       </header>
       <div key={screen} className="scrsh__body" data-dir={direction ?? undefined}>
         {children}
       </div>
+      {foot ? <footer className="scrsh__foot">{foot}</footer> : null}
     </div>
   );
 }

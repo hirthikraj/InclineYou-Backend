@@ -17,8 +17,9 @@ import { PageHeader } from '@/web-components/ui/PageHeader';
 import { RowMenu } from '@/web-components/ui/RowMenu';
 import { SearchField } from '@/web-components/ui/SearchField';
 import { Tag } from '@/web-components/ui/Tag';
-import { Table, Row, type Column } from '@/web-components/ui/Table';
-import { Checklist, Plus } from './Icons';
+import { Checklist, Doc, Plus } from './Icons';
+import { ScheduleSheet } from './ScheduleSheet';
+import { instantLabel } from '@/lib/assessments/day';
 import { TemplateEditor } from './TemplateEditor';
 
 /**
@@ -45,6 +46,7 @@ export function Templates({ data }: { data: TemplatesData }) {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<{ row: TemplateWire | null } | null>(null);
   const [asking, setAsking] = useState<TemplateWire | null>(null);
+  const [scheduling, setScheduling] = useState<{ templateId: string | undefined } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
@@ -84,29 +86,21 @@ export function Templates({ data }: { data: TemplatesData }) {
 
   return (
     <>
-      <TopBar crumb="Clients · Assessments" title="Templates" />
+      <TopBar crumb="Clients · Assessments" title="Assessments" />
 
       <main className="main body--flush asm" id="main-content">
+        {/* THE SAME HEADER AS THE ASSESSMENTS TAB (3 Dec 2026, from the reference): two tabs of one page, so the title,
+            the line under it and the primary do not change when the strip is pressed. *New template* is this tab's own
+            verb and sits on the toolbar over the shelf it adds to. */}
         <PageHeader
           className="ph--pglist"
-          title="Assessment templates"
-          sub={
-            data.templates.length === 1
-              ? '1 template'
-              : `${data.templates.length} templates`
-          }
+          title="Assessments"
+          sub={<>Body checks and check-ins across all your clients · {data.assessmentTotal} in total</>}
           actions={
-            <>
-              {!hasWeekly && (
-                <Button variant="secondary" disabled={busy} onClick={addWeekly}>
-                  Add the weekly check-in
-                </Button>
-              )}
-              <Button variant="primary" onClick={() => setEditing({ row: null })}>
-                <Plus size={15} />
-                New template
-              </Button>
-            </>
+            <Button variant="primary" onClick={() => setScheduling({ templateId: undefined })} disabled={data.templates.length === 0}>
+              <Plus size={15} />
+              Schedule an assessment
+            </Button>
           }
         >
           <div className="asm__tabs">
@@ -115,18 +109,38 @@ export function Templates({ data }: { data: TemplatesData }) {
               current="templates"
               tabs={assessmentsTabs('templates', { list: data.assessmentTotal })}
             />
-            <SearchField
-              className="asm__q"
-              label="Search assessment templates"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              count={q ? { shown: rows.length, total: data.templates.length, noun: 'templates' } : undefined}
-            />
           </div>
         </PageHeader>
 
         <div className="asm__body">
-          {error && <Message tone="err">{error}</Message>}
+          {error && <Message tone="err" style={{ marginTop: 16 }}>{error}</Message>}
+
+          {data.templates.length > 0 && (
+            <div className="tpl__bar">
+              <SearchField
+                className="tpl__q"
+                label="Search templates"
+                placeholder="Search templates"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                count={q ? { shown: rows.length, total: data.templates.length, noun: 'templates' } : undefined}
+              />
+              {/* TRUE AS WRITTEN: a saved template is picked up by every open assessment nobody has started
+                  (`AssessmentTemplateService.update`); one already taken or started keeps its own copy. */}
+              <p className="tpl__note">Edit a template and every assessment not yet started uses the new version.</p>
+              <span className="tpl__acts">
+                {!hasWeekly && (
+                  <Button variant="secondary" disabled={busy} onClick={addWeekly}>
+                    Add the weekly check-in
+                  </Button>
+                )}
+                <Button variant="primary" onClick={() => setEditing({ row: null })}>
+                  <Plus size={15} />
+                  New template
+                </Button>
+              </span>
+            </div>
+          )}
 
           {rows.length === 0 ? (
             q ? (
@@ -157,96 +171,67 @@ export function Templates({ data }: { data: TemplatesData }) {
               />
             )
           ) : (
-            <div className="asm__t asm__t--tpl" style={{ marginTop: 16 }}>
-              <Table
-                caption={`${rows.length} assessment ${rows.length === 1 ? 'template' : 'templates'}`}
-                columns={COLUMNS}
-              >
-                {rows.map((t) => (
-                  <Row
-                    key={t.id}
-                    header={
-                      /* THE MARK BESIDE THE NAME, not in the *Asks for* cell: that column is a fixed track sized for a
-                         sentence, and a pill drawn after the sentence ran straight into *Taken*. */
-                      <span className="tpl-name">
-                        <button
-                          type="button"
-                          className="asm-open asm-open--name"
-                          title={t.name}
-                          onClick={() => setEditing({ row: t })}
-                        >
+            <ul className="tpl__list" aria-label={`${rows.length} assessment ${rows.length === 1 ? 'template' : 'templates'}`}>
+              {rows.map((t) => {
+                const u = data.usage?.[t.id];
+                const shape = templateShape(t);
+                return (
+                  <li key={t.id} className="tpl__row">
+                    {/* The tile is blue on a form clients can start themselves, the pill's own colour beside the name. */}
+                    <span className={t.clientCanStart ? 'tpl__ic tpl__ic--client' : 'tpl__ic'} aria-hidden="true">
+                      <Doc size={16} />
+                    </span>
+                    <span className="tpl__main">
+                      <span className="tpl__nm">
+                        <button type="button" className="tpl__open" title={t.name} onClick={() => setEditing({ row: t })}>
                           {t.name}
                         </button>
-                        {t.clientCanStart && <Tag tone="ok" className="tpl-offer">Clients can start it</Tag>}
+                        {t.clientCanStart && <Tag tone="info" className="tpl-offer">Clients can start it</Tag>}
                       </span>
-                    }
-                    cells={[
-                      {
-                        key: 'shape',
-                        label: 'Asks for',
-                        className: 'tpl-c-shape',
-                        content: (
-                          <span className="small">
-                            {templateShape(t) === 'Nothing asked yet'
-                              ? 'Nothing asked yet · open it to finish'
-                              : templateShape(t)}
-                          </span>
-                        ),
-                      },
-                      {
-                        key: 'used',
-                        label: 'Taken',
-                        className: 'tpl-c-used',
-                        /* HOW MANY TIMES IT HAS BEEN USED, and when last: what tells a trainer whether a template is
-                           one they rely on or one they wrote and forgot. */
-                        content: (() => {
-                          const u = data.usage?.[t.id];
-                          if (!data.usage) return <span className="ink3">—</span>;
-                          if (!u || u.taken === 0) return <span className="ink3 small">Not taken yet</span>;
-                          return (
-                            <span className="small">
-                              {u.taken} {u.taken === 1 ? 'time' : 'times'}
-                              {u.last !== null && <span className="ink3"> · last {DATE.format(new Date(u.last))}</span>}
-                            </span>
-                          );
-                        })(),
-                      },
-                      { key: 'made', label: 'Created on', className: 'tpl-c-made', content: <span className="asm__d">{DATE.format(new Date(t.createdAt))}</span> },
-                      {
-                        key: 'edited',
-                        className: 'tpl-c-edited',
-                        label: 'Edited on',
-                        /* A template edited on the day it was written says a
-                           dash rather than the same date twice. The client
-                           file's Sessions tab measured exactly this: *Edited
-                           on* was a copy of its neighbour on fifteen of
-                           eighteen rows, and 150px of table went to it. */
-                        content: (
-                          <span className="asm__d">
-                            {t.updatedAt === t.createdAt ? '—' : DATE.format(new Date(t.updatedAt))}
-                          </span>
-                        ),
-                      },
-                      {
-                        key: 'act',
-                        className: 'asm-c-act',
-                        label: '',
-                        content: (
-                          <RowMenu
-                            label={t.name}
-                            items={[
-                              { key: 'edit', label: 'Edit it', onSelect: () => setEditing({ row: t }) },
-                              { separator: true, key: 'sep' },
-                              { key: 'rm', label: 'Delete it', danger: true, onSelect: () => setAsking(t) },
-                            ]}
-                          />
-                        ),
-                      },
-                    ]}
-                  />
-                ))}
-              </Table>
-            </div>
+                      <span className="tpl__sub">
+                        {shape === 'Nothing asked yet' ? 'Nothing asked yet · open it to finish' : shape}
+                      </span>
+                    </span>
+                    {/* HOW MANY TIMES IT HAS BEEN USED, and when last: what tells a trainer whether a template is
+                        one they rely on or one they wrote and forgot. */}
+                    <span className="tpl__used">
+                      {!data.usage ? (
+                        <b className="ink3">—</b>
+                      ) : !u || u.taken === 0 ? (
+                        <b className="ink3">Not taken yet</b>
+                      ) : (
+                        <>
+                          <b>Taken {u.taken} {u.taken === 1 ? 'time' : 'times'}</b>
+                          {u.last !== null && <span>Last on {instantLabel(u.last)}</span>}
+                        </>
+                      )}
+                    </span>
+                    <span className="tpl__made">
+                      Made {instantLabel(t.createdAt)}
+                      {/* Edited on the day it was written says nothing twice. */}
+                      {t.updatedAt !== t.createdAt && <> · edited {instantLabel(t.updatedAt)}</>}
+                    </span>
+                    <span className="tpl__acts2">
+                      <Button variant="secondary" size="sm" onClick={() => setScheduling({ templateId: t.id })}>
+                        Schedule
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={() => setEditing({ row: t })}>
+                        Edit
+                      </Button>
+                      <RowMenu
+                        label={`More for ${t.name}`}
+                        items={[
+                          { key: 'edit', label: 'Edit it', onSelect: () => setEditing({ row: t }) },
+                          { key: 'schedule', label: 'Schedule it for a client', onSelect: () => setScheduling({ templateId: t.id }) },
+                          { separator: true, key: 'sep' },
+                          { key: 'rm', label: 'Delete it', danger: true, onSelect: () => setAsking(t) },
+                        ]}
+                      />
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
 
@@ -282,6 +267,18 @@ export function Templates({ data }: { data: TemplatesData }) {
         />
       )}
 
+      {scheduling && (
+        <ScheduleSheet
+          clients={data.clients}
+          templates={data.templates}
+          templateId={scheduling.templateId}
+          onClose={(booked) => {
+            setScheduling(null);
+            if (booked) router.refresh();
+          }}
+        />
+      )}
+
       {asking && (
         /* IT ASKS FIRST, and it says what survives.
            The roster's Archive sets the pattern — a row that leaves with
@@ -309,13 +306,3 @@ export function Templates({ data }: { data: TemplatesData }) {
   );
 }
 
-const DATE = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-
-const COLUMNS: Column[] = [
-  { key: 'name', label: 'Name' },
-  { key: 'shape', label: 'Asks for', className: 'tpl-c-shape' },
-  { key: 'used', label: 'Taken', className: 'tpl-c-used' },
-  { key: 'made', label: 'Created on', className: 'tpl-c-made' },
-  { key: 'edited', label: 'Edited on', className: 'tpl-c-edited' },
-  { key: 'act', bare: true, label: <span className="vh">Actions</span>, className: 'asm-c-act' },
-];
