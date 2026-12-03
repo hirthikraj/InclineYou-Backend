@@ -31637,3 +31637,284 @@ button.cfpg__nm:focus-visible{outline:2px solid var(--tx-accent);outline-offset:
   .cfas__res-l .seg{flex:1 1 100%}
   .cfas__res-l .seg__b{flex:1 1 0;min-width:0;justify-content:center;block-size:32px;padding-inline:6px}
 }
+
+/* ══ CLIENT FILE · PAYMENTS, FROM THE REFERENCE · 3 Dec 2026 ═════════════════
+   The summary (four figures and, when there is one, the week's money verb),
+   the pack in play with a tick per session charged, then every pack with its
+   payments under it (`PaymentsTab`). The Assessments tab's card grammar: bare
+   cards, mono kickers, canvas-grey foot strips. */
+.cfpy{display:flex;flex-direction:column;gap:12px}
+.cfpy > .card{overflow:hidden}
+.cfpy__h{margin:0;font-size:14px;font-weight:700;letter-spacing:-.005em;color:var(--tx-ink)}
+
+/* ── the summary ── */
+.cfpy__figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+.cfpy__fig{min-width:0;padding:14px var(--w-cardpad) 15px;border-inline-start:1px solid var(--tx-line)}
+.cfpy__fig:first-child{border-inline-start:0}
+.cfpy__fig dt{margin:0;font-family:var(--tx-mono);font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--tx-ink-3)}
+.cfpy__fig dd{margin:0}
+.cfpy__v{margin-top:6px !important;font-family:var(--tx-brand);font-weight:800;font-size:24px;line-height:1.1;letter-spacing:-.03em;
+  color:var(--tx-ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfpy__v small{font-family:var(--tx-font);font-size:13px;font-weight:600;letter-spacing:0;color:var(--tx-ink-3)}
+.cfpy__v--ok{color:var(--tx-accent-text)}
+.cfpy__v--warn{color:var(--tx-warn)}
+.cfpy__v--danger{color:var(--tx-danger)}
+.cfpy__v--none{color:var(--tx-ink-3)}
+.cfpy__d{margin-top:5px !important;font-size:11.5px;line-height:1.4;color:var(--tx-ink-3);font-variant-numeric:tabular-nums;text-wrap:pretty}
+
+.cfpy__band{display:flex;align-items:center;gap:10px 12px;padding:10px var(--w-cardpad);border-top:1px solid var(--tx-line);
+  background-color:var(--tx-canvas)}
+.cfpy__band--warn{background-color:var(--tx-warn-soft);border-top-color:color-mix(in srgb,var(--tx-warn) 26%,transparent)}
+.cfpy__band-i{flex:0 0 auto;color:var(--tx-warn)}
+.cfpy__band p{flex:1 1 auto;min-width:0;margin:0;font-size:12.5px;line-height:1.45;color:var(--tx-ink-2);text-wrap:pretty}
+.cfpy__band b{font-weight:700;color:var(--tx-ink)}
+.cfpy__band-b{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px}
+.cfpy__band-b .btn--secondary{background-color:var(--tx-surface)}
+
+/* ── the pack in play ── */
+.cfpy__ch{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;padding:14px var(--w-cardpad) 0}
+.cfpy__ct{min-width:0}
+.cfpy__cn{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0;font-family:var(--tx-brand);font-weight:800;font-size:18px;
+  line-height:1.25;letter-spacing:-.02em;color:var(--tx-ink)}
+.cfpy__cn .tag{font-family:var(--tx-font);letter-spacing:0}
+.cfpy__cm{margin:4px 0 0;font-size:12px;line-height:1.4;color:var(--tx-ink-3);font-variant-numeric:tabular-nums;text-wrap:pretty}
+.cfpy__ca{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.cfpy__tk{padding:14px var(--w-cardpad) 16px}
+.cfpy__tk-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:12px;color:var(--tx-ink-3);
+  font-variant-numeric:tabular-nums}
+.cfpy__tk-h b{font-weight:700;color:var(--tx-ink)}
+.cfpy__tk-n{font-size:11.5px}
+.cfpy__ticks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}
+.cfpy__ticks li{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0}
+.cfpy__tick{display:grid;place-items:center;block-size:14px;border-radius:3px;background-color:var(--tx-canvas);
+  box-shadow:inset 0 0 0 1px var(--tx-line);color:var(--tx-surface)}
+.cfpy__ticks li.on .cfpy__tick{background-color:var(--tx-accent-text);box-shadow:none}
+.cfpy__tick-d{font-size:9.5px;line-height:1.2;text-align:center;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:clip;
+  font-variant-numeric:tabular-nums}
+.cfpy__meter{block-size:10px;border-radius:999px;background-color:var(--tx-canvas);box-shadow:inset 0 0 0 1px var(--tx-line);overflow:hidden}
+.cfpy__meter span{display:block;block-size:100%;background-color:var(--tx-accent-text)}
+.cfpy__life{padding:0 var(--w-cardpad)}
+.cfpy__life:has(> *){padding-bottom:14px}
+.cfpy__life > .msg{margin-top:0}
+.cfpy__life .fld{max-inline-size:360px}
+.cfpy__cur--none{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;padding:14px var(--w-cardpad)}
+.cfpy__cur--none p{margin:0;font-size:12.5px;color:var(--tx-ink-2)}
+
+/* ── packs and payments ── */
+.cfpy__lh{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px;padding:12px var(--w-cardpad)}
+.cfpy__lt{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.cfpy__lt .seg{flex-wrap:nowrap;gap:2px;padding:3px;border-radius:var(--tx-r2);background-color:var(--tx-surface-2);box-shadow:inset 0 0 0 1px var(--tx-line)}
+.cfpy__lt .seg__b{block-size:26px;padding-inline:10px;border:0;border-radius:calc(var(--tx-r2) - 2px);background:transparent;white-space:nowrap}
+.cfpy__lt .seg__b:hover{background:transparent;color:var(--tx-ink)}
+.cfpy__lt .seg__b[aria-checked="true"]{background-color:var(--tx-surface);color:var(--tx-ink);box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px var(--tx-line)}
+[data-theme="dark"] .cfpy__lt .seg__b[aria-checked="true"]{background-color:var(--tx-surface-3);box-shadow:0 0 0 1px var(--tx-line-strong)}
+
+.cfpy__gh{display:grid;grid-template-columns:minmax(0,1fr) 120px minmax(0,300px) 28px;align-items:center;gap:4px 14px;
+  padding:10px var(--w-cardpad);border-top:1px solid var(--tx-line);background-color:var(--tx-canvas)}
+.cfpy__gn{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cfpy__gn b{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:13px;font-weight:700;color:var(--tx-ink)}
+.cfpy__gn > span{font-size:11.5px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfpy__gu{font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cfpy__gs{justify-self:end;text-align:end;font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums;text-wrap:balance}
+.cfpy__gs b{font-weight:700;color:var(--tx-ink)}
+
+.cfpy__pl{list-style:none;margin:0;padding:0}
+.cfpy__pr{display:grid;grid-template-columns:110px 90px minmax(0,1fr) auto 28px;align-items:center;gap:4px 14px;
+  padding:9px var(--w-cardpad) 9px calc(var(--w-cardpad) + 10px);border-top:1px solid var(--tx-line);font-size:12.5px}
+.cfpy__pl--all .cfpy__pr{padding-inline-start:var(--w-cardpad)}
+.cfpy__pr--due{background-color:color-mix(in srgb,var(--tx-warn-soft) 45%,transparent)}
+.cfpy__pd{color:var(--tx-ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cfpy__pa{justify-self:end;font-weight:700;color:var(--tx-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cfpy__pa--off{font-weight:500;color:var(--tx-ink-3)}
+.cfpy__ph{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0;color:var(--tx-ink-2)}
+.cfpy__ref{font-size:11px;color:var(--tx-ink-3)}
+.cfpy__pp{flex-basis:100%;font-size:11.5px;color:var(--tx-ink-3)}
+.cfpy__pt{justify-self:end}
+.cfpy__pm{justify-self:end;display:flex;align-items:center}
+.cfpy__pm--take{grid-column:4 / -1}
+.cfpy__pr:has(.cfpy__pm--take) .cfpy__pt{display:none}
+.cfpy__blank{margin:0;padding:4px var(--w-cardpad) 16px;font-size:12.5px;color:var(--tx-ink-2)}
+.cfpy__foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;padding:10px var(--w-cardpad);
+  border-top:1px solid var(--tx-line);background-color:var(--tx-canvas);font-size:11.5px;line-height:1.45;color:var(--tx-ink-3);
+  font-variant-numeric:tabular-nums}
+.cfpy__foot-r{display:inline-flex;align-items:center;gap:6px}
+
+@media (max-width:1100px){
+  .cfpy__figs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cfpy__fig:nth-child(3){border-inline-start:0}
+  .cfpy__fig:nth-child(n+3){border-top:1px solid var(--tx-line)}
+  .cfpy__band{flex-wrap:wrap}
+}
+@media (max-width:760px){
+  .cfpy__gh{grid-template-columns:minmax(0,1fr) auto 28px}
+  .cfpy__gu{display:none}
+  .cfpy__pr{grid-template-columns:72px minmax(0,1fr) auto 28px;padding-inline-start:var(--w-cardpad)}
+  .cfpy__pa{grid-column:2;justify-self:start;grid-row:1}
+  .cfpy__ph{grid-column:2;grid-row:2}
+  .cfpy__pd{grid-row:1 / span 2}
+  .cfpy__pt{grid-column:3;grid-row:1 / span 2}
+  .cfpy__pm{grid-column:4;grid-row:1 / span 2}
+  .cfpy__pm--take{grid-column:3 / -1}
+  .cfpy__tick-d{display:none}
+}
+@media (max-width:620px){
+  /* Until the phone reference: a pack's standing drops under its name so the name keeps the width. */
+  .cfpy__gh{grid-template-columns:minmax(0,1fr) 28px}
+  .cfpy__gn{grid-column:1;grid-row:1}
+  .cfpy__gs{grid-column:1;grid-row:2;justify-self:start;text-align:start}
+  .cfpy__gh .cfpy__pm{grid-column:2;grid-row:1 / span 2}
+}
+
+/* ══ MODAL · A SUB LINE AND A CLOSE BUTTON IN THE HEAD · 3 Dec 2026 ══ */
+.modal__hd--x{position:relative;padding-inline-end:52px}
+.modal__sub{margin:4px 0 0;font-size:12.5px;line-height:1.45;color:var(--tx-ink-3);text-wrap:pretty}
+.modal__x{position:absolute;top:16px;right:16px;display:grid;place-items:center;inline-size:30px;block-size:30px;border:0;border-radius:var(--tx-r2);
+  background:transparent;color:var(--tx-ink-3);cursor:pointer}
+.modal__x:hover{background-color:var(--tx-surface-2);color:var(--tx-ink)}
+.modal__x:focus-visible{outline:2px solid var(--tx-accent);outline-offset:1px}
+
+/* ══ CLIENT FILE · RECORD A PAYMENT, FROM THE REFERENCE · 3 Dec 2026 ══════════
+   What it is for (a radio list of cards), how much and when, how it was paid,
+   whether it has arrived, and the receipt (`RecordPaymentSheet`). */
+.rps .modal__body{display:flex;flex-direction:column;gap:16px}
+.rps__fs{margin:0;padding:0;border:0;min-width:0}
+.rps__l{display:block;margin:0 0 7px;padding:0;font-size:12.5px;font-weight:650;color:var(--tx-ink)}
+.rps__opts{display:flex;flex-direction:column;gap:6px}
+.rps__opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;inline-size:100%;padding:9px 12px;
+  border:1px solid var(--tx-line);border-radius:var(--tx-r2);background-color:var(--tx-surface);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rps__opt:hover{border-color:var(--tx-line-strong)}
+.rps__opt:focus-visible{outline:2px solid var(--tx-accent);outline-offset:1px}
+.rps__opt[aria-checked="true"]{border-color:color-mix(in srgb,var(--tx-accent-text) 55%,transparent);background-color:var(--tx-accent-soft)}
+.rps__opt[aria-disabled="true"]{cursor:default;opacity:.6}
+.rps__opt[aria-disabled="true"]:hover{border-color:var(--tx-line)}
+.rps__dot{inline-size:16px;block-size:16px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--tx-line-strong);background-color:var(--tx-surface)}
+.rps__opt[aria-checked="true"] .rps__dot{box-shadow:inset 0 0 0 1.5px var(--tx-accent-text),inset 0 0 0 4px var(--tx-surface);background-color:var(--tx-accent-text)}
+.rps__ot{display:flex;flex-direction:column;gap:1px;min-width:0}
+.rps__ot b{font-size:13px;font-weight:650;color:var(--tx-ink)}
+.rps__ot span{font-size:11.5px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.rps__opt[aria-disabled="true"] .rps__ot b{font-weight:500;color:var(--tx-ink-3)}
+.rps__oa{font-size:13px;font-weight:700;color:var(--tx-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rps__opt[aria-disabled="true"] .rps__oa{font-weight:500;color:var(--tx-ink-3)}
+.rps__more{display:block;margin-top:8px;padding:0;border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--tx-ink-2);cursor:pointer;
+  border-radius:var(--tx-r1)}
+.rps__more:hover{color:var(--tx-ink);text-decoration:underline;text-underline-offset:3px}
+.rps__more:focus-visible{outline:2px solid var(--tx-accent);outline-offset:2px}
+.rps__none{margin:0;font-size:12.5px;color:var(--tx-ink-2)}
+.rps__two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px}
+.rps__two .fld{margin:0}
+.rps__amt{position:relative}
+.rps__amt > span{position:absolute;inset-block:1px;inset-inline-start:1px;display:grid;place-items:center;inline-size:30px;
+  border-inline-end:1px solid var(--tx-line);color:var(--tx-ink-3);font-size:13px;pointer-events:none}
+.rps__amt .ctl{padding-inline-start:40px;font-variant-numeric:tabular-nums}
+.rps__hint{margin:6px 0 0;font-size:11.5px;line-height:1.4;color:var(--tx-ink-3)}
+.rps__hint--bad{color:var(--tx-danger)}
+.rps__seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:var(--tx-r2);background-color:var(--tx-surface-2);
+  box-shadow:inset 0 0 0 1px var(--tx-line)}
+.rps__seg button{block-size:32px;border:0;border-radius:calc(var(--tx-r2) - 2px);background:transparent;font:inherit;font-size:12.5px;font-weight:600;
+  color:var(--tx-ink-2);cursor:pointer}
+.rps__seg button:hover{color:var(--tx-ink)}
+.rps__seg button[aria-checked="true"]{background-color:var(--tx-surface);color:var(--tx-ink);box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px var(--tx-line)}
+[data-theme="dark"] .rps__seg button[aria-checked="true"]{background-color:var(--tx-surface-3);box-shadow:0 0 0 1px var(--tx-line-strong)}
+.rps__seg button:focus-visible,.rps__cards button:focus-visible{outline:2px solid var(--tx-accent);outline-offset:1px}
+.rps__cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rps__cards button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 12px;border:1px solid var(--tx-line);
+  border-radius:var(--tx-r2);background-color:var(--tx-surface);font:inherit;text-align:left;cursor:pointer}
+.rps__cards button:hover{border-color:var(--tx-line-strong)}
+.rps__cards button[aria-checked="true"]{border-color:color-mix(in srgb,var(--tx-accent-text) 55%,transparent);background-color:var(--tx-accent-soft)}
+.rps__cards b{font-size:13px;font-weight:650;color:var(--tx-ink)}
+.rps__cards span{font-size:11.5px;line-height:1.35;color:var(--tx-ink-3)}
+.rps__gym{margin:0;font-size:12.5px;color:var(--tx-ink-2)}
+.rps__rc{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--tx-ink);cursor:pointer}
+.rps__rc input{inline-size:17px;block-size:17px;accent-color:var(--tx-accent-text)}
+.rps .modal__foot{align-items:center}
+.rps__sum{display:flex;flex-direction:column;gap:1px;min-width:0;margin-inline-end:auto}
+.rps__sum b{font-size:13px;font-weight:700;color:var(--tx-ink);font-variant-numeric:tabular-nums}
+.rps__sum span{font-size:11.5px;color:var(--tx-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The dialog keeps its head and foot in view; the body scrolls between them. */
+.rps{display:flex;flex-direction:column;max-height:calc(100% - 40px)}
+.rps .modal__hd,.rps .modal__foot{flex:0 0 auto}
+.rps .modal__body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-top:14px}
+.rps__two--one{grid-template-columns:minmax(0,1fr)}
+
+/* ══ CLIENT FILE · PAYMENTS ON THE PHONE, FROM THE REFERENCE · 3 Dec 2026 ══════
+   Short labels (`.cfx-s`), two-up figures, full-width verbs, the pack's ticks
+   six to a row with their days, and each payment as amount · date over how. */
+.cfpy .cfx-s,.cfpy__lifeb--ft{display:none}
+.cfpy__lifeb--hd{display:contents}
+.cfpy__gs-ok{color:var(--tx-accent-text)}
+@media (max-width:620px){
+  .cfpy .cfx-l{display:none}
+  .cfpy span.cfx-s{display:inline}
+  .cfpy .btn.cfx-s{display:inline-flex}
+
+  .cfpy__fig{padding:14px 16px 15px}
+  .cfpy__v{font-size:26px}
+  .cfpy__band{flex-direction:column;align-items:stretch;gap:10px;padding:12px 16px 14px}
+  .cfpy__band-i{display:none}
+  .cfpy__band p{font-size:13.5px}
+  .cfpy__band-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .cfpy__band-b .btn{justify-content:center;min-block-size:42px;font-size:13.5px}
+  .cfpy__band--warn .cfpy__band-b .btn--secondary{border-color:color-mix(in srgb,var(--tx-warn) 45%,var(--tx-line))}
+
+  .cfpy__ch{flex-wrap:nowrap;align-items:flex-start}
+  .cfpy__cn .cfpy__cnn{order:1;flex-basis:100%}
+  .cfpy__cn{row-gap:4px}
+  .cfpy__ca .btn--icon,.cfpy__ca > button{inline-size:40px;block-size:36px;border:1px solid var(--tx-line-strong);border-radius:var(--tx-r2)}
+  .cfpy__lifeb--hd{display:none}
+  .cfpy__lifeb--ft{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 var(--w-cardpad) 16px}
+  .cfpy__lifeb--ft .btn{justify-content:center;min-block-size:42px;font-size:13.5px}
+  .cfpy__lifeb--ft .btn:only-child{grid-column:1/-1}
+  .cfpy__tk{padding-bottom:14px}
+  .cfpy__tk-n{display:none}
+  .cfpy__tk-h{font-size:13px}
+  .cfpy__ticks{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 6px}
+  .cfpy__tick{block-size:28px;border-radius:6px}
+  .cfpy__ticks li:not(.on) .cfpy__tick{background-color:color-mix(in srgb,var(--tx-warn-soft) 55%,transparent);box-shadow:none;
+    border:1px dashed color-mix(in srgb,var(--tx-warn) 50%,transparent)}
+  .cfpy__tick-d{display:block;font-size:11px}
+
+  .cfpy__lh,.cfpy__lt{flex-direction:column;align-items:stretch}
+  .cfpy__lh{gap:10px;padding:14px var(--w-cardpad)}
+  .cfpy__h{font-size:17px}
+  .cfpy__lt .seg{display:grid;grid-template-columns:1fr 1fr}
+  .cfpy__lt .seg__b{block-size:34px;justify-content:center;font-size:13.5px}
+  .cfpy__lh > .btn{justify-content:center;min-block-size:42px;font-size:14px;border-color:var(--tx-ink)}
+
+  .cfpy__gh{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:12px var(--w-cardpad)}
+  .cfpy__gn b{flex-wrap:nowrap;justify-content:space-between;align-items:flex-start}
+  .cfpy__gnn{font-size:14.5px}
+  .cfpy__gn b .tag{flex:0 0 auto}
+  .cfpy__gn > span{font-size:12px}
+  .cfpy__gs{font-size:12.5px}
+
+  .cfpy__pr{grid-template-columns:auto minmax(0,1fr) auto auto;gap:2px 6px;
+    padding:12px var(--w-cardpad) 12px calc(var(--w-cardpad) + 12px)}
+  .cfpy__pl--all .cfpy__pr{padding-inline-start:var(--w-cardpad)}
+  .cfpy__pa{grid-column:1;grid-row:1;justify-self:start;font-size:15px}
+  .cfpy__pd{grid-column:2;grid-row:1;align-self:center;font-size:12.5px;color:var(--tx-ink-3)}
+  .cfpy__pd::before{content:"· "}
+  .cfpy__ph{grid-column:1 / 3;grid-row:2;font-size:12.5px}
+  .cfpy__pt{grid-column:3;grid-row:1 / span 2;align-self:center}
+  .cfpy__pm{grid-column:4;grid-row:1 / span 2;align-self:center}
+  .cfpy__pm--take{grid-column:3 / -1}
+  .cfpy__foot{flex-direction:column;align-items:flex-start;gap:2px;font-size:12px}
+  .cfpy__foot > span:first-child{color:var(--tx-ink-2)}
+}
+/* NudgeButton wraps its button in `.ndg`: the wrapper of the copy not in use takes no place. */
+.cfpy__band-b > .ndg:has(> .cfx-s){display:none}
+.cfpy__band-b > .ndg{display:inline-flex}
+@media (max-width:620px){
+  .cfpy__band-b > .ndg:has(> .cfx-s){display:flex}
+  .cfpy__band-b > .ndg:has(> .cfx-l){display:none}
+  .cfpy__band-b > .ndg > .btn{flex:1 1 auto}
+  .cfpy__band-b > .ndg{inline-size:100%;margin:0;justify-self:stretch;align-items:stretch}
+  .cfpy__band-b > .ndg > .btn{inline-size:100%}
+}
+/* One right edge for every tag on the phone (3 Dec 2026): pack heads and payment rows both keep a 28px slot for
+   the ⋯, drawn or not, and the same gap before it — so Current, Finished, Paid and Written off line up. */
+@media (max-width:620px){
+  .cfpy__gh{grid-template-columns:minmax(0,1fr) 28px;column-gap:8px}
+  .cfpy__pr{grid-template-columns:auto minmax(0,1fr) auto 28px;column-gap:8px}
+  .cfpy__gh .cfpy__pm,.cfpy__pr .cfpy__pm{justify-self:end;inline-size:28px;justify-content:flex-end}
+  .cfpy__pr .cfpy__pm--take{inline-size:auto}
+}

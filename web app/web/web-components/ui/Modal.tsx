@@ -33,6 +33,8 @@ export function Modal({
   inline,
   sheet,
   className,
+  sub,
+  onClose,
   children,
 }: {
   /** A question, when the modal asks for a decision. */
@@ -65,6 +67,10 @@ export function Modal({
    *  a short confirm stays a centred question. */
   sheet?: boolean;
   className?: string;
+  /** One line under the title saying what the dialog is for (3 Dec 2026). */
+  sub?: ReactNode;
+  /** Draws a close button in the head. Escape and the scrim stay the host's. */
+  onClose?: () => void;
   children: ReactNode;
 }) {
   const id = useId();
@@ -102,10 +108,19 @@ export function Modal({
           : { width }
       }
     >
-      <div className="modal__hd">
+      <div className={onClose ? 'modal__hd modal__hd--x' : 'modal__hd'}>
         <h2 className="modal__t" id={`${id}-t`} style={{ margin: 0 }}>
           {title}
         </h2>
+        {sub ? <p className="modal__sub">{sub}</p> : null}
+        {onClose ? (
+          <button type="button" className="modal__x" aria-label="Close" onClick={onClose}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        ) : null}
       </div>
       <div className="modal__body" id={`${id}-b`}>
         {children}

@@ -51,18 +51,32 @@ function todayISO(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-type Mode = null | 'pause' | 'resume' | 'extend' | 'end';
+export type PackLifeMode = null | 'pause' | 'resume' | 'extend' | 'end';
+type Mode = PackLifeMode;
 
 export function PackLife({
   clientId,
   pkg,
   adjustments,
+  mode: asked,
+  onModeChange,
+  buttons = true,
+  className,
 }: {
   clientId: string;
   pkg: ClientPackageWire;
   adjustments: PackageAdjustmentWire[];
+  /** Controlled from the pack card's own head (3 Dec 2026): its verbs open the forms drawn here. */
+  mode?: Mode;
+  onModeChange?: (mode: Mode) => void;
+  /** False where the caller draws Pause · Give more time · End itself. */
+  buttons?: boolean;
+  /** Replaces the default top rule — the pack card lays this out in its own band. */
+  className?: string;
 }) {
-  const [mode, setMode] = useState<Mode>(null);
+  const [own, setOwn] = useState<Mode>(null);
+  const mode = asked !== undefined ? asked : own;
+  const setMode = (m: Mode) => (onModeChange ? onModeChange(m) : setOwn(m));
   const [reason, setReason] = useState('');
   const [days, setDays] = useState('14');
   const [effective, setEffective] = useState(todayISO());
@@ -72,6 +86,15 @@ export function PackLife({
      twice. A new form is a new extension, so opening it mints a fresh one. */
   const [extendId, setExtendId] = useState(() => newId());
   const [pending, startTransition] = useTransition();
+
+  /* Whoever opened it — a button here or the card's head — a form opens fresh: adjusted while rendering, on the
+     change, rather than in an effect. */
+  const [seen, setSeen] = useState<Mode>(mode);
+  if (mode !== seen) {
+    setSeen(mode);
+    if (mode === 'extend') setExtendId(newId());
+    if (mode === 'pause' || mode === 'resume') setEffective(todayISO());
+  }
 
   /* FOCUS FOLLOWS THE FORM. The buttons unmounted when a form opened, so focus fell to <body>; Cancel did
      it again and Escape did nothing. Opening focuses the form's first field (`data-initial` where a
@@ -114,7 +137,8 @@ export function PackLife({
   return (
     <div
       ref={rootRef}
-      style={{ marginTop: 14, borderTop: '1px solid var(--tx-line)', paddingTop: 12 }}
+      className={className}
+      style={className ? undefined : { marginTop: 14, borderTop: '1px solid var(--tx-line)', paddingTop: 12 }}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && mode !== null && !pending) {
           e.stopPropagation();
@@ -152,7 +176,7 @@ export function PackLife({
       )}
 
       {/* ── The three buttons ──────────────────────────────────────────── */}
-      {mode === null && (
+      {mode === null && buttons && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {paused ? (
             <Button

@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 import type { BusinessWire } from '@/lib/practice/types';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
-import { Plus } from '@/components/shell/Icons';
+import { Check, Plus } from '@/components/shell/Icons';
+import { NudgeButton } from '@/components/nudge/NudgeButton';
 import { rupees } from '@/lib/today/time';
 import { writeOffPayment } from '@/lib/money/actions';
 import { remind as draftReminder } from '@/lib/today/actions';
@@ -31,17 +32,16 @@ import type {
 import { CollectSheet } from './CollectSheet';
 import { InvoiceSheet } from './InvoiceSheet';
 import { DeletePaymentSheet, EditPaymentSheet, RefundSheet, WriteOffOwedSheet } from './MoneySheets';
-import { PackLife } from './PackLife';
+import { PackLife, type PackLifeMode } from './PackLife';
 import { PackPanel } from './PackPanel';
-import { Blank, isoDateStr, longDateStr, num } from './shared';
+import { RecordPaymentSheet } from './RecordPaymentSheet';
+import { dateStr, isoDateStr, longDateStr, num } from './shared';
 import { Button } from '@/web-components/ui/Button';
 import { Card } from '@/web-components/ui/Card';
 import { EmptyState } from '@/web-components/ui/EmptyState';
 import { Modal, ModalHost } from '@/web-components/ui/Modal';
-import { RowMenu } from '@/web-components/ui/RowMenu';
-import { Stat, Stats } from '@/web-components/ui/Stat';
-import { SubscriptionBar } from '@/web-components/ui/SubscriptionBar';
-import { Table, Row } from '@/web-components/ui/Table';
+import { RowMenu, type RowMenuItem } from '@/web-components/ui/RowMenu';
+import { Segment, SegmentButton } from '@/web-components/ui/Segment';
 import { Tag } from '@/web-components/ui/Tag';
 import { newId } from '@/lib/ids';
 
@@ -275,6 +275,8 @@ export function PaymentsTab({
     pkg: ClientPackageWire;
     settling: ClientPaymentWire | null;
   }>(null);
+  /** The Record a payment dialog (3 Dec 2026): a sale, a renewal or a balance, and the money in one go. */
+  const [recording, setRecording] = useState<null | { initial: ClientPackageWire | null; start?: 'renew' }>(null);
   const [invoicing, setInvoicing] = useState<ClientPaymentWire | null>(null);
   const [writingOff, setWritingOff] = useState<ClientPaymentWire | null>(null);
   /** The pack whose dues are being forgiven, or refunded. */
@@ -283,6 +285,10 @@ export function PaymentsTab({
   const [editing, setEditing] = useState<ClientPaymentWire | null>(null);
   const [deleting, setDeleting] = useState<ClientPaymentWire | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The ledger's two readings: every pack with its payments under it, or every payment flat. */
+  const [view, setView] = useState<'pack' | 'all'>('pack');
+  /** The pack card's head drives PackLife's forms. */
+  const [life, setLife] = useState<PackLifeMode>(null);
   /* One id per reminder attempt, kept until it lands, so a retry logs no second
      nudge (the cooldown reads that log). */
   const [reminderId, setReminderId] = useState(() => newId());
@@ -316,7 +322,6 @@ export function PaymentsTab({
   /* Server-computed per pack and summed here, never re-added from the rows. */
   const collected = packages.reduce((s, p) => s + num(p.amountPaid), 0);
   const outstanding = packages.reduce((s, p) => s + owedOn(p), 0);
-  const pending = payments.filter((p) => p.status === 'pending');
   const collectedCount = payments.filter(isCollected).length;
   /* Money the trainer has decided never to chase. It is not owed and it was
      never collected — see `owedOn` — so the tile says so rather than reporting
@@ -443,6 +448,22 @@ export function PaymentsTab({
           onClose={() => setCollecting(null)}
         />
       )}
+      {recording && (
+        <RecordPaymentSheet
+          client={client}
+          packages={packages}
+          payments={payments}
+          priceList={priceList}
+          initial={recording.initial}
+          start={recording.start ?? null}
+          now={now}
+          onClose={() => setRecording(null)}
+          onMoreOptions={() => {
+            setRecording(null);
+            setPanel('sell');
+          }}
+        />
+      )}
       {forgiving && (
         <WriteOffOwedSheet clientId={clientId} pkg={forgiving} onClose={() => setForgiving(null)} />
       )}
@@ -506,190 +527,534 @@ export function PaymentsTab({
     );
   }
 
-  /* ── one pack's bar ─────────────────────────────────────────────────────── */
+  /* ════════════════════════════════════════════════════════════════════════
+     THE TAB, FROM THE REFERENCE · 3 Dec 2026
+     ════════════════════════════════════════════════════════════════════════
+     Three cards, each answering what the one above leaves open:
 
-  function packBar(pkg: ClientPackageWire, isQueued: boolean) {
+     · **the summary** — owed now · the current pack · paid · billed, and under
+       them, only when there is one, the one thing to do about money this week
+       (a pack running out, or money owed) with its two verbs.
+     · **the pack in play** — what it cost, how it was paid, till when, its
+       life verbs (Give more time · Pause · ⋯), and a tick per session with the
+       day each was charged.
+     · **packs and payments** — every pack with its payments under it, or every
+       payment flat, newest first. */
+
+  const who = voiceOf(client);
+  const perWeek = client.slots.length > 0 ? client.slots.length : client.schedule.sessionsPerWeek ?? null;
+
+  /* The live pack's charges, for its ticks — `adjustments` is read for the live pack only. */
+  const charges =
+    current && livePackageId(packages) === current.id
+      ? adjustments
+          .filter((a) => a.kind === 'session' && a.reversedAt == null)
+          .sort((a, b) => a.effectiveAt - b.effectiveAt)
+      : [];
+
+  const curTotal = current?.basis === 'sessions' ? current.sessionsTotal : null;
+  const curLeft = current && curTotal ? current.sessionsRemaining ?? 0 : null;
+  const curUsed = curTotal != null && curLeft != null ? curTotal - curLeft : null;
+  const runout = current && curLeft != null && curLeft > 0 ? runoutOf(curLeft, client, now) : null;
+  /* Past the pack's own end date the calendar closes it first, so that is the date that matters. */
+  const runsOut =
+    current?.endDate && runout && runout > Date.parse(`${current.endDate}T00:00:00`)
+      ? null
+      : runout;
+  const endsIn = current?.endDate ? daysUntil(current.endDate, now) : null;
+
+  /* ── the band under the figures: one thing, the most pressing ─────────── */
+  const ending =
+    current && queued.filter((p) => !p.sessionId).length === 0 && current.pausedAt == null
+      ? curLeft != null
+        ? curLeft <= 2
+        : endsIn != null && endsIn <= 7
+      : false;
+  const owedLate = nextDue && nextDue.tone !== 'neutral';
+
+  const lastPayOn = (pkg: ClientPackageWire) =>
+    payments
+      .filter((p) => p.packageId === pkg.id && isCollected(p))
+      .sort((a, b) => b.bookAt - a.bookAt)[0] ?? null;
+
+  /* ── figures ───────────────────────────────────────────────────────────── */
+  const lastOff = payments
+    .filter((p) => p.status === 'write_off')
+    .sort((a, b) => (b.writtenOffAt ?? b.bookAt) - (a.writtenOffAt ?? a.bookAt))[0];
+  const firstPaid = payments.filter(isCollected).sort((a, b) => a.bookAt - b.bookAt)[0];
+  const rateOf = (pkg: ClientPackageWire | null) =>
+    pkg && pkg.basis === 'sessions' && pkg.sessionsTotal ? Math.round(num(pkg.amount) / pkg.sessionsTotal) : null;
+  const curRate = rateOf(current);
+
+  /* ── the ledger's two readings ─────────────────────────────────────────── */
+  const groups = [...packages].sort((a, b) => b.createdAt - a.createdAt);
+  const loose = ledger.filter((p) => !p.packageId || !byPackage.has(p.packageId));
+
+
+  function payMenu(p: ClientPaymentWire): RowMenuItem[] {
+    const against = p.packageId ? byPackage.get(p.packageId) : null;
+    const eligible = canInvoice(p);
+    const refund = p.status === 'refund';
+    /* A refund row is frozen, and a refunded pack takes no payment write at all (the server answers PACKAGE_CLOSED),
+       so nothing that would be refused is offered. An item that is refused is not drawn. */
+    const frozen = refund || against?.status === 'refunded';
+    return [
+      ...(p.status === 'pending' && against && !frozen
+        ? [{ key: 'settle', label: 'Mark it paid…', onSelect: () => setCollecting({ pkg: against, settling: p }) }]
+        : []),
+      ...(billable && eligible.ok
+        ? [{ key: 'inv', label: eligible.already ? 'Open the invoice' : 'Raise an invoice…', onSelect: () => setInvoicing(p) }]
+        : []),
+      ...(p.reference
+        ? [
+            {
+              key: 'copy',
+              label: 'Copy the reference',
+              onSelect: () => {
+                navigator.clipboard?.writeText(p.reference!).then(
+                  () => toast.show({ tone: 'ok', variant: 'receipt', title: `Reference ${p.reference} copied` }),
+                  () => toast.show({ tone: 'danger', title: 'Could not copy it' }),
+                );
+              },
+            },
+          ]
+        : []),
+      ...(!frozen ? [{ key: 'edit', label: 'Correct it…', onSelect: () => setEditing(p) }] : []),
+      ...(!frozen
+        ? [
+            { key: 'sep', separator: true as const },
+            ...(p.status === 'pending'
+              ? [{ key: 'off', label: 'Write it off…', danger: true, onSelect: () => setWritingOff(p) }]
+              : []),
+            { key: 'del', label: 'Delete (recorded by mistake)…', danger: true, onSelect: () => setDeleting(p) },
+          ]
+        : []),
+    ];
+  }
+
+  function packMenu(pkg: ClientPackageWire, { inCard = false }: { inCard?: boolean } = {}): RowMenuItem[] {
     const owed = owedOn(pkg);
-    /* A pack whose balance went to zero because the trainer LET IT GO is not a
-       pack that was paid for, and `Paid in full` on it is the same class of
-       self-contradiction the Outstanding tile had — see `owedOn`. */
-    const letGo = payments.some((p) => p.packageId === pkg.id && p.status === 'write_off');
-    const due = pkg.dueDate && owed > 0 ? dueRead(pkg.dueDate, now) : null;
-    const settleRow =
-      payments.find((p) => p.packageId === pkg.id && p.status === 'pending') ?? null;
+    const closed = pkg.status === 'cancelled' || pkg.status === 'refunded';
+    const isCurrent = current?.id === pkg.id;
+    return [
+      ...(owed > 0 && !closed
+        ? [
+            { key: 'take', label: 'Take a payment…', onSelect: () => setRecording({ initial: pkg }) },
+            { key: 'forgive', label: 'Write off what’s owed…', onSelect: () => setForgiving(pkg) },
+          ]
+        : []),
+      /* A queued pack gets no Renew — renewing the one behind the one in play would sell a third. Nor does a single
+         session's own sale: there is no pack to repeat. */
+      ...(isCurrent && !pkg.sessionId ? [{ key: 'renew', label: 'Renew it…', onSelect: () => setPanel(pkg) }] : []),
+      ...(owed <= 0 && refundable(pkg, payments)
+        ? [{ key: 'refund', label: 'Refund…', danger: true, onSelect: () => setRefunding(pkg) }]
+        : []),
+      ...(inCard ? [{ key: 'end', label: 'End this pack…', danger: true, onSelect: () => setLife('end') }] : []),
+    ];
+  }
 
+  /** A pack's standing, on the right of its row: *₹9,000 · paid in full* · *₹9,000 · ₹8,500 paid · ₹500 written off*. */
+  function standing(pkg: ClientPackageWire) {
+    const amount = num(pkg.amount);
+    const paid = num(pkg.amountPaid);
+    const owed = owedOn(pkg);
+    const off = payments
+      .filter((p) => p.packageId === pkg.id && p.status === 'write_off')
+      .reduce((s, p) => s + num(p.amount), 0);
+    const back = num(pkg.amountRefunded);
+    const bits: string[] = [];
+    if (owed > 0) bits.push(paid > 0 ? `${rupees(paid)} paid · ${rupees(owed)} owed` : `${rupees(owed)} owed`);
+    else if (off > 0) bits.push(`${rupees(paid)} paid · ${rupees(off)} written off`);
+    else if (back > 0) bits.push(`${rupees(back)} refunded`);
+    else if (pkg.status === 'cancelled' && paid < amount) bits.push(paid > 0 ? `${rupees(paid)} paid` : 'nothing paid');
+    
     return (
-      <SubscriptionBar
-        key={pkg.id}
-        label={isQueued ? 'A pack waiting behind the current one' : 'The pack in play'}
-        name={packLabel(pkg)}
-        status={liveTag(pkg, isQueued)}
-        facts={[
-          { k: 'Amount', v: rupees(num(pkg.amount)) },
-          {
-            k: 'Balance',
-            v: owed > 0 ? rupees(owed) : letGo ? 'Written off' : 'Paid in full',
-            tone: owed > 0 ? (due && due.tone !== 'neutral' ? due.tone : 'neutral') : letGo ? 'warn' : 'acc',
-          },
-          {
-            k: 'Due',
-            /*
-              A DATE ONLY WHILE SOMETHING IS OWED.
-              This read `dueDate` first and printed it whatever the balance
-              was, so settling a pack left the bar saying *BALANCE Paid in
-              full* and *DUE 23 Sep* side by side - two cells of one bar
-              disagreeing about whether the trainer is owed money. The date is
-              a fact about a debt; with no debt there is nothing it is the date
-              OF. Caught by driving the settle, not by reading the props.
-            */
-            v: owed <= 0
-              ? 'Nothing due'
-              : pkg.dueDate
-                ? isoDateStr(pkg.dueDate)
-                : 'No date set',
-            tone: due && due.tone !== 'neutral' ? due.tone : 'neutral',
-          },
-          {
-            k: 'Sessions left',
-            v: pkg.sessionsTotal
-              ? `${pkg.sessionsRemaining ?? 0} / ${pkg.sessionsTotal}`
-              : 'Unlimited',
-            /* Two left is the renewal conversation, and it is the one number on
-               this bar that is about the training rather than the money. */
-            tone:
-              pkg.sessionsTotal && (pkg.sessionsRemaining ?? 0) <= 2 ? 'danger' : 'neutral',
-          },
-          { k: 'Valid till', v: pkg.endDate ? isoDateStr(pkg.endDate) : 'No end date' },
-        ]}
-        actions={
-          <>
-            {owed > 0 && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setCollecting({ pkg, settling: settleRow })}
-              >
-                Take a payment
-              </Button>
-            )}
-            {owed > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => setForgiving(pkg)}>
-                Write off what&rsquo;s owed
-              </Button>
-            )}
-            {owed <= 0 && refundable(pkg, payments) && (
-              <Button variant="ghost" size="sm" className="cfpay__end" onClick={() => setRefunding(pkg)}>
-                Refund
-              </Button>
-            )}
-            {/* A queued pack gets no Renew — renewing the one behind the one in
-                play would sell a third. See the header. */}
-            {/* V32 · nor does a single session's own sale: there is no pack to repeat. */}
-            {!isQueued && !pkg.sessionId && (
-              <Button variant="secondary" size="sm" onClick={() => setPanel(pkg)}>
-                Renew
-              </Button>
-            )}
-          </>
-        }
-      />
+      <>
+        <b>{rupees(amount)}</b> · {bits.length > 0 ? bits.join(' · ') : <span className="cfpy__gs-ok">paid in full</span>}
+      </>
     );
   }
 
+  function packTag(pkg: ClientPackageWire) {
+    if (pkg.status === 'active') {
+      if (pkg.id === current?.id) return liveTag(pkg, false);
+      return liveTag(pkg, true);
+    }
+    const t = closedTag(pkg);
+    return <Tag tone={t.tone}>{t.label}</Tag>;
+  }
+
+  function payRow(p: ClientPaymentWire, withPack: boolean) {
+    const off = p.status === 'write_off';
+    const refund = p.status === 'refund';
+    const settled = isCollected(p);
+    const against = p.packageId ? byPackage.get(p.packageId) : null;
+    const items = payMenu(p);
+    const how = methodLabel(p.method);
+    return (
+      <li key={p.id} className={`cfpy__pr${p.status === 'pending' ? ' cfpy__pr--due' : ''}`}>
+        <span className="cfpy__pd">{dateStr(p.bookAt)}</span>
+        <span className={`cfpy__pa${off ? ' cfpy__pa--off' : ''}`}>{rupees(num(p.amount))}</span>
+        <span className="cfpy__ph">
+          {off ? (
+            <>
+              Written off{p.note ? <span className="cfpy__ref"> {p.note}</span> : null}
+            </>
+          ) : how ? (
+            <>
+              {how}
+              {p.reference && <span className="cfpy__ref mono">{p.reference}</span>}
+            </>
+          ) : (
+            <span className="ink3">{p.status === 'pending' ? 'Not paid yet' : '—'}</span>
+          )}
+          {withPack && (
+            <span className="cfpy__pp">{against ? packLabel(against) : 'Not against a pack'}</span>
+          )}
+        </span>
+        <span className="cfpy__pt">
+          {off ? (
+            <Tag>Written off</Tag>
+          ) : refund ? (
+            <Tag tone="warn">Refund</Tag>
+          ) : settled ? (
+            <Tag tone="ok">Paid</Tag>
+          ) : (
+            <Tag tone="warn">Pending</Tag>
+          )}
+        </span>
+        <span className="cfpy__pm">
+          {items.length > 0 ? (
+            <RowMenu label={`${rupees(num(p.amount))} on ${longDateStr(p.bookAt)}`} items={items} />
+          ) : null}
+        </span>
+      </li>
+    );
+  }
+
+  /** What is owed on a pack with no pending row to say so — a row with its verb, on top of the pack's payments. */
+  function owedRow(pkg: ClientPackageWire) {
+    const dueIn = pkg.dueDate ? dueRead(pkg.dueDate, now) : null;
+    return (
+      <li key={`owed-${pkg.id}`} className="cfpy__pr cfpy__pr--due">
+        <span className="cfpy__pd">{pkg.dueDate ? isoDateStr(pkg.dueDate) : 'No date'}</span>
+        <span className="cfpy__pa">{rupees(owedOn(pkg))}</span>
+        <span className="cfpy__ph">
+          {dueIn ? <>Due {dueIn.text}</> : 'Owed, no due date set'}
+          {view === 'all' && <span className="cfpy__pp">{packLabel(pkg)}</span>}
+        </span>
+        <span className="cfpy__pt">
+          <Tag>Owed</Tag>
+        </span>
+        <span className="cfpy__pm cfpy__pm--take">
+          <Button variant="secondary" size="sm" onClick={() => setRecording({ initial: pkg })}>
+            Take a payment
+          </Button>
+        </span>
+      </li>
+    );
+  }
+
+  const lifeButtons = current ? (
+    current.pausedAt == null ? (
+      <>
+        <Button variant="secondary" size="sm" onClick={() => setLife('extend')}>
+          Give more time
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => setLife('pause')}>
+          Pause
+        </Button>
+      </>
+    ) : (
+      <Button variant="secondary" size="sm" onClick={() => setLife('resume')}>
+        Start it again
+      </Button>
+    )
+  ) : null;
+
   return (
-    <>
+    <div className="cfpy">
       {/* V50 · what this client says they've paid — confirm it here or on Business; nothing counts until you do. */}
       <ClaimsQueue claims={claims} now={now} />
-      {/*
-        THE FOUR FIGURES, AND THE ORDER CHANGED.
 
-        It was billed · collected · pending · next payment — history, history,
-        history, then the one forward-looking answer, on a screen a trainer opens
-        because somebody owes them money. The lead is now what is owed and when,
-        and the two lifetime figures follow. Nothing was added; the reading order
-        was wrong.
-      */}
-      <Stats up={4} className="cfstats">
-        <Stat
-          label="Outstanding"
-          value={outstanding > 0 ? rupees(outstanding) : 'Nothing'}
-          detail={
-            pending.length > 0
-              ? `${pending.length} invoice${pending.length === 1 ? '' : 's'} open`
-              : outstanding > 0
-                ? `on ${unpaidPacks} pack${unpaidPacks === 1 ? '' : 's'}, not paid yet`
-                : writtenOff > 0
-                  ? `${rupees(writtenOff)} written off`
-                  : `${first} is square with you`
-          }
-          /* RED ONLY ONCE IT IS LATE. The whole tile was danger the moment anything was owed, so Sneha's
-              ₹8,000 — not due for four days — read as a debt in default. `dueRead` already has the ladder. */
-          tone={
-            outstanding > 0
-              ? nextDue && nextDue.tone !== 'neutral'
-                ? nextDue.tone
-                : undefined
-              : 'acc'
-          }
-        />
-        <Stat
-          label="Next payment"
-          value={
-            nextDuePkg?.dueDate
-              ? isoDateStr(nextDuePkg.dueDate)
-              : outstanding > 0
-                ? 'No date set'
-                : 'Nothing due'
-          }
-          detail={
-            nextDue
-              ? nextDue.text
-              : outstanding > 0
-                ? `${rupees(outstanding)} outstanding`
-                : 'nothing on the clock'
-          }
-          tone={nextDue && nextDue.tone !== 'neutral' ? nextDue.tone : undefined}
-        />
-        <Stat
-          label="Collected, all time"
-          value={rupees(collected)}
-          detail={<>{collectedCount} payment{collectedCount === 1 ? '' : 's'}</>}
-        />
-        <Stat
-          label="Billed, all time"
-          value={rupees(billed)}
-          detail={<>{packages.length} pack{packages.length === 1 ? '' : 's'}</>}
-        />
-      </Stats>
+      {/* ── the summary ─────────────────────────────────────────────────── */}
+      <Card bare className="cfpy__sum">
+        <dl className="cfpy__figs">
+          <div className="cfpy__fig">
+            <dt>Owed now</dt>
+            <dd
+              className={`cfpy__v${
+                outstanding <= 0 ? ' cfpy__v--ok' : owedLate ? ` cfpy__v--${nextDue!.tone}` : ''
+              }`}
+            >
+              {rupees(outstanding)}
+            </dd>
+            <dd className="cfpy__d">
+              {outstanding > 0
+                ? nextDue
+                  ? `Due ${isoDateStr(nextDuePkg!.dueDate!)} · ${nextDue.text}`
+                  : `On ${unpaidPacks} pack${unpaidPacks === 1 ? '' : 's'}, no due date set`
+                : writtenOff > 0 && lastOff
+                  ? `All paid up · ${rupees(writtenOff)} written off in ${MONTHS[new Date(lastOff.writtenOffAt ?? lastOff.bookAt).getMonth()]}`
+                  : 'All paid up'}
+            </dd>
+          </div>
+          <div className="cfpy__fig">
+            <dt>
+              <span className="cfx-l">Current pack</span>
+              <span className="cfx-s">Pack left</span>
+            </dt>
+            {current ? (
+              curTotal ? (
+                <dd className={`cfpy__v${curLeft != null && curLeft <= 2 ? ' cfpy__v--warn' : ''}`}>
+                  {curLeft}{' '}
+                  <small>
+                    of {curTotal}
+                    <span className="cfx-l"> left</span>
+                  </small>
+                </dd>
+              ) : (
+                <dd className="cfpy__v">
+                  {current.endDate ? (
+                    <>
+                      <small>till</small> {isoDateStr(current.endDate)}
+                    </>
+                  ) : (
+                    'Open'
+                  )}
+                </dd>
+              )
+            ) : (
+              <dd className="cfpy__v cfpy__v--none">None</dd>
+            )}
+            <dd className="cfpy__d">
+              {!current
+                ? 'No pack running'
+                : current.pausedAt != null
+                  ? `Paused since ${dateStr(current.pausedAt)}`
+                  : runsOut
+                    ? (
+                        <>
+                          Runs out <span className="cfx-l">around </span>
+                          <span className="cfx-s">~</span>
+                          {weekdayDate(runsOut)}
+                        </>
+                      )
+                    : current.endDate
+                      ? `Valid till ${weekdayDate(Date.parse(`${current.endDate}T00:00:00`))}`
+                      : packLabel(current)}
+            </dd>
+          </div>
+          <div className="cfpy__fig">
+            <dt>{gym ? 'Paid at the gym' : 'Paid to you'}</dt>
+            <dd className="cfpy__v">{rupees(collected)}</dd>
+            <dd className="cfpy__d">
+              {collectedCount > 0 && firstPaid
+                ? `${collectedCount} payment${collectedCount === 1 ? '' : 's'} since ${MONTHS[new Date(firstPaid.bookAt).getMonth()]}`
+                : 'Nothing yet'}
+            </dd>
+          </div>
+          <div className="cfpy__fig">
+            <dt>Billed</dt>
+            <dd className="cfpy__v">{rupees(billed)}</dd>
+            <dd className="cfpy__d">
+              {packages.length} pack{packages.length === 1 ? '' : 's'}
+              {curRate ? ` · ${rupees(curRate)} a session` : ''}
+            </dd>
+          </div>
+        </dl>
 
-      {/* ── the live packs ───────────────────────────────────────────────── */}
+        {outstanding > 0 && nextDuePkg ? (
+          <div className={`cfpy__band${owedLate ? ' cfpy__band--warn' : ''}`}>
+            <WarnIcon />
+            <p>
+              <b>{rupees(owedOn(nextDuePkg))} owed</b> on {packLabel(nextDuePkg)}
+              {nextDue ? <>, due {nextDue.text === 'due today' ? 'today' : nextDue.text}</> : null}.
+              {unpaidPacks > 1 ? ` ${rupees(outstanding)} across ${unpaidPacks} packs.` : ''}
+            </p>
+            <div className="cfpy__band-b">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={remind}
+                disabled={busy}
+                title="Drafts a WhatsApp message and logs it. Nothing is sent until you press send there."
+              >
+                <span className="cfx-l">Draft a reminder</span>
+                <span className="cfx-s">Remind {who.obj}</span>
+              </Button>
+              <Button variant="ink" size="sm" onClick={() => setRecording({ initial: nextDuePkg })}>
+                Take a payment
+              </Button>
+            </div>
+          </div>
+        ) : ending && current ? (
+          <div className="cfpy__band cfpy__band--warn">
+            <WarnIcon />
+            <p>
+              {curLeft != null ? (
+                <>
+                  <b>
+                    {curLeft === 0 ? 'No sessions left.' : `${curLeft} session${curLeft === 1 ? '' : 's'} left.`}
+                  </b>
+                  {runsOut && perWeek ? (
+                    <span className="cfx-l">
+                      {' '}
+                      At {perWeek} a week {who.pos} pack runs out around {weekdayDate(runsOut)}.
+                    </span>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <b>
+                    {endsIn! <= 0 ? 'The pack ends today.' : `The pack ends in ${endsIn} day${endsIn === 1 ? '' : 's'}.`}
+                  </b>
+                </>
+              )}{' '}
+              <span className="cfx-l">Renew now so there&rsquo;s no gap.</span>
+              <span className="cfx-s">
+                Renew now so there&rsquo;s no gap{runsOut ? <> after {weekdayDate(runsOut)}</> : null}.
+              </span>
+            </p>
+            <div className="cfpy__band-b">
+              <NudgeButton
+                clientId={clientId}
+                clientName={clientName}
+                template="renewal"
+                label="Send renewal reminder"
+                className="btn btn--sm btn--secondary cfx-l"
+                showContactedNote={false}
+                now={now}
+              />
+              <NudgeButton
+                clientId={clientId}
+                clientName={clientName}
+                template="renewal"
+                label={`Remind ${who.obj}`}
+                className="btn btn--sm btn--secondary cfx-s"
+                showContactedNote={false}
+                now={now}
+              />
+              <Button variant="ink" size="sm" onClick={() => setRecording({ initial: null, start: 'renew' })}>
+                <span className="cfx-l">Renew and record payment</span>
+                <span className="cfx-s">Renew + record</span>
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Card>
 
+      {/* ── the pack in play ────────────────────────────────────────────── */}
       {current ? (
-        <div className="cfpay__bars">
-          {packBar(current, false)}
-          {/* Pause · Resume · Extend · End — the pack's life, under the pack in play. */}
+        <Card bare className="cfpy__cur">
+          <div className="cfpy__ch">
+            <div className="cfpy__ct">
+              <h2 className="cfpy__cn">
+                <span className="cfpy__cnn">{packLabel(current)}</span>
+                {liveTag(current, false)}
+                {owedOn(current) > 0 ? (
+                  <Tag>{rupees(owedOn(current))} owed</Tag>
+                ) : payments.some((p) => p.packageId === current.id && p.status === 'write_off') ? (
+                  <Tag>Written off</Tag>
+                ) : num(current.amountPaid) > 0 ? (
+                  <Tag tone="ok">Paid in full</Tag>
+                ) : null}
+              </h2>
+              <p className="cfpy__cm">
+                {rupees(num(current.amount))}
+                {curRate ? <span className="cfx-l"> · {rupees(curRate)} a session</span> : null}
+                {(() => {
+                  const last = lastPayOn(current);
+                  const how = last ? methodLabel(last.method) : null;
+                  return last ? ` · paid ${dateStr(last.bookAt)}${how ? ` by ${how}` : ''}` : '';
+                })()}
+                {current.endDate ? ` · valid till ${isoDateStr(current.endDate)}` : ''}
+                {current.endDate && endsIn != null && endsIn >= 0 ? (
+                  <span className="cfx-l">{endsIn === 0 ? ' (today)' : ` (${endsIn} day${endsIn === 1 ? '' : 's'})`}</span>
+                ) : null}
+              </p>
+            </div>
+            <div className="cfpy__ca">
+              <span className="cfpy__lifeb cfpy__lifeb--hd">{lifeButtons}</span>
+              <RowMenu label={packLabel(current)} items={packMenu(current, { inCard: true })} />
+            </div>
+          </div>
+
+          {curTotal != null && curUsed != null ? (
+            <div className="cfpy__tk">
+              <div className="cfpy__tk-h">
+                <span>
+                  <b>{curUsed} used</b> · {curLeft} left
+                </span>
+                <span className="cfpy__tk-n">Each tick is a session charged</span>
+              </div>
+              {curTotal <= 40 ? (
+                <ol className="cfpy__ticks" style={{ ['--n' as string]: curTotal }}>
+                  {Array.from({ length: curTotal }, (_, i) => {
+                    const on = i < curUsed;
+                    /* The i-th charge's day, when the log has it — a pack corrected by hand can have used sessions
+                       with no charge row, and those ticks carry no date rather than a guessed one. */
+                    const at = on ? charges[i - (curUsed - charges.length)]?.effectiveAt : undefined;
+                    return (
+                      <li key={i} className={on ? 'on' : undefined}>
+                        <span className="cfpy__tick" aria-hidden="true">
+                          {on ? <Check size={11} /> : null}
+                        </span>
+                        <span className="cfpy__tick-d">{on ? (at ? dateStr(at) : '') : 'left'}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <div className="cfpy__meter" aria-hidden="true">
+                  <span style={{ inlineSize: `${Math.round((curUsed / curTotal) * 100)}%` }} />
+                </div>
+              )}
+            </div>
+          ) : current.startDate && current.endDate ? (
+            (() => {
+              const start = Date.parse(`${current.startDate}T00:00:00`);
+              const end = Date.parse(`${current.endDate}T00:00:00`);
+              const total = Math.max(1, Math.round((end - start) / 86_400_000));
+              const gone = Math.min(total, Math.max(0, total - (endsIn ?? 0)));
+              return (
+                <div className="cfpy__tk">
+                  <div className="cfpy__tk-h">
+                    <span>
+                      <b>Day {gone}</b> of {total}
+                    </span>
+                    <span className="cfpy__tk-n">
+                      {isoDateStr(current.startDate)} – {isoDateStr(current.endDate)}
+                    </span>
+                  </div>
+                  <div className="cfpy__meter" aria-hidden="true">
+                    <span style={{ inlineSize: `${Math.round((gone / total) * 100)}%` }} />
+                  </div>
+                </div>
+              );
+            })()
+          ) : null}
+
+          {/* On the phone the life verbs sit under the ticks, full width (the reference). */}
+          {life === null && <div className="cfpy__lifeb cfpy__lifeb--ft">{lifeButtons}</div>}
+
+          {/* Pause · Resume · Extend · End — the forms the head's verbs open, the paused notice and the pack's history. */}
           <PackLife
             clientId={clientId}
             pkg={current}
             adjustments={adjustments.length > 0 && livePackageId(packages) === current.id ? adjustments : []}
+            mode={life}
+            onModeChange={setLife}
+            buttons={false}
+            className="cfpy__life"
           />
-          {queued.map((pkg) => packBar(pkg, true))}
-        </div>
+        </Card>
       ) : (
-        <>
-        {/* Only single sessions and no pack: their sales still show, then the gap. */}
-        {liveSingles.length > 0 ? (
-          <div className="cfpay__bars">{liveSingles.map((pkg) => packBar(pkg, true))}</div>
-        ) : null}
-        <Card className="cfpay__gap">
-          <p className="small" style={{ color: 'var(--tx-ink-3)' }}>
-            No pack running. Sessions logged from here are not counted against anything.
-          </p>
-          <div style={{ marginTop: 12, display: 'flex', gap: 9, flexWrap: 'wrap' }}>
+        <Card bare className="cfpy__cur cfpy__cur--none">
+          <p>No pack running. Sessions logged from here are not counted against anything.</p>
+          <div className="cfpy__ca">
             {sellButton('Sell a pack')}
-            {/* The commonest thing to sell somebody with no live pack is the one
-                they just finished, so it is offered directly rather than left to
-                be re-typed into the form. */}
+            {/* The commonest thing to sell somebody with no live pack is the one they just finished. */}
             {past.length > 0 && (
               <Button variant="secondary" onClick={() => setPanel(past[0])}>
                 Repeat their last pack
@@ -697,444 +1062,167 @@ export function PaymentsTab({
             )}
           </div>
         </Card>
-        </>
       )}
 
-      {/* ── the ledger ───────────────────────────────────────────────────── */}
+      {/* ── packs and payments ──────────────────────────────────────────── */}
+      <Card bare className="cfpy__led">
+        <div className="cfpy__lh">
+          <div className="cfpy__lt">
+            <h2 className="cfpy__h">Packs and payments</h2>
+            <Segment label="Show" mode="single">
+              <SegmentButton mode="single" pressed={view === 'pack'} onClick={() => setView('pack')}>
+                By pack
+              </SegmentButton>
+              <SegmentButton mode="single" pressed={view === 'all'} onClick={() => setView('all')}>
+                All payments
+              </SegmentButton>
+            </Segment>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => setRecording({ initial: null })}>
+            <Plus size={14} />
+            Record a payment
+          </Button>
+        </div>
 
-      <Card className="cfpay__gap cfpay__ledger" flush>
-        <Card.Head
-          title={billable ? 'Invoices and payments' : 'Payments'}
-          actions={
-            <>
-              {outstanding > 0 && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={remind}
-                  disabled={busy}
-                  title="Drafts a WhatsApp message and logs it. Nothing is sent until you press send there."
-                >
-                  Draft a reminder
-                </Button>
-              )}
-              {current && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="cfpay__headtake"
-                  onClick={() => setCollecting({ pkg: current, settling: null })}
-                >
-                  Take a payment
-                </Button>
-              )}
-            </>
-          }
-        />
-        {ledger.length === 0 && owedPacks.length === 0 ? (
-          <Blank>Nothing collected yet</Blank>
+        {view === 'pack' ? (
+          <div className="cfpy__groups">
+            {groups.map((pkg) => {
+              const rows = ledger.filter((p) => p.packageId === pkg.id);
+              const owesRow = owedPacks.some((p) => p.id === pkg.id);
+              const total = pkg.basis === 'sessions' ? pkg.sessionsTotal : null;
+              const used = total != null ? total - (pkg.sessionsRemaining ?? 0) : null;
+              const rate = rateOf(pkg);
+              const menu = pkg.id === current?.id ? [] : packMenu(pkg);
+              return (
+                <section key={pkg.id} className="cfpy__g" aria-label={packLabel(pkg)}>
+                  <div className="cfpy__gh">
+                    <div className="cfpy__gn">
+                      <b>
+                        <span className="cfpy__gnn">{packLabel(pkg)}</span> {packTag(pkg)}
+                      </b>
+                      <span>
+                        Bought {pkg.startDate ? isoDateStr(pkg.startDate) : dateStr(pkg.createdAt)}
+                        {pkg.status === 'active' && pkg.endDate
+                          ? ` · valid till ${isoDateStr(pkg.endDate)}`
+                          : rate
+                            ? ` · ${rupees(rate)} a session`
+                            : ''}
+                        {used != null && total != null ? <span className="cfx-s"> · {used} of {total} used</span> : null}
+                      </span>
+                    </div>
+                    <span className="cfpy__gu">
+                      {used != null && total != null ? `${used} of ${total} used` : pkg.sessionId ? 'One session' : ''}
+                    </span>
+                    <span className="cfpy__gs">{standing(pkg)}</span>
+                    <span className="cfpy__pm">
+                      {menu.length > 0 ? <RowMenu label={packLabel(pkg)} items={menu} /> : null}
+                    </span>
+                  </div>
+                  {(rows.length > 0 || owesRow) && (
+                    <ul className="cfpy__pl">
+                      {owesRow && owedRow(pkg)}
+                      {rows.map((p) => payRow(p, false))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+            {loose.length > 0 && (
+              <section className="cfpy__g" aria-label="Not against a pack">
+                <div className="cfpy__gh">
+                  <div className="cfpy__gn">
+                    <b>Not against a pack</b>
+                  </div>
+                </div>
+                <ul className="cfpy__pl">{loose.map((p) => payRow(p, false))}</ul>
+              </section>
+            )}
+          </div>
+        ) : ledger.length === 0 && owedPacks.length === 0 ? (
+          <p className="cfpy__blank">Nothing collected yet.</p>
         ) : (
-          <Table
-            caption={`Every payment on ${clientName}'s file: what moved, against which pack, when, and ${
-              billable ? 'the invoice raised for it' : 'its reference'
-            }`}
-            className={billable ? 'cftx cftx--inv' : 'cftx'}
-            columns={[
-              { key: 'amount', label: 'Amount', numeric: true },
-              { key: 'status', label: 'Status' },
-              { key: 'pack', label: 'Package' },
-              { key: 'when', label: 'Date' },
-              ...(billable ? [{ key: 'inv', label: 'Invoice' }] : []),
-              { key: 'ref', label: 'How it was paid' },
-              { key: 'act', label: '' },
-            ]}
-          >
-            {/* WHAT IS OWED IS A ROW, on top, with the verb on it — in a neutral tag: a debt inside its
-                terms is not an alarm, and *Pending* (amber) stays for an invoice somebody raised. */}
-            {owedPacks.map((pkg) => {
-              const dueIn = pkg.dueDate ? dueRead(pkg.dueDate, now) : null;
-              return (
-                <Row
-                  key={`owed-${pkg.id}`}
-                  cells={[
-                    { key: 'amount', numeric: true, label: 'Amount', content: rupees(owedOn(pkg)), className: 'strong' },
-                    { key: 'status', label: 'Status', content: <Tag>Owed</Tag> },
-                    { key: 'pack', label: 'Package', content: packName(pkg) },
-                    {
-                      key: 'when',
-                      label: 'Date',
-                      className: 'mono',
-                      content: pkg.dueDate ? (
-                        <span className="cfpay__when">
-                          {isoDateStr(pkg.dueDate)}
-                          {dueIn ? (
-                            <>
-                              <br />
-                              <span className="ink3">{dueIn.text}</span>
-                            </>
-                          ) : null}
-                        </span>
-                      ) : (
-                        <span className="ink3">No date set</span>
-                      ),
-                    },
-                    ...(billable ? [{ key: 'inv', label: 'Invoice', content: <span className="ink3">&mdash;</span> }] : []),
-                    { key: 'ref', label: 'How it was paid', content: <span className="ink3">&mdash;</span> },
-                    {
-                      key: 'act',
-                      label: '',
-                      className: 'cftx__act',
-                      content: (
-                        <Button variant="secondary" size="sm" className="cfpay__owedtake" onClick={() => setCollecting({ pkg, settling: null })}>
-                          Take a payment
-                        </Button>
-                      ),
-                    },
-                  ]}
-                />
-              );
-            })}
-            {ledger.map((p) => {
-              const against = p.packageId ? byPackage.get(p.packageId) : null;
-              const eligible = canInvoice(p);
-              const settled = isCollected(p);
-              const off = p.status === 'write_off';
-              const refund = p.status === 'refund';
-              /* A refund row is frozen, and a refunded pack takes no payment
-                 write at all (the server answers PACKAGE_CLOSED) — so nothing
-                 that would be refused is offered. */
-              const frozen = refund || against?.status === 'refunded';
-
-              /* An item that is REFUSED is not drawn. `RowMenu` has a
-                 `disabled` flag and a greyed row that cannot say why is the
-                 false affordance this codebase keeps deleting — the card's foot
-                 carries the reason for a gym client, which is the only case a
-                 trainer will go looking for it. */
-              const items = [
-                ...(p.status === 'pending' && against && !frozen
-                  ? [
-                      {
-                        key: 'settle',
-                        label: 'Mark it paid…',
-                        onSelect: () => setCollecting({ pkg: against, settling: p }),
-                      },
-                    ]
-                  : []),
-                ...(billable && eligible.ok
-                  ? [
-                      {
-                        key: 'inv',
-                        label: eligible.already ? 'Open the invoice' : 'Raise an invoice…',
-                        onSelect: () => setInvoicing(p),
-                      },
-                    ]
-                  : []),
-                ...(p.reference
-                  ? [
-                      {
-                        key: 'copy',
-                        label: 'Copy the reference',
-                        onSelect: () => {
-                          navigator.clipboard?.writeText(p.reference!).then(
-                            () =>
-                              toast.show({
-                                tone: 'ok',
-                                variant: 'receipt',
-                                title: `Reference ${p.reference} copied`,
-                              }),
-                            () => toast.show({ tone: 'danger', title: 'Could not copy it' }),
-                          );
-                        },
-                      },
-                    ]
-                  : []),
-                ...(!frozen
-                  ? [{ key: 'edit', label: 'Correct it…', onSelect: () => setEditing(p) }]
-                  : []),
-                ...(!frozen
-                  ? [
-                      { key: 'sep', separator: true as const },
-                      ...(p.status === 'pending'
-                        ? [{ key: 'off', label: 'Write it off…', danger: true, onSelect: () => setWritingOff(p) }]
-                        : []),
-                      { key: 'del', label: 'Delete (recorded by mistake)…', danger: true, onSelect: () => setDeleting(p) },
-                    ]
-                  : []),
-              ];
-
-              return (
-                <Row
-                  key={p.id}
-                  className={p.status === 'pending' ? 'crit' : undefined}
-                  cells={[
-                    {
-                      key: 'amount',
-                      numeric: true,
-                      label: 'Amount',
-                      content: rupees(num(p.amount)),
-                      className: off ? 'ink3' : 'strong',
-                    },
-                    {
-                      key: 'status',
-                      label: 'Status',
-                      content: off ? (
-                        <Tag>Written off</Tag>
-                      ) : refund ? (
-                        <Tag tone="warn">Refund</Tag>
-                      ) : settled ? (
-                        <Tag tone="ok">Paid</Tag>
-                      ) : (
-                        <Tag tone="warn">Pending</Tag>
-                      ),
-                    },
-                    {
-                      key: 'pack',
-                      label: 'Package',
-                      /* A payment with no package is a real row — the money book
-                         can record one against a client and nothing else — so it
-                         says so rather than drawing a bare dash. */
-                      content: against ? (
-                        packName(against)
-                      ) : (
-                        <span className="ink3">Not against a pack</span>
-                      ),
-                    },
-                    {
-                      key: 'when',
-                      label: 'Date',
-                      content: longDateStr(p.bookAt),
-                      className: 'mono',
-                    },
-                    ...(billable
-                      ? [
-                          {
-                            key: 'inv',
-                            label: 'Invoice',
-                            /*
-                              THREE STATES, AND *NOT RAISED* IS THE COMMONEST ONE.
-
-                              A number where there is one; the quiet *Not raised*
-                              where a bill could be asked for and has not been;
-                              and a dash where the row cannot carry one at all —
-                              a pending debt or something written off. Drawing
-                              all three the same way would make the normal case
-                              look like missing data.
-                            */
-                            content: (p as { invoiceNo?: string | null }).invoiceNo ? (
-                              <button
-                                type="button"
-                                className="cftx__inv"
-                                onClick={() => setInvoicing(p)}
-                              >
-                                {(p as { invoiceNo?: string | null }).invoiceNo}
-                              </button>
-                            ) : eligible.ok ? (
-                              <span className="ink3">Not raised</span>
-                            ) : (
-                              <span className="ink3">&mdash;</span>
-                            ),
-                          },
-                        ]
-                      : []),
-                    {
-                      /* The method AND its reference, in one cell. They are one
-                         answer to *how did this money reach me* — a reference
-                         with no method beside it is a string, and a method with
-                         no reference is a word the client cannot check. Cash has
-                         no reference and cannot have one. */
-                      key: 'ref',
-                      label: 'How it was paid',
-                      content: methodLabel(p.method) ? (
-                        <>
-                          <span className="cftx__how">{methodLabel(p.method)}</span>
-                          {p.reference && (
-                            <span className="cftx__ref mono">{p.reference}</span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="ink3">&mdash;</span>
-                      ),
-                    },
-                    {
-                      key: 'act',
-                      label: '',
-                      className: 'cftx__act',
-                      content:
-                        items.length > 0 ? (
-                          <RowMenu
-                            label={`${rupees(num(p.amount))} on ${longDateStr(p.bookAt)}`}
-                            items={items}
-                          />
-                        ) : null,
-                    },
-                  ]}
-                />
-              );
-            })}
-          </Table>
+          <ul className="cfpy__pl cfpy__pl--all">
+            {owedPacks.map((pkg) => owedRow(pkg))}
+            {ledger.map((p) => payRow(p, true))}
+          </ul>
         )}
 
-        {/*
-          THE ABSENCE, NAMED — and only where there is one to explain.
-
-          A trainer who can bill four clients and not the fifth will go looking
-          for the button. This is the sentence that stops that, and it is drawn
-          for a gym client only: an independent client's table has the column, so
-          there is nothing to account for.
-        */}
-        {/*
-          THE GYM'S CUT, NAMED — and only where there is one. For a gym client
-          the desk collects and keeps its share; the figure is summed from each
-          payment's split, which the server works out from the pack's trainer
-          share at the time.
-        */}
-        {gym && gymShare > 0 && (
-          <Card.Band className="cfpay__note">
-            <p className="small" style={{ margin: 0, color: 'var(--tx-ink-3)' }}>
-              The gym signs {first} up and collects. Its cut of {first}&rsquo;s payments so far is{' '}
-              <b>{rupees(gymShare)}</b>, taken from each pack&rsquo;s share when it was sold — so a
-              share that changes in October cannot move September&rsquo;s split.
-            </p>
-          </Card.Band>
-        )}
+        <div className="cfpy__foot">
+          <span>
+            {gym ? 'Paid at the gym' : 'Paid to you'} {rupees(collected)}
+            {writtenOff > 0 ? ` · Written off ${rupees(writtenOff)}` : ''}
+            {gym && gymShare > 0 ? ` · The gym's cut ${rupees(gymShare)}` : ''}
+          </span>
+          <span className="cfpy__foot-r">
+            <span className="cfx-l"><InfoIcon /></span>
+            {gym
+              ? `The gym collects from ${who.first}; each pack's share is fixed when it is sold.`
+              : 'Payments are recorded by hand for now.'}
+          </span>
+        </div>
       </Card>
 
-      {/* ── what is closed ───────────────────────────────────────────────── */}
-
-      {past.length > 0 && (
-        <Card className="cfpay__gap" flush>
-          <Card.Head
-            title="Past packs"
-            level={2}
-            actions={
-              <span className="small ink3">
-                {past.length} closed
-              </span>
-            }
-          />
-          {/*
-            A TABLE, NOT A STACK OF CARDS.
-
-            Each past pack was a `Card` with a key-value list in it, and two of
-            its four rows said what the tag beside the title already said —
-            *Pending on this pack · Nothing · paid in full* under a **Finished**
-            stamp, and *What you keep ₹9,000* on a client with no gym share,
-            which is the amount three lines above it. Six rows of that is six
-            cards a trainer scrolls past.
-
-            The question asked of a closed pack is comparative — what did they
-            buy, what did it cost, did they use it — and comparison is what a
-            table is for.
-          */}
-          <Table
-            caption={`Packs ${clientName} has bought and finished`}
-            className="cfpast"
-            columns={[
-              { key: 'name', label: 'Pack' },
-              { key: 'bought', label: 'Bought' },
-              { key: 'used', label: 'Sessions', numeric: true },
-              { key: 'rate', label: 'A session', numeric: true },
-              { key: 'amount', label: 'Paid', numeric: true },
-              { key: 'end', label: '' },
-              { key: 'act', label: '' },
-            ]}
-          >
-            {past.map((pkg) => {
-              /* A finished pack can still be owed for, or refunded once — the
-                 invoice most likely to be forgotten is on a pack that closed. */
-              const menu = [
-                ...(owedOn(pkg) > 0 && pkg.status !== 'cancelled' && pkg.status !== 'refunded'
-                  ? [
-                      { key: 'take', label: 'Take a payment…', onSelect: () => setCollecting({ pkg, settling: null }) },
-                      { key: 'forgive', label: 'Write off what’s owed…', onSelect: () => setForgiving(pkg) },
-                    ]
-                  : []),
-                ...(owedOn(pkg) <= 0 && refundable(pkg, payments)
-                  ? [{ key: 'refund', label: 'Refund…', danger: true, onSelect: () => setRefunding(pkg) }]
-                  : []),
-              ];
-              const amount = num(pkg.amount);
-              const owed = owedOn(pkg);
-              const total = pkg.sessionsTotal;
-              const used = total != null ? total - (pkg.sessionsRemaining ?? 0) : null;
-              const rate = total && total > 0 ? Math.round(amount / total) : null;
-              const tag = closedTag(pkg);
-              return (
-                <Row
-                  key={pkg.id}
-                  cells={[
-                    {
-                      key: 'name',
-                      label: 'Pack',
-                      content: packName(pkg),
-                      className: 'strong',
-                    },
-                    {
-                      key: 'bought',
-                      label: 'Bought',
-                      content: pkg.startDate ? isoDateStr(pkg.startDate) : '—',
-                      className: 'mono',
-                    },
-                    {
-                      key: 'used',
-                      label: 'Sessions',
-                      numeric: true,
-                      content: used != null && total != null ? `${used} / ${total}` : 'Unlimited',
-                    },
-                    {
-                      key: 'rate',
-                      label: 'A session',
-                      numeric: true,
-                      content: rate ? rupees(rate) : <span className="ink3">&mdash;</span>,
-                    },
-                    {
-                      key: 'amount',
-                      label: 'Paid',
-                      numeric: true,
-                      /* The figure a closed pack is asked about is what it
-                         BROUGHT IN, so an unpaid balance is the exception worth
-                         a colour rather than a second column that is empty on
-                         every other row. */
-                      content:
-                        owed > 0 ? (
-                          <span style={{ color: 'var(--tx-danger)' }}>
-                            {rupees(num(pkg.amountPaid))} of {rupees(amount)}
-                          </span>
-                        ) : num(pkg.amountRefunded) > 0 ? (
-                          <>{rupees(num(pkg.amountPaid))} · {rupees(num(pkg.amountRefunded))} back</>
-                        ) : (
-                          rupees(num(pkg.amountPaid))
-                        ),
-                    },
-                    {
-                      key: 'end',
-                      label: '',
-                      className: 'cfpast__end',
-                      content:
-                        owed > 0 ? (
-                          <Tag tone="danger">{rupees(owed)} owed</Tag>
-                        ) : (
-                          <Tag tone={tag.tone === 'warn' ? 'warn' : 'neutral'}>{tag.label}</Tag>
-                        ),
-                    },
-                    {
-                      key: 'act',
-                      label: '',
-                      className: 'cftx__act',
-                      content:
-                        menu.length > 0 ? (
-                          <RowMenu label={packName(pkg)} items={menu} />
-                        ) : null,
-                    },
-                  ]}
-                />
-              );
-            })}
-          </Table>
-        </Card>
-      )}
-
       {sheets}
-    </>
+    </div>
   );
 }
+
+/* ── helpers for the reference layout ─────────────────────────────────────── */
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** `Tue 1 Dec`. */
+function weekdayDate(ms: number): string {
+  const d = new Date(ms);
+  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
+function voiceOf(client: ClientDetailWire): { first: string; pos: string; obj: string } {
+  const first = client.name.trim().split(/\s+/)[0] || 'They';
+  /* Pronouns only from what the client's record says (V43), never from a name. */
+  if (client.gender === 'female') return { first, pos: 'her', obj: 'her' };
+  if (client.gender === 'male') return { first, pos: 'his', obj: 'him' };
+  return { first, pos: 'their', obj: 'them' };
+}
+
+/**
+ * Roughly the day the last session left is used, from the client's usual week: walk forward from tomorrow through
+ * their standing slots (several on one weekday count as several), else spread the agreed sessions a week evenly.
+ * An estimate, and the copy says *around*. Null when nothing says how often they train.
+ */
+function runoutOf(left: number, client: ClientDetailWire, now: number): number | null {
+  const DAY = 86_400_000;
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  if (client.slots.length > 0) {
+    const perDay = new Map<number, number>();
+    for (const s of client.slots) perDay.set(s.weekday, (perDay.get(s.weekday) ?? 0) + 1);
+    let n = 0;
+    for (let i = 1; i <= 366; i++) {
+      const d = new Date(start.getTime() + i * DAY);
+      n += perDay.get(d.getDay() || 7) ?? 0;
+      if (n >= left) return d.getTime();
+    }
+    return null;
+  }
+  const perWeek = client.schedule.sessionsPerWeek;
+  if (!perWeek || perWeek <= 0) return null;
+  return start.getTime() + Math.ceil((left / perWeek) * 7) * DAY;
+}
+
+const WarnIcon = () => (
+  <svg className="cfpy__band-i" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7.5v5.5M12 16.5v.01" />
+  </svg>
+);
+
+const InfoIcon = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8v.01" />
+  </svg>
+);
