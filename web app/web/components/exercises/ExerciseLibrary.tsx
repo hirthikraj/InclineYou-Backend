@@ -249,6 +249,18 @@ export function Dropdown({
   );
 }
 
+/** A card of one-line notes — cues, mistakes, safety — each behind a small lime mark. */
+function ListCard({ title, items }: { title: string; items: string[] }) {
+  return (
+    <section className="xc-card" aria-label={title}>
+      <header className="xc-card__hd"><h3>{title}</h3></header>
+      <ul className="xd-list">
+        {items.map((it, i) => <li key={i}>{it}</li>)}
+      </ul>
+    </section>
+  );
+}
+
 /** Keys the panel does not draw under *About this entry*: five have sections of their own, and three are the library's internal bookkeeping. */
 const DRAWN_ELSEWHERE = new Set(['aliases', 'commonMistakes', 'safety', 'equipmentNeeded', 'category']);
 const INTERNAL = new Set(['source', 'review', 'reviewNote']);
@@ -278,17 +290,17 @@ function AboutEntry({ metadata }: { metadata?: Record<string, unknown> | null })
   }
   if (rows.length === 0) return null;
   return (
-    <div style={{ marginTop: 22, paddingTop: 16, borderTop: '1px solid var(--tx-line)' }}>
-      <p className="micro" style={{ marginBottom: 10, marginTop: 0 }}>About this entry</p>
-      <dl className="exl__about">
+    <section className="xc-card" aria-labelledby="xd-about-t">
+      <header className="xc-card__hd"><h3 id="xd-about-t">About this entry</h3></header>
+      <dl className="xd-facts">
         {rows.map(r => (
           <div key={r.k}>
             <dt>{r.k}</dt>
-            <dd>{r.v}</dd>
+            <dd className="xd-soft">{r.v}</dd>
           </div>
         ))}
       </dl>
-    </div>
+    </section>
   );
 }
 
@@ -354,6 +366,7 @@ export function ExercisePanel({
   const also = [...new Set((exercise.secondaryTargets ?? []).map(t => t.toLowerCase()))].filter(t => t !== main);
   /* The figure says the muscle, so the muscle chip above it stands down when it draws. */
   const showsTargets = Boolean(main) || also.length > 0;
+  const tagMuscle = Boolean(exercise.muscleGroup) && !showsTargets;
 
   return (
     <>
@@ -365,7 +378,7 @@ export function ExercisePanel({
       />
       <div
         ref={panelRef}
-        className={`panel xl-panel${closing ? ' panel--out' : ''}`}
+        className={`panel xl-panel xd-panel${closing ? ' panel--out' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={exercise.name}
@@ -384,172 +397,124 @@ export function ExercisePanel({
         </div>
 
         <div className="panel__body">
-          {/* Tags — SENTENCE CASE, the list's spelling (*Abs*, *Body weight*), and the muscle only when the Targets
-              block below does not already say it (25 Nov 2026): it read *abs · waist · ab wheel · intermediate*
-              over *Targets: abs*. */}
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 20 }}>
-            {exercise.muscleGroup && !showsTargets && (
-              <Tag>{cap(exercise.muscleGroup)}</Tag>
+          {/* THE LIBRARY'S LOOK (3 Dec 2026): what the library knows about a movement, as cards on the canvas — the
+              create form's cards, in the same order a trainer reads them: what it works, the facts, the cues, the
+              steps, what goes wrong. Tags stay in SENTENCE CASE, the list's spelling, and the muscle tag only when
+              the figure does not already say it. */}
+          <div className="xd">
+            {(tagMuscle || showBodyPart || exercise.equipment || exercise.level || exercise.isCustom) && (
+              <div className="xd-tags">
+                {tagMuscle && <Tag>{cap(exercise.muscleGroup ?? '')}</Tag>}
+                {showBodyPart && <Tag>{cap(exercise.bodyPart ?? '')}</Tag>}
+                {exercise.equipment && <Tag>{cap(exercise.equipment)}</Tag>}
+                {exercise.level && <Tag>{cap(exercise.level)}</Tag>}
+                {exercise.isCustom && <Tag tone="acc">Yours</Tag>}
+              </div>
             )}
-            {showBodyPart && (
-              <Tag>{cap(exercise.bodyPart ?? '')}</Tag>
-            )}
-            {exercise.equipment && (
-              <Tag>{cap(exercise.equipment)}</Tag>
-            )}
-            {exercise.level && (
-              <Tag>{cap(exercise.level)}</Tag>
-            )}
-            {exercise.isCustom && (
-              <Tag tone="acc">Yours</Tag>
-            )}
-          </div>
 
-          {/* TARGETS, and this panel went without them for its whole life.
-              `target` was on `ExerciseWire` all along and the panel drew the
-              muscle group tag instead — so *Barbell Bench Press* and
-              *Close-Grip Bench Press* opened to the same four tags and the same
-              word, *Chest*, on the one surface whose entire job is telling one
-              exercise from another. */}
-          {/* WHAT IT WORKS, on the body (3 Dec 2026): the main muscle in strong lime, the ones it also works in light
-              lime — the two the library records, and no third shade, because nothing records one. A cardio exercise
-              has no muscle of its own and tints the whole body, as the library's Cardio button does. The words stay
-              under the figure: they are what a screen reader reads and what a forearm too small to tap is named by. */}
-          {(main || also.length > 0) && (
-            <section className="exf-map xp-map" aria-label="Muscles worked">
-              <BodyMap
-                picked={main && main !== CARDIO ? [main] : []}
-                also={also}
-                whole={main === CARDIO}
-                label={`What ${exercise.name} works: ${[main && `main ${muscleLabel(main)}`, also.length > 0 && `also ${also.map(muscleLabel).join(', ')}`].filter(Boolean).join('; ')}.`}
-                tipOf={t => (t === main ? 'Main' : also.includes(t) ? 'Also works' : '')}
-                onPick={onMuscle}
-              />
-              <dl className="xp-map__key">
-                {main && (
+            {/* WHAT IT WORKS, on the body: the main muscle in strong lime, the ones it also works in light lime — the
+                two the library records, and no third shade, because nothing records one. A cardio exercise has no
+                muscle of its own and tints the whole body, as the library's Cardio button does. The words stay under
+                the figure: they are what a screen reader reads and what a forearm too small to tap is named by. */}
+            {showsTargets && (
+              <section className="xc-card exf-map xp-map xd-map" aria-labelledby="xd-map-t">
+                <header className="xc-card__hd">
+                  <h3 id="xd-map-t">What it works</h3>
+                  {onMuscle && <span className="xc-card__n">Tap a muscle to list its exercises</span>}
+                </header>
+                <BodyMap
+                  picked={main && main !== CARDIO ? [main] : []}
+                  also={also}
+                  whole={main === CARDIO}
+                  label={`What ${exercise.name} works: ${[main && `main ${muscleLabel(main)}`, also.length > 0 && `also ${also.map(muscleLabel).join(', ')}`].filter(Boolean).join('; ')}.`}
+                  tipOf={t => (t === main ? 'Main' : also.includes(t) ? 'Also works' : '')}
+                  onPick={onMuscle}
+                />
+                <dl className="xp-map__key">
+                  {main && (
+                    <div>
+                      <dt><i className="xp-sw xp-sw--main" />Main</dt>
+                      <dd>{muscleLabel(main)}</dd>
+                    </div>
+                  )}
+                  {also.length > 0 && (
+                    <div>
+                      <dt><i className="xp-sw xp-sw--also" />Also works</dt>
+                      <dd>{also.map(muscleLabel).join(', ')}</dd>
+                    </div>
+                  )}
+                </dl>
+              </section>
+            )}
+
+            {/* How it is done and counted, and what else it goes by — one card of facts. */}
+            <section className="xc-card" aria-labelledby="xd-facts-t">
+              <header className="xc-card__hd"><h3 id="xd-facts-t">At a glance</h3></header>
+              <dl className="xd-facts">
+                <div>
+                  <dt>Counted in</dt>
+                  <dd>
+                    {LOG_TYPE_WORDS[exercise.logType ?? 'weight_reps'] ?? exercise.logType}
+                    {exercise.category && <small>A {exercise.category}, not a strength movement</small>}
+                  </dd>
+                </div>
+                {exercise.movementPattern && (
                   <div>
-                    <dt><i className="xp-sw xp-sw--main" />Main</dt>
-                    <dd>{muscleLabel(main)}</dd>
+                    <dt>Movement</dt>
+                    <dd>{cap(exercise.movementPattern)}</dd>
                   </div>
                 )}
-                {also.length > 0 && (
+                {(exercise.equipmentNeeded?.length ?? 0) > 0 && (
                   <div>
-                    <dt><i className="xp-sw xp-sw--also" />Also works</dt>
-                    <dd>{also.map(muscleLabel).join(', ')}</dd>
+                    <dt>Also needs</dt>
+                    <dd>{exercise.equipmentNeeded?.join(', ')}</dd>
+                  </div>
+                )}
+                {(exercise.aliases?.length ?? 0) > 0 && (
+                  <div>
+                    <dt>Also called</dt>
+                    <dd className="xd-soft">{exercise.aliases?.join(' · ')}</dd>
                   </div>
                 )}
               </dl>
-              {onMuscle && <p className="xp-map__hint">Tap a muscle to list its exercises</p>}
             </section>
-          )}
 
-          {/* Movement pattern, and the rest of what the library knows about HOW it is done and counted. */}
-          {exercise.movementPattern && (
-            <div style={{ marginBottom: 18 }}>
-              <p className="micro" style={{ marginBottom: 4, marginTop: 0 }}>Movement</p>
-              <p style={{ fontSize: 13, margin: 0 }}>{cap(exercise.movementPattern)}</p>
-            </div>
-          )}
-
-          {(exercise.aliases?.length ?? 0) > 0 && (
-            <div style={{ marginBottom: 18 }}>
-              <p className="micro" style={{ marginBottom: 4, marginTop: 0 }}>Also called</p>
-              <p style={{ fontSize: 13, margin: 0, color: 'var(--tx-ink-2)' }}>{exercise.aliases?.join(' · ')}</p>
-            </div>
-          )}
-
-          <div style={{ marginBottom: 18 }}>
-            <p className="micro" style={{ marginBottom: 4, marginTop: 0 }}>Counted in</p>
-            <p style={{ fontSize: 13, margin: 0 }}>{LOG_TYPE_WORDS[exercise.logType ?? 'weight_reps'] ?? exercise.logType}</p>
-            {exercise.category && (
-              <p style={{ fontSize: 12, margin: '3px 0 0', color: 'var(--tx-ink-3)' }}>
-                A {exercise.category}, not a strength movement
-              </p>
+            {/* Form cues before the steps, for the reason the builder's panel puts them there: a qualified reader
+                wants the four things that go wrong, not the five things to do in order. */}
+            {exercise.formCues?.length > 0 && (
+              <ListCard title="Form cues" items={exercise.formCues} />
             )}
+
+            <section className="xc-card" aria-labelledby="xd-how-t">
+              <header className="xc-card__hd">
+                <h3 id="xd-how-t">How to do it</h3>
+                {steps.length > 0 && <span className="xc-card__n">{steps.length} step{steps.length === 1 ? '' : 's'}</span>}
+              </header>
+              {steps.length > 0 ? (
+                <ol className="xd-steps">
+                  {steps.map((step, i) => (
+                    <li key={i}>
+                      <span className="xd-steps__n" aria-hidden="true">{i + 1}</span>
+                      <p>{step}</p>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="xd-empty">
+                  {exercise.isCustom ? 'No instructions added yet.' : 'No instructions available for this exercise.'}
+                </p>
+              )}
+            </section>
+
+            {(exercise.commonMistakes?.length ?? 0) > 0 && (
+              <ListCard title="Common mistakes" items={exercise.commonMistakes ?? []} />
+            )}
+            {(exercise.safety?.length ?? 0) > 0 && (
+              <ListCard title="Safety" items={exercise.safety ?? []} />
+            )}
+
+            <AboutEntry metadata={exercise.metadata} />
           </div>
-
-          {(exercise.equipmentNeeded?.length ?? 0) > 0 && (
-            <div style={{ marginBottom: 18 }}>
-              <p className="micro" style={{ marginBottom: 4, marginTop: 0 }}>Also needs</p>
-              <p style={{ fontSize: 13, margin: 0 }}>{exercise.equipmentNeeded?.join(', ')}</p>
-            </div>
-          )}
-
-          {/* Form cues before the steps, for the reason the builder's panel puts
-              them there: a qualified reader wants the four things that go wrong,
-              not the five things to do in order. */}
-          {exercise.formCues?.length > 0 && (
-            <div style={{ marginBottom: 18 }}>
-              <p className="micro" style={{ marginBottom: 10, marginTop: 0 }}>Form cues</p>
-              <ul style={{ paddingLeft: 20, margin: 0, listStyleType: 'disc' }}>
-                {exercise.formCues.map((cue, i) => (
-                  <li
-                    key={i}
-                    style={{
-                      fontSize: 13,
-                      lineHeight: 1.7,
-                      marginBottom: 6,
-                      color: 'var(--tx-ink)',
-                    }}
-                  >
-                    {cue}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Instructions */}
-          {steps.length > 0 ? (
-            <div>
-              <p className="micro" style={{ marginBottom: 10, marginTop: 0 }}>How to do it</p>
-              <ol style={{ paddingLeft: 20, margin: 0, listStyleType: 'decimal' }}>
-                {steps.map((step, i) => (
-                  <li
-                    key={i}
-                    style={{
-                      fontSize: 13,
-                      lineHeight: 1.7,
-                      marginBottom: 10,
-                      color: 'var(--tx-ink)',
-                    }}
-                  >
-                    {step}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          ) : (
-            <p style={{ fontSize: 13, color: 'var(--tx-ink-3)', margin: 0 }}>
-              {exercise.isCustom
-                ? 'No instructions added yet.'
-                : 'No instructions available for this exercise.'}
-            </p>
-          )}
-
-          {(exercise.commonMistakes?.length ?? 0) > 0 && (
-            <div style={{ marginTop: 22 }}>
-              <p className="micro" style={{ marginBottom: 10, marginTop: 0 }}>Common mistakes</p>
-              <ul style={{ paddingLeft: 20, margin: 0, listStyleType: 'disc' }}>
-                {exercise.commonMistakes?.map((m, i) => (
-                  <li key={i} style={{ fontSize: 13, lineHeight: 1.7, marginBottom: 4 }}>{m}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {(exercise.safety?.length ?? 0) > 0 && (
-            <div style={{ marginTop: 22 }}>
-              <p className="micro" style={{ marginBottom: 10, marginTop: 0 }}>Safety</p>
-              <ul style={{ paddingLeft: 20, margin: 0, listStyleType: 'disc' }}>
-                {exercise.safety?.map((m, i) => (
-                  <li key={i} style={{ fontSize: 13, lineHeight: 1.7, marginBottom: 4 }}>{m}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <AboutEntry metadata={exercise.metadata} />
         </div>
       </div>
     </>
