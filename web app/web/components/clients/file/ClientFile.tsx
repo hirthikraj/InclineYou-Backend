@@ -306,6 +306,7 @@ export function ClientFile({
             <ChecksTab
               clientId={client.id}
               clientName={client.name}
+              client={client}
               onPortal={client.portal?.state === 'accepted' || client.portal?.state === 'paused'}
               rows={assessments}
               schedules={schedules}
