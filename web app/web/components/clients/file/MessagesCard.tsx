@@ -5,7 +5,6 @@ import { useState, useTransition } from 'react';
 import type { ClientMessageWire } from '@/lib/clients/client-api';
 import { editMessage, retractMessage, sendMessage } from '@/lib/clients/message-actions';
 import { MAX_MESSAGE } from '@/lib/clients/message-limits';
-import { relativePast } from '@/lib/today/time';
 import { Button } from '@/web-components/ui/Button';
 import { Card } from '@/web-components/ui/Card';
 import { Checkbox } from '@/web-components/ui/Checkbox';
@@ -15,6 +14,8 @@ import { RowMenu } from '@/web-components/ui/RowMenu';
 import { Tag } from '@/web-components/ui/Tag';
 import { Textarea } from '@/web-components/ui/Textarea';
 import { newId } from '@/lib/ids';
+import type { Voice } from './PersonalTab';
+import { dateStr } from './shared';
 
 /**
  * MESSAGES TO THE CLIENT — a line in the trainer's own voice, read in the portal (api-contract 1.2, tr-a7).
@@ -33,24 +34,23 @@ import { newId } from '@/lib/ids';
  * with a question first because there is no way back and the client may already have read it. *Opened* is said in words and
  * with the time: the trainer sees whether it landed.
  */
-const KIND: Record<ClientMessageWire['kind'], string | null> = {
-  note: null,
-  weekly: 'This week’s line',
-  recap: 'About a session',
-};
-
 export function MessagesCard({
   clientId,
   first,
+  voice,
   messages,
-  now,
 }: {
   clientId: string;
   first: string;
+  /** Pronouns from `client.gender`, for the sub line. */
+  voice?: Voice;
   messages: ClientMessageWire[];
   now: number;
 }) {
   const [text, setText] = useState('');
+  /* The newest three, as the reference draws them; the rest behind one press. */
+  const [all, setAll] = useState(false);
+  const shown = all ? messages : messages.slice(0, 3);
   const [weekly, setWeekly] = useState(false);
   // Minted when the composer opens and kept until the send lands, so a retry answers the message the first press made.
   const [draftId, setDraftId] = useState(() => newId());
@@ -98,20 +98,31 @@ export function MessagesCard({
   }
 
   return (
-    <Card as="section" title={`Messages to ${first}`} className="cmsg">
+    <Card as="section" title="Portal messages" className="cmsg">
+      <p className="cmsg__sub">
+        <span className="cfx-l">
+          {voice ? `${voice.Sub} read${voice.s} these in ${voice.pos} portal.` : `${first} reads these in the portal.`} They don’t go to WhatsApp.
+        </span>
+        <span className="cfx-s">Read in {voice ? voice.pos : 'the'} portal, not on WhatsApp.</span>
+      </p>
       <Textarea
         label={`A line for ${first}`}
         hideLabel
-        placeholder="Depth was spot on today."
-        hint="They read it in the portal. Nothing goes to WhatsApp."
+        placeholder="e.g. Depth was spot on today."
         rows={3}
-        limit={MAX_MESSAGE}
+        error={over ? `${text.trim().length - MAX_MESSAGE} characters over` : undefined}
         value={text}
         disabled={pending}
         onChange={(e) => setText(e.target.value)}
       />
       <div className="cmsg__bar">
-        <Checkbox label="This week’s line" checked={weekly} disabled={pending} onChange={(e) => setWeekly(e.target.checked)} />
+        <Checkbox
+          label={<><span className="cfx-l">Pin as this</span><span className="cfx-s">This</span> week’s line</>}
+          checked={weekly}
+          disabled={pending}
+          onChange={(e) => setWeekly(e.target.checked)}
+        />
+        <span className="cmsg__cnt" aria-live="polite">{text.length}/{MAX_MESSAGE}</span>
         <Button variant="primary" size="sm" loading={pending && !editing && !retracting} disabled={!text.trim() || over || pending} onClick={send}>
           Send
         </Button>
@@ -127,8 +138,7 @@ export function MessagesCard({
         <p className="cmsg__none">Nothing sent yet.</p>
       ) : (
         <ul className="cmsg__l" aria-label={`Messages sent to ${first}`}>
-          {messages.map((m) => {
-            const kind = KIND[m.kind];
+          {shown.map((m) => {
             const unread = m.readAt === null;
             return (
               <li key={m.id} className="cmsg__i">
@@ -162,10 +172,12 @@ export function MessagesCard({
                   <p className="cmsg__t">{m.body}</p>
                 )}
                 <div className="cmsg__m">
-                  {kind && <Tag tone={m.kind === 'recap' ? 'info' : 'neutral'}>{kind}</Tag>}
-                  <span>{relativePast(m.at, now)}</span>
-                  <Tag tone={unread ? 'neutral' : 'ok'}>{unread ? 'Not opened' : `Opened ${relativePast(m.readAt!, now)}`}</Tag>
+                  <span>
+                    {dateStr(m.at)}
+                    {m.kind === 'recap' ? ' · after a session' : m.kind === 'weekly' ? ' · this week’s line' : ''}
+                  </span>
                   <span className="cmsg__sp" />
+                  <Tag tone={unread ? 'neutral' : 'ok'}>{unread ? 'Not opened' : `Opened ${dateStr(m.readAt!)}`}</Tag>
                   <RowMenu
                     label="This message"
                     items={[
@@ -178,6 +190,11 @@ export function MessagesCard({
             );
           })}
         </ul>
+      )}
+      {messages.length > 3 && (
+        <button type="button" className="cmsg__more" onClick={() => setAll((v) => !v)}>
+          {all ? 'Show fewer' : `Show ${messages.length - 3} older`}
+        </button>
       )}
 
       {retracting && (

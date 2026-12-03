@@ -31918,3 +31918,153 @@ button.cfpg__nm:focus-visible{outline:2px solid var(--tx-accent);outline-offset:
   .cfpy__gh .cfpy__pm,.cfpy__pr .cfpy__pm{justify-self:end;inline-size:28px;justify-content:flex-end}
   .cfpy__pr .cfpy__pm--take{inline-size:auto}
 }
+
+/* ═══════════════════════════════ CLIENT FILE · PROFILE, FROM THE REFERENCE (3 Dec 2026) ═══
+   Left: About (six facts in a 3×2 ruled grid) and Your notes. Right, 320px: the client portal
+   and its messages. Across the foot: pause, archive or delete as three rows of one card. */
+.cfpf{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:16px;align-items:start}
+.cfpf > .cfconsent{grid-column:1/-1}
+.cfpf__main,.cfpf__side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.cfpf__life{grid-column:1/-1}
+
+/* About */
+.cfpf__facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+.cfpf__fact{padding:12px var(--w-cardpad,16px) 13px;border-top:1px solid var(--tx-line);min-width:0}
+.cfpf__fact:nth-child(-n+3){border-top:0}
+.cfpf__fact:not(:nth-child(3n+1)){border-left:1px solid var(--tx-line)}
+.cfpf__fact dt{font-size:var(--tx-meta);color:var(--tx-ink-3);margin-bottom:4px}
+.cfpf__fact dd{margin:0;font-size:14px;font-weight:600;color:var(--tx-ink);overflow-wrap:anywhere}
+.cfpf__fact dd.mono{font-family:var(--tx-mono);font-weight:600;font-size:13.5px}
+.cfpf__fact dd.cfpf__sub,.cfpf__sub{display:block;font-size:12px;font-weight:400;color:var(--tx-ink-3);margin-top:2px}
+.cfpf__blank{font-weight:400;color:var(--tx-ink-3)}
+.cfpf__fact .cflock{font-weight:400}
+.cfpf__fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.cfpf__fg > *{margin:0;min-width:0}
+
+/* Notes */
+.cfpf__compose{padding:4px var(--w-cardpad,16px) 14px}
+.cfpf__ideas{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cfpf__il{font-size:12px;color:var(--tx-ink-3);margin-right:2px}
+.cfpf__idea{font:inherit;font-size:12px;line-height:1;padding:6px 10px;border-radius:var(--tx-rfull);
+  border:1px solid var(--tx-line-strong);background:var(--tx-surface);color:var(--tx-ink);cursor:pointer;
+  transition:border-color var(--tx-t-fast) var(--tx-ease),background var(--tx-t-fast) var(--tx-ease)}
+.cfpf__idea:hover{border-color:var(--tx-ink-3)}
+.cfpf__idea--on{background:var(--tx-accent-soft);border-color:var(--tx-accent-text);color:var(--tx-accent-text)}
+.cfpf__idea:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+.cfpf__cbar{display:flex;align-items:center;justify-content:flex-end;gap:14px;flex-wrap:wrap;margin-top:10px}
+.cfpf__copts{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-right:auto}
+.cfpf__notes--busy .cfpf__nl{opacity:.6;transition:opacity var(--tx-t-fast) var(--tx-ease)}
+.cfpf__locked{margin:4px var(--w-cardpad,16px) 16px}
+.cfpf__nl{list-style:none;margin:0;padding:0}
+.cfpf__n{display:flex;align-items:flex-start;gap:12px;padding:12px var(--w-cardpad,16px);border-top:1px solid var(--tx-line)}
+.cfpf__n--pin{background:var(--tx-note-soft);border-top-color:var(--tx-note-line)}
+.cfpf__n--pin + .cfpf__n{border-top-color:var(--tx-note-line)}
+.cfpf__n:last-child{border-radius:0 0 inherit inherit}
+.cfpf__nb{flex:1 1 auto;min-width:0}
+.cfpf__nm{margin:0 0 4px;font-size:12px;color:var(--tx-ink-3)}
+.cfpf__nm b{font-weight:600;color:var(--tx-ink-2,var(--tx-ink))}
+.cfpf__nm .cfpf__nsh{color:var(--tx-accent-text)}
+.cfpf__nt{font-size:14px;line-height:1.45;color:var(--tx-ink);overflow-wrap:anywhere}
+.cfpf__nt p{margin:0}
+.cfpf__nea{display:flex;gap:8px;margin-top:8px}
+.cfpf__na{flex:0 0 auto;display:flex;align-items:center;gap:2px}
+
+/* Portal */
+.cfpf__rows{margin:0}
+.cfpf__row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:11px var(--w-cardpad,16px);border-top:1px solid var(--tx-line)}
+.cfpf__row:first-child{border-top:0}
+.cfpf__row dt{font-size:13px;color:var(--tx-ink-2,var(--tx-ink));min-width:0}
+.cfpf__row dd{margin:0;font-size:13px;font-weight:600;color:var(--tx-ink);text-align:right}
+.cfpf__row--sw dd{flex:0 0 auto}
+.cfpf__warn{color:var(--tx-warn)}
+.cfpf__lk{font:inherit;padding:0;border:0;background:none;color:var(--tx-accent-text);cursor:pointer;
+  text-decoration:underline dotted;text-underline-offset:2px}
+.cfpf__lk:disabled{opacity:.5;cursor:default}
+.cfpf__pa{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px var(--w-cardpad,16px) 14px;
+  border-top:1px solid var(--tx-line)}
+.cfpf__pa > .btn{width:100%}
+.cfpf__side .cmsg__sub{margin:-4px 0 10px;font-size:12px;color:var(--tx-ink-3)}
+.cfpf__side .cmsg__t{font-size:13.5px}
+
+/* Pause, archive or delete */
+.cfpf__ll{list-style:none;margin:0;padding:0}
+.cfpf__lr{display:flex;align-items:center;gap:16px;padding:13px var(--w-cardpad,16px);border-top:1px solid var(--tx-line)}
+.cfpf__lr:first-child{border-top:0}
+.cfpf__lt{flex:1 1 auto;min-width:0}
+.cfpf__lt b{display:block;font-size:14px;font-weight:600;color:var(--tx-ink)}
+.cfpf__lt b.cfpf__danger{color:var(--tx-danger)}
+.cfpf__lt p{margin:3px 0 0;font-size:12.5px;line-height:1.45;color:var(--tx-ink-3);max-width:720px}
+.cfpf__lf{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:10px}
+.cfpf__lf .fld{margin-bottom:0}
+.cfpf__lr > .btn{flex:0 0 auto}
+
+@media (max-width:1100px){
+  .cfpf{grid-template-columns:minmax(0,1fr)}
+  .cfpf__side{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+}
+@media (max-width:620px){
+  .cfpf{gap:12px}
+  .cfpf__main,.cfpf__side{gap:12px}
+  .cfpf__side{display:flex}
+  .cfpf__facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cfpf__fact:nth-child(-n+3){border-top:1px solid var(--tx-line)}
+  .cfpf__fact:nth-child(-n+2){border-top:0}
+  .cfpf__fact:not(:nth-child(3n+1)){border-left:0}
+  .cfpf__fact:nth-child(2n){border-left:1px solid var(--tx-line)}
+  .cfpf__fg{grid-template-columns:minmax(0,1fr)}
+  .cfpf__n{flex-direction:column;gap:6px}
+  .cfpf__na{align-self:flex-end;margin-right:-6px}
+  .cfpf__cbar .btn{width:100%}
+  .cfpf__copts{margin-right:0;width:100%}
+}
+.cmsg__more{display:block;margin:12px auto 0;font:inherit;font-size:12.5px;padding:4px 8px;border:0;background:none;
+  color:var(--tx-accent-text);cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+.cmsg__more:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+@media (max-width:620px){
+  .cfpf__notes .card__hd{flex-wrap:wrap;row-gap:2px}
+  .cfpf__notes .card__hd > :first-child{white-space:nowrap}
+  .cfpf__notes .card__hd .small{flex-basis:100%}
+}
+/* Your notes: no rule under the head — the note box's own border is the only line before the notes. */
+.cfpf__notes > .card__hd{border-bottom:0;padding-bottom:6px}
+.cfpf__compose{padding-top:6px}
+
+/* ═══════════════════════════════ PROFILE ON THE PHONE (3 Dec 2026 reference) ═══ */
+.cfpf .cfx-s{display:none}
+.cmsg__cnt{margin-left:auto;font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cmsg__bar > .btn{flex:0 0 auto}
+@media (max-width:620px){
+  .cfpf .cfx-l{display:none}
+  .cfpf span.cfx-s{display:inline}
+  .cfpf .btn.cfx-s{display:inline-flex}
+
+  /* Notes: the ideas are one row that scrolls sideways, dashed like suggestions, no label. */
+  .cfpf__il{display:none}
+  .cfpf__ideas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;margin-inline:calc(-1 * var(--w-cardpad,16px));
+    padding:2px var(--w-cardpad,16px) 6px;scroll-padding-inline:var(--w-cardpad,16px)}
+  .cfpf__idea{flex:0 0 auto;border-style:dashed;padding:7px 11px;font-size:12.5px}
+  .cfpf__cbar .btn{min-height:42px}
+  /* A note is its meta line with the menu beside it, then the note across the full width. */
+  .cfpf__n{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:4px;align-items:center;flex-direction:unset}
+  .cfpf__nb{display:contents}
+  .cfpf__nm{grid-column:1;grid-row:1;margin:0}
+  .cfpf__nt,.cfpf__nb > .mkpf,.cfpf__nea{grid-column:1/-1}
+  .cfpf__na{grid-column:2;grid-row:1;align-self:center;margin-right:-6px}
+  .cfpf__nab{display:none}
+
+  /* Portal and messages */
+  .cfpf__pa > .btn{min-height:44px}
+  .cmsg__bar{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:12px}
+  .cmsg__bar > .btn{grid-column:1/-1;width:100%;min-height:44px}
+
+  /* Pause, archive or delete: bigger verbs, one short line each. */
+  .cfpf__lr{gap:12px}
+  .cfpf__lr > .btn{min-height:40px;min-width:84px;justify-content:center}
+  .cfpf__lt b{font-size:14.5px}
+}
+/* The messages card's sub line belongs to its head, as in the reference: no rule between them. */
+.cfpf__side .cmsg > .card__hd{border-bottom:0;padding-bottom:0}
+.cfpf__side .cmsg__sub{margin:2px 0 12px}
+@media (max-width:620px){ .cfpf__side{align-items:stretch} }
+.cfpf__side .cmsg__sub{margin-top:-6px}

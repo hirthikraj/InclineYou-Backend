@@ -149,3 +149,73 @@ export async function savePhysical(
     return fail(error);
   }
 }
+
+/* ─────────────────────────────────────────────── the About card (3 Dec 2026) ── */
+
+/**
+ * The Profile tab's *About* card edits the contact and the physical fields in ONE form, so it saves them in ONE
+ * PATCH: two calls would send the second with a version the first had already moved (`PRECONDITION_FAILED`).
+ * Only what changed is sent — the number above all, which a client on the portal signs in with and the server
+ * refuses to change (`CLIENT_ALREADY_ACCEPTED`), and height and activity, which before consent are refused.
+ */
+export async function saveAbout(
+  clientId: string,
+  version: string,
+  input: {
+    name?: string;
+    phone?: string;
+    dateOfBirth?: string;
+    gender?: string | null;
+    heightCm?: string;
+    activityLevel?: string;
+  },
+): Promise<ContactWriteResult> {
+  const body: Parameters<typeof patchClient>[1] = {};
+
+  if (input.name !== undefined) {
+    const trimmed = input.name.trim();
+    if (!trimmed) return { ok: false, message: 'A client needs a name.' };
+    if (trimmed.length > 120) return { ok: false, message: 'That name is too long.' };
+    body.name = trimmed;
+  }
+  if (input.phone !== undefined) {
+    const digits = cleanPhone(input.phone);
+    if (digits.length !== 10) return { ok: false, message: 'A mobile number is ten digits, without the country code.' };
+    body.phone = `+91${digits}`;
+  }
+  if (input.heightCm !== undefined) {
+    const raw = input.heightCm.trim();
+    if (!raw) body.heightCm = null;
+    else {
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 50 || n > 250) {
+        return { ok: false, message: 'A height is in centimetres, somewhere between 50 and 250.' };
+      }
+      body.heightCm = Math.round(n * 10) / 10;
+    }
+  }
+  if (input.dateOfBirth !== undefined) {
+    const raw = input.dateOfBirth.trim();
+    if (!raw) body.dateOfBirth = null;
+    else {
+      const born = new Date(`${raw}T00:00:00`);
+      if (Number.isNaN(born.getTime())) return { ok: false, message: 'That is not a date.' };
+      if (born.getFullYear() < 1900) return { ok: false, message: 'Check the year on that birth date.' };
+      const adult = new Date(born);
+      adult.setFullYear(born.getFullYear() + 18);
+      if (adult.getTime() > Date.now()) return { ok: false, message: BY_CODE.CLIENT_UNDER_18 };
+      body.dateOfBirth = raw;
+    }
+  }
+  if (input.activityLevel !== undefined) body.activityLevel = input.activityLevel || null;
+  if (input.gender !== undefined) body.gender = input.gender;
+
+  if (Object.keys(body).length === 0) return { ok: true };
+  try {
+    await patchClient(clientId, body, version);
+    refresh(clientId);
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}

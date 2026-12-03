@@ -335,6 +335,7 @@ export function ClientFile({
               now={now}
               notes={payload.notes}
               messages={payload.messages}
+              owed={owed}
             />
           )}
         </div>
