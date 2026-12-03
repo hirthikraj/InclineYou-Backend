@@ -2,7 +2,8 @@ import { Transactions } from '@/components/business/Transactions';
 import { Unavailable } from '@/components/today/Unavailable';
 import { requireLedger } from '@/lib/business/guard';
 import { loadClaims } from '@/lib/claims/actions';
-import { getOwed } from '@/lib/business/api';
+import { getLastMonthSummary, getPaymentsSide } from '@/lib/business/api';
+import { getBusiness } from '@/lib/practice/api';
 
 /**
  * `/business/payments` — the ledger, with *Pending* and *Write-offs* folded
@@ -20,8 +21,15 @@ export default async function Page(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const q = await props.searchParams;
-  // The *Owed* card's read rides beside the ledger's; it fails quietly (null draws no card), never the page.
-  const [money, claims, owed] = await Promise.all([requireLedger(), loadClaims('open'), getOwed().catch(() => null)]);
+  /* The side reads ride beside the ledger's and each fails quietly (null draws less), never the page: who owes and whose
+     pack runs out, the month before (the strip's foot and the empty ledger's way back), and the UPI ID. */
+  const [money, claims, side, before, business] = await Promise.all([
+    requireLedger(),
+    loadClaims('open'),
+    getPaymentsSide().catch(() => null),
+    getLastMonthSummary().catch(() => null),
+    getBusiness(),
+  ]);
 
   if (!money.ok) {
     return (
@@ -46,7 +54,9 @@ export default async function Page(props: {
       recordFor={typeof q.record === 'string' ? q.record : null}
       initialFilter={filter}
       claims={claims}
-      owed={owed}
+      side={side}
+      before={before}
+      payTo={business ? { upi: business.upiVpa ?? null, partPayments: business.partPayments } : null}
     />
   );
 }

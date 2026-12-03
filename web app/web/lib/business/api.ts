@@ -2,7 +2,8 @@ import { clientLabel } from '@/lib/clients/deleted';
 import 'server-only';
 
 import { api, ApiError, listAll, type ListEnvelope } from '@/lib/http/client';
-import { currentMonth, type Period } from '@/lib/money/period';
+import { currentMonth, previousMonth, type Period } from '@/lib/money/period';
+import { computeRenewals, type RenewalItem } from './overview';
 
 import {
   ledgerFilterParams,
@@ -325,9 +326,27 @@ export interface OwedClient {
   daysLate: number;
   age: 'not-due' | 'late-7' | 'late-30' | 'late-more';
   gym: boolean;
+  /** The packs the money is on, oldest due first — what the row says it is for. */
+  packs: string[];
 }
 
-export async function getOwed(): Promise<OwedClient[]> {
+/**
+ * THE PAYMENTS PAGE'S SIDE READS (3 Dec 2026) — who owes, whose pack is about to run out, and the gym's name. One pass
+ * over the same `scope=current` packages *Needs you* and the Overview read, so the three can never disagree.
+ */
+export interface PaymentsSide {
+  owed: OwedClient[];
+  renewals: RenewalItem[];
+  /** The trainer's gym, for *Gym's share · {month}*'s line; null when they train on their own. */
+  gymName: string | null;
+}
+
+/** The month before this one's summary — the Payments strip's foot and the empty ledger's way back. */
+export async function getLastMonthSummary(): Promise<MoneySummary> {
+  return getSummary(previousMonth(currentMonth(Date.now())));
+}
+
+export async function getPaymentsSide(): Promise<PaymentsSide> {
   const now = Date.now();
   const [me, packages, clients] = await Promise.all([
     get<MeWire>('/v1/me'),
@@ -335,33 +354,45 @@ export async function getOwed(): Promise<OwedClient[]> {
     listAll<ClientWire>('/v1/clients?view=summary&status=all', (p) => get<ListEnvelope<ClientWire>>(p)),
   ]);
   const today = todayIn(me.workspace.timezone, now);
-  const names = new Map<string, string>();
+  const names: Record<string, string> = {};
   const gymClient = new Set<string>();
   for (const c of clients) {
-    names.set(c.id, c.name ?? 'Unnamed');
+    names[c.id] = c.name ?? 'Unnamed';
     if (c.clientType === 'gym') gymClient.add(c.id);
   }
-  const by = new Map<string, OwedClient>();
+  const by = new Map<string, OwedClient & { dues: { name: string; due: string }[] }>();
   for (const p of packages) {
     const due = n(p.amountDue);
     if (due <= 0) continue;
     const gym = gymClient.has(p.clientId);
+    const known = p.clientId in names;
     const row = by.get(p.clientId) ?? {
-      clientId: p.clientId, clientName: names.get(p.clientId) ?? clientLabel(null), clientDeleted: !names.has(p.clientId),
-      total: 0, oldestDue: null, daysLate: 0, age: 'not-due' as const, gym,
+      clientId: p.clientId, clientName: known ? names[p.clientId] : clientLabel(null), clientDeleted: !known,
+      total: 0, oldestDue: null, daysLate: 0, age: 'not-due' as const, gym, packs: [], dues: [],
     };
     row.total += due;
+    row.dues.push({ name: p.name, due: p.dueDate ?? '9999-12-31' });
     if (p.dueDate && (row.oldestDue === null || p.dueDate < row.oldestDue)) row.oldestDue = p.dueDate;
     by.set(p.clientId, row);
   }
   const day = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
-  const out = [...by.values()].map((r) => {
+  const owed = [...by.values()].map(({ dues, ...r }) => {
     const late = r.oldestDue ? Math.round((day(today) - day(r.oldestDue)) / 86_400_000) : 0;
     const age: OwedClient['age'] = late <= 0 ? 'not-due' : late <= 7 ? 'late-7' : late <= 30 ? 'late-30' : 'late-more';
-    return { ...r, daysLate: late, age };
+    const packs = dues.sort((a, b) => a.due.localeCompare(b.due)).map((d) => d.name);
+    return { ...r, daysLate: late, age, packs };
   });
   // Latest first, then the most owed: who to talk to first. Total-sorted so the list never reshuffles (trap 29).
-  return out.sort((a, b) => b.daysLate - a.daysLate || b.total - a.total || a.clientId.localeCompare(b.clientId));
+  owed.sort((a, b) => b.daysLate - a.daysLate || b.total - a.total || a.clientId.localeCompare(b.clientId));
+
+  const renewals = computeRenewals(packages.map((p) => ({
+    id: p.id, clientId: p.clientId, name: p.name, service: p.service,
+    sessionsTotal: p.sessionsTotal, sessionsRemaining: p.sessionsRemaining,
+    amount: n(p.amount), amountDue: n(p.amountDue), dueDate: p.dueDate, endDate: p.endDate,
+    status: p.status, pausedAt: p.pausedAt, closedAt: p.closedAt, createdAt: p.createdAt,
+  })), names, today).items;
+
+  return { owed, renewals, gymName: me.gymName };
 }
 
 /**

@@ -35,9 +35,14 @@ export type Period =
   | { kind: 'recent'; months: 3 | 6 };
 
 /** The default: whatever month `now` falls in. */
-export function currentMonth(now: number): Period {
+export function currentMonth(now: number): Extract<Period, { kind: 'month' }> {
   const d = new Date(now);
   return { kind: 'month', year: d.getFullYear(), month: d.getMonth() + 1 };
+}
+
+/** The month before a month. */
+export function previousMonth(p: Extract<Period, { kind: 'month' }>): Extract<Period, { kind: 'month' }> {
+  return p.month === 1 ? { kind: 'month', year: p.year - 1, month: 12 } : { kind: 'month', year: p.year, month: p.month - 1 };
 }
 
 export function samePeriod(a: Period, b: Period): boolean {

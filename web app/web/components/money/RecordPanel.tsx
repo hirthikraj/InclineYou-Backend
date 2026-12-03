@@ -8,13 +8,9 @@ import { recordPayment, type MoneyWriteResult } from '@/lib/money/actions';
 import { rupees } from '@/lib/today/time';
 import { Checkbox } from '@/web-components/ui/Checkbox';
 import { useDismiss } from '@/lib/ui/dismiss';
+import { Avatar } from '@/web-components/ui/Avatar';
 import { Button } from '@/web-components/ui/Button';
-import { Card } from '@/web-components/ui/Card';
-import { Chip } from '@/web-components/ui/Chip';
-import { Field, TextField } from '@/web-components/ui/Field';
-import { KeyValueRow } from '@/web-components/ui/KeyValue';
 import { DateField } from '@/web-components/ui/DateField';
-import { Why } from '@/web-components/ui/Why';
 
 /**
  * RECORD PAYMENT — a side panel, and it reads its own data.
@@ -54,7 +50,7 @@ interface Props {
 type Method = 'upi' | 'cash' | 'bank';
 
 const METHOD_LABEL: Record<Method, string> = {
-  upi: 'UPI to me',
+  upi: 'UPI',
   cash: 'Cash',
   bank: 'Bank transfer',
 };
@@ -190,13 +186,14 @@ export function RecordPanel({ initialClientId = null, onClose, onRecorded }: Pro
     });
   };
 
+  const [picking, setPicking] = useState(!initialClientId);
+  const owedOnPack = selectedPackage?.amountDue ?? 0;
+
   return (
-    /* `.rp-panel` and NOT a `style` attribute, which is what this was. An inline
-       `width:420` outranks every selector including a media query, so the sheet
-       rule app.css writes for this panel could never have applied and at 390px
-       the form rendered 30px off the left edge of the screen. The class carries
-       the same four declarations at a desk; app.css's own block is where the
-       phone re-decides them. */
+    /* `.rp-panel` and NOT a `style` attribute: an inline width outranks the phone's sheet rule in app.css.
+       REDRAWN 3 Dec 2026 in the create-exercise pane's look — cards on the canvas, one question each: who paid and
+       for which pack, how much, and how it came in. The pack is a list of rows to tap rather than a select, because the
+       one fact that decides it (what each still owes) belongs on the row. */
     <>
     <button
       className={`scrim scrim--soft${closing ? ' scrim--out' : ''}`}
@@ -206,12 +203,15 @@ export function RecordPanel({ initialClientId = null, onClose, onRecorded }: Pro
     />
     <aside
       ref={panelRef}
-      className={`panel rp-panel${closing ? ' panel--out' : ''}`}
+      className={`panel rp-panel rpx${closing ? ' panel--out' : ''}`}
       role="dialog"
-      aria-label="Record payment"
+      aria-label="Record a payment"
     >
       <div className="panel__hd">
-        <span className="panel__t">Record payment</span>
+        <div className="xc-hd">
+          <span className="panel__t">Record a payment</span>
+          <span className="xc-hd__sub">Bookkeeping only. InclineYou never holds the money.</span>
+        </div>
         <span style={{ flex: 1 }} />
         <button className="btn btn--icon btn--ghost" type="button" aria-label="Close" onClick={dismiss}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -221,254 +221,231 @@ export function RecordPanel({ initialClientId = null, onClose, onRecorded }: Pro
       </div>
 
       <div className="panel__body">
-        {/* Client picker */}
-        <Field
-          label="Client"
-          id="rp-client"
-        >
-          {(a) => (
-            <select className="ctl" {...a} value={clientId} onChange={(e) => handleClientChange(e.target.value)}>
-            <option value="">Select a client…</option>
-            {(clients ?? []).map((c) => (
-              <option key={c.id} value={c.id}>{c.name}{c.clientType === 'gym' ? ' · gym client' : ''}</option>
-            ))}
-          </select>
+        <div className="rpx-body">
+          {/* ── Who paid, and for which pack ── */}
+          <section className="xc-card" aria-labelledby="rpx-who-t">
+            <header className="xc-card__hd"><h3 id="rpx-who-t">Who paid</h3></header>
+            <div className="xc-card__b">
+              {clientId && selectedClient && !picking ? (
+                <div className="rpx-client">
+                  <Avatar name={selectedClient.name} id={selectedClient.id} size="sm" />
+                  <span className="rpx-client__n">
+                    <b>{selectedClient.name}</b>
+                    {isGymClient && <small>Gym client · pays the front office</small>}
+                  </span>
+                  <Button variant="ghost" size="sm" onClick={() => setPicking(true)}>Change</Button>
+                </div>
+              ) : (
+                <div className="xc-f">
+                  <label className="xc-f__l" htmlFor="rp-client">Client</label>
+                  <select
+                    className="ctl"
+                    id="rp-client"
+                    value={clientId}
+                    onChange={(e) => { handleClientChange(e.target.value); if (e.target.value) setPicking(false); }}
+                  >
+                    <option value="">{clients === null && !clientsFailed ? 'Loading clients…' : 'Select a client…'}</option>
+                    {(clients ?? []).map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}{c.clientType === 'gym' ? ' · gym client' : ''}</option>
+                    ))}
+                  </select>
+                  {clientsFailed && <p className="msg msg--err"><span>{clientsFailed}</span></p>}
+                </div>
+              )}
+
+              {clientId && (
+                <div className="xc-f">
+                  <span className="xc-f__l" id="rpx-pk-l">For</span>
+                  {packagesFailed ? (
+                    <p className="msg msg--err"><span>{packagesFailed}</span></p>
+                  ) : clientPackages === null ? (
+                    <p className="xc-f__h">Loading their packs…</p>
+                  ) : clientPackages.length === 0 ? (
+                    <p className="rpx-none">
+                      Nothing to record against {selectedClient?.name}: no pack running and nothing owed on the ones that
+                      finished. Sell a pack from their file first.
+                    </p>
+                  ) : (
+                    <div className="rpx-pks" role="radiogroup" aria-labelledby="rpx-pk-l">
+                      {clientPackages.map((p) => {
+                        const on = p.id === packageId;
+                        /* A closed pack in this list is here for its balance, so it says what it owes, not sessions left. */
+                        const meta = p.status === 'active'
+                          ? `${p.sessionsRemaining ?? '?'}${p.sessionsTotal ? ` of ${p.sessionsTotal}` : ''} sessions left · ${rupees(p.amount)}`
+                          : `Finished · ${rupees(p.amount)}`;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            className="rpx-pk"
+                            onClick={() => handlePackageChange(p.id)}
+                          >
+                            <span className="rpx-pk__dot" aria-hidden="true" />
+                            <span className="rpx-pk__t">
+                              <b>{p.name}</b>
+                              <small>{meta}</small>
+                            </span>
+                            <span className={`rpx-pk__due${p.amountDue > 0 ? ' is-owed' : ''}`}>
+                              {p.amountDue > 0 ? <>{rupees(p.amountDue)}<small>owed</small></> : <small>Paid up</small>}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* ── How much ── */}
+          {packageId && (
+            <section className="xc-card" aria-labelledby="rpx-amt-t">
+              <header className="xc-card__hd">
+                <h3 id="rpx-amt-t">Amount</h3>
+                {owedOnPack > 0 && <span className="xc-card__n">{rupees(owedOnPack)} owed on this pack</span>}
+              </header>
+              <div className="xc-card__b">
+                <div className="rpx-amt">
+                  <span className="rpx-amt__p" aria-hidden="true">₹</span>
+                  <input
+                    className="rpx-amt__in"
+                    id="rp-amount"
+                    aria-label="Amount in rupees"
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    step="1"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder={owedOnPack > 0 ? String(owedOnPack) : '0'}
+                  />
+                  {owedOnPack > 0 && amountNum !== owedOnPack && (
+                    <button type="button" className="exf-chip" onClick={() => setAmount(String(owedOnPack))}>
+                      Full balance
+                    </button>
+                  )}
+                </div>
+
+                {selectedPackage && amountNum > 0 && amountNum < owedOnPack && (
+                  /* The BALANCE minus this payment, not the sticker price minus it: part payment is the normal case. */
+                  <p className="rpx-line rpx-line--warn">{rupees(owedOnPack - amountNum)} will still be owed after this.</p>
+                )}
+                {selectedPackage && amountNum > owedOnPack && (
+                  /* The database caps a package at its price, so this would be refused — said here, where it can be fixed. */
+                  <p className="msg msg--err">
+                    <span>{owedOnPack > 0 ? `Only ${rupees(owedOnPack)} is owed on this pack.` : 'Nothing is owed on this pack.'}</span>
+                  </p>
+                )}
+
+                {/* The split, from THIS package's own share. Hidden while awaiting: the cut is stamped when the money is
+                    confirmed, and a split for a payment that has not happened states a fact about a month not closed. */}
+                {hasSplit && amountNum > 0 && !isAwaiting && (
+                  <dl className="rpx-split">
+                    <div><dt>Gym keeps</dt><dd>−{rupees(gymCut)}</dd></div>
+                    <div className="is-yours"><dt>You get</dt><dd>{rupees(yours)}</dd></div>
+                  </dl>
+                )}
+              </div>
+            </section>
           )}
-        </Field>
-        {clientsFailed && <p className="msg msg--err" style={{ marginTop: 6 }}><span>{clientsFailed}</span></p>}
 
-        {/* Package picker */}
-        {clientId && (
-          <div className="fld mt3">
-            <label className="fld__l" htmlFor="rp-package">Package</label>
-            {packagesFailed ? (
-              <p className="msg msg--err" style={{ marginTop: 4 }}><span>{packagesFailed}</span></p>
-            ) : clientPackages === null ? (
-              <p className="small" style={{ color: 'var(--tx-ink-3)', marginTop: 4 }}>Loading their packages…</p>
-            ) : clientPackages.length === 0 ? (
-              <p className="small" style={{ color: 'var(--tx-ink-3)', marginTop: 4 }}>
-                Nothing to record against {selectedClient?.name} — no pack running
-                and nothing pending on the ones that finished. Sell a pack from
-                their file first.
-              </p>
-            ) : (
-              <select
-                className="ctl"
-                id="rp-package"
-                value={packageId}
-                onChange={(e) => handlePackageChange(e.target.value)}
-              >
-                <option value="">Select a package…</option>
-                {clientPackages.map((p) => {
-                  /* A closed pack in this list is here for its balance, so it says
-                     what it owes rather than how many sessions it has left — the
-                     answer to which is nought, and unhelpful. */
-                  const tail =
-                    p.status === 'active'
-                      ? `${p.sessionsRemaining ?? '?'} left`
-                      : `finished · ${rupees(p.amountDue)} still pending`;
-                  const label = `${p.name} · ${rupees(p.amount)} · ${tail}`;
-                  return <option key={p.id} value={p.id}>{label}</option>;
-                })}
-              </select>
-            )}
-          </div>
-        )}
+          {/* ── How it came in ── */}
+          {packageId && (
+            <section className="xc-card" aria-labelledby="rpx-how-t">
+              <header className="xc-card__hd"><h3 id="rpx-how-t">How it came in</h3></header>
+              <div className="xc-card__b">
+                {isGymClient ? (
+                  <p className="rpx-none">
+                    {selectedClient?.name} pays the gym&rsquo;s front office, so there is no method to pick. This records
+                    that the gym has the money.
+                  </p>
+                ) : (
+                  <div className="xc-f">
+                    <span className="xc-f__l" id="rpx-m-l">Paid by</span>
+                    <div className="xc-pills" role="radiogroup" aria-labelledby="rpx-m-l">
+                      {(['upi', 'cash', 'bank'] as Method[]).map((m) => (
+                        <button key={m} type="button" role="radio" aria-checked={method === m} className="exf-chip" onClick={() => setMethod(m)}>
+                          {METHOD_LABEL[m]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-        {/* Amount */}
-        {packageId && (
-          <div className="fld mt3">
-            <label className="fld__l" htmlFor="rp-amount">Amount</label>
-            <div className="affix">
-              <span className="affix__p">₹</span>
-              <input
-                className="ctl ctl--num"
-                id="rp-amount"
-                type="number"
-                min="1"
-                step="1"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder={selectedPackage ? String(selectedPackage.amountDue) : '0'}
-              />
-            </div>
-            {selectedPackage && amountNum > 0 && amountNum < selectedPackage.amountDue && (
-              <p className="msg msg--warn" style={{ marginTop: 6 }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-                </svg>
-                {/* The BALANCE minus this payment, not the sticker price minus it.
-                    A client paying the third instalment of four was told they still
-                    owed the whole pack less that instalment, which is the figure
-                    they cleared two payments ago. Partial payment is the normal
-                    case in this business and the panel has to count it. */}
-                <span>{rupees(selectedPackage.amountDue - amountNum)} will still be pending</span>
-              </p>
-            )}
-            {selectedPackage && amountNum > selectedPackage.amountDue && (
-              <p className="msg msg--err" style={{ marginTop: 6 }}>
-                {/* The database caps a package at its price, so this would be refused —
-                    said here, where it can be fixed, rather than after the press. */}
-                <span>
-                  {selectedPackage.amountDue > 0
-                    ? `Only ${rupees(selectedPackage.amountDue)} is owed on this package.`
-                    : 'Nothing is owed on this package.'}
-                </span>
-              </p>
-            )}
-          </div>
-        )}
+                {/* The date is almost always already right — today, nine times in ten. It writes `paid_at`; no future
+                    dates, because the server clamps one to now and a field that rewrites what you typed is worse. */}
+                <div className="xc-f">
+                  <label className="xc-f__l" htmlFor="rp-date">{isAwaiting ? 'Asked for on' : 'Received on'}</label>
+                  <DateField
+                    id="rp-date"
+                    label={isAwaiting ? 'Asked for on' : 'Received on'}
+                    block
+                    value={paidOn}
+                    min={earliest}
+                    max={today}
+                    onChange={setPaidOn}
+                    disabled={isAwaiting}
+                  />
+                </div>
 
-        {/* Payment method — only for a client who pays the trainer directly. */}
-        {packageId && !isGymClient && (
-          <div className="mt3">
-            <p className="fld__l" style={{ marginBottom: 8 }}>How</p>
-            <div
-              className="row gap2"
-              role="group"
-              aria-label="How the money came in"
-              style={{ flexWrap: 'wrap' }}
-            >
-              {(['upi', 'cash', 'bank'] as Method[]).map((m) => (
-                <Chip pressed={method === m} key={m} onClick={() => setMethod(m)}>
-                  {METHOD_LABEL[m]}
-                </Chip>
-              ))}
-            </div>
-          </div>
-        )}
-        {packageId && isGymClient && (
-          <p className="small mt3" style={{ color: 'var(--tx-ink-3)' }}>
-            {selectedClient?.name} pays the gym&#8217;s front office, so there is no method to pick —
-            this records that the gym has the money.
-          </p>
-        )}
+                {/* Reference — UPI and bank both have one worth keeping. */}
+                {!isGymClient && (method === 'upi' || method === 'bank') && (
+                  <div className="xc-f">
+                    <label className="xc-f__l" htmlFor="rp-ref">
+                      {method === 'bank' ? 'Transaction reference' : 'UPI reference'} <span className="rpx-opt">optional</span>
+                    </label>
+                    <input
+                      className="ctl mono"
+                      id="rp-ref"
+                      type="text"
+                      value={reference}
+                      onChange={(e) => setReference(e.target.value)}
+                      placeholder={method === 'bank' ? 'UTR or transaction id' : 'UPI ref'}
+                    />
+                  </div>
+                )}
 
-        {/* When it arrived, and whether it has.
+                <div className="xc-f">
+                  <label className="xc-f__l" htmlFor="rp-note">Note <span className="rpx-opt">optional</span></label>
+                  <input
+                    className="ctl"
+                    id="rp-note"
+                    type="text"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="e.g. rest of the pack, paying Tuesday"
+                    maxLength={280}
+                  />
+                </div>
 
-            The date is drawn with the method rather than at the top of the form
-            because it is the field that is almost always already right: today is
-            the answer nine times in ten, and a control that opens correct costs
-            nothing to skip. It writes `paid_at`. */}
-        {packageId && (
-          <div className="fld mt3">
-            <label className="fld__l" htmlFor="rp-date">
-              {isAwaiting ? 'Requested on' : 'Received on'}
-            </label>
-            <DateField
-              id="rp-date"
-              label={isAwaiting ? 'Requested on' : 'Received on'}
-              block
-              value={paidOn}
-              min={earliest}
-              max={today}
-              onChange={setPaidOn}
-              disabled={isAwaiting}
-            />
-            {/* No future dates: the server clamps a forward-dated payment to now
-                anyway, and a field that silently rewrites what you typed is
-                worse than one that would not take it. */}
-          </div>
-        )}
+                {showAwaiting && (
+                  <Checkbox
+                    className="rpx-wait"
+                    align="start"
+                    checked={awaiting}
+                    onChange={(e) => setAwaiting(e.target.checked)}
+                    label={<><b>The money has not arrived yet.</b> It shows under <i>Pending</i> until you confirm it.</>}
+                  />
+                )}
+              </div>
+            </section>
+          )}
 
-        {showAwaiting && packageId && (
-          /* `ui/Checkbox`, not a hand-built label. The input here carried NO
-             class at all, so `.check` never applied and the UA painted its own
-             blue box — the design system's lime one was two lines away in the
-             same stylesheet and unreachable. Reported from a screenshot. */
-          <Checkbox
-            className="mt3"
-            align="start"
-            checked={awaiting}
-            onChange={(e) => setAwaiting(e.target.checked)}
-            label={
-              <>
-                <b>The money has not arrived yet.</b> It shows under <i>Pending</i>
-                until you confirm it.
-              </>
-            }
-          />
-        )}
-
-        {/* Reference — UPI and bank both have one worth keeping */}
-        {!isGymClient && (method === 'upi' || method === 'bank') && packageId && (
-          <div className="fld mt3">
-            <label className="fld__l" htmlFor="rp-ref">
-              {method === 'bank' ? 'Transaction reference (optional)' : 'UPI reference (optional)'}
-            </label>
-            <input
-              className="ctl mono"
-              id="rp-ref"
-              type="text"
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-              placeholder={method === 'bank' ? 'UTR or transaction id' : 'UPI ref'}
-            />
-          </div>
-        )}
-
-        {/* The note. Optional on every method, which is the change — the column
-            has existed since V11 and the only field that ever reached it was a
-            UPI reference under a different name. */}
-        {packageId && (
-          <TextField
-            label="Note (optional)"
-            id="rp-note"
-            className="mt3"
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. rest of the pack, paying Tuesday"
-            maxLength={280}
-          />
-        )}
-
-        {/* The split, from THIS package's own share. Hidden while awaiting: the cut is
-            stamped when the money is confirmed, and showing a split for a payment
-            that has not happened states a fact about a month that has not closed. */}
-        {hasSplit && amountNum > 0 && packageId && !isAwaiting && (
-          <Card tone="acc" className="mt4">
-            <Card.Body style={{ padding: '12px 14px' }}>
-              <KeyValueRow k="Billed" style={{ border: 0, padding: '4px 0' }}>{rupees(amountNum)}</KeyValueRow>
-              <KeyValueRow k="Gym keeps" valueClassName="warn" style={{ border: 0, padding: '4px 0' }}>
-                −{rupees(gymCut)}
-              </KeyValueRow>
-              <KeyValueRow k="You get" valueClassName="acc" style={{ border: 0, padding: '4px 0' }}>
-                {rupees(yours)}
-              </KeyValueRow>
-            </Card.Body>
-          </Card>
-        )}
-
-        {/* Honesty note */}
-        <Why heading="The money never touches us" style={{ marginTop: 14 }}>
-          <p>
-            Recording a payment is bookkeeping, not a transaction. InclineYou holds no balance and
-            moves no money — this row says what already happened.
-          </p>
-        </Why>
-
-        {/* Error */}
-        {error && (
-          <p className="msg msg--err" style={{ marginTop: 12 }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-            </svg>
-            <span>{error}</span>
-          </p>
-        )}
+          {error && (
+            <p className="msg msg--err" role="alert">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <span>{error}</span>
+            </p>
+          )}
+        </div>
       </div>
 
-      {/*
-        ONE SAVE BUTTON, WHERE THERE WERE TWO.
-
-        *Save & send receipt* sent no receipt: it called `handleSave(true)`, the
-        argument was never read, and there is no receipt route on the wire —
-        `API.md`'s payments section has `POST`, `GET` and `confirm` and nothing
-        else. A button that promises a client will be messaged, and silently is
-        not, is worse than no button; the trainer believes the receipt went. It is
-        gone until there is something for it to call.
-      */}
+      {/* One Save: *Save & send receipt* sent no receipt (there is no receipt route), so it went. */}
       <div className="panel__foot">
         <Button variant="ghost" onClick={dismiss} disabled={isPending}>
           Cancel
@@ -478,7 +455,7 @@ export function RecordPanel({ initialClientId = null, onClose, onRecorded }: Pro
           onClick={handleSave}
           disabled={isPending || !packageId || !amountNum}
         >
-          {isPending ? 'Saving…' : isAwaiting ? 'Record as pending' : 'Record payment'}
+          {isPending ? 'Saving…' : isAwaiting ? 'Record as pending' : amountNum > 0 ? `Record ${rupees(amountNum)}` : 'Record payment'}
         </Button>
       </div>
     </aside>

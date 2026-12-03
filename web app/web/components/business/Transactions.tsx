@@ -12,14 +12,15 @@ import {
   type LedgerPage,
   type MoneySummary,
 } from '@/lib/business/types';
-import { currentMonth, periodProse } from '@/lib/money/period';
-import { rupees } from '@/lib/today/time';
+import { currentMonth, periodProse, periodRange, periodTag, previousMonth, samePeriod, type Period } from '@/lib/money/period';
 import { TopBar } from '@/components/shell/TopBar';
-import { LedgerTab } from '@/components/money/LedgerTab';
 import { RecordPanel } from '@/components/money/RecordPanel';
+import { Button } from '@/web-components/ui/Button';
 import { ClaimsQueue } from './ClaimsQueue';
-import { OwedList } from './OwedList';
-import type { OwedClient } from '@/lib/business/api';
+import { LONG_LATE, OwedList, ageSums } from './OwedList';
+import { HowClientsPay, MoneyComingUp } from './PaySide';
+import { PayStrip, PaymentsLedger, periodName } from './PaymentsLedger';
+import type { PaymentsSide } from '@/lib/business/api';
 import type { PaymentClaimWire } from '@/lib/claims/types';
 import { BizHeader } from './BizHeader';
 import { usePeriodScope } from './PeriodScope';
@@ -67,7 +68,9 @@ export function Transactions({
   recordFor = null,
   initialFilter = null,
   claims = null,
-  owed = null,
+  side = null,
+  before = null,
+  payTo = null,
 }: {
   start: { now: number; hasGym: boolean; hasAnyPayments: boolean; summary: MoneySummary; page: LedgerPage };
   /**
@@ -79,10 +82,14 @@ export function Transactions({
   initialFilter?: LedgerFilter;
   /** V50 · the open "I've paid" reports — drawn above the ledger; null (read failed) or empty draws nothing. */
   claims?: PaymentClaimWire[] | null;
-  /** 23 Nov 2026 · who owes, by how late — the *Owed* card above the ledger. */
-  owed?: OwedClient[] | null;
+  /** Who owes, whose pack runs out, and the gym's name — the cards above the ledger. Null when the read failed. */
+  side?: PaymentsSide | null;
+  /** The summary of the month before the current one: the strip's foot and the empty ledger's way back. */
+  before?: MoneySummary | null;
+  /** The UPI ID and the part-payment rule, from Payment setup. */
+  payTo?: { upi: string | null; partPayments: boolean } | null;
 }) {
-  const { period, now } = usePeriodScope();
+  const { period, setPeriod, now } = usePeriodScope();
 
   const [filter, setFilter] = useState<LedgerFilter>(initialFilter);
   const key = `${summaryQuery(period)}|${filter ?? ''}`;
@@ -137,7 +144,7 @@ export function Transactions({
     if (!view.page.nextCursor) return;
     void go(view.index + 1, [...view.cursors.slice(0, view.index + 1), view.page.nextCursor]);
   };
-  const prev = () => {
+  const pagePrev = () => {
     if (view.index > 0) void go(view.index - 1, view.cursors);
   };
 
@@ -176,6 +183,28 @@ export function Transactions({
     if (recordFor !== null) router.replace('/business/payments', { scroll: false });
   }, [recordFor, router]);
 
+  /* THE MONTH BEFORE the picked one: the strip's foot and the empty ledger's *See November*. The server read it for the
+     current month; any other month asks once, and a span has none. */
+  const prev: Period | null = period.kind === 'month' ? previousMonth(period) : null;
+  const firstPrev = previousMonth(currentMonth(start.now));
+  const [beforeView, setBeforeView] = useState<{ of: Period; summary: MoneySummary } | null>(
+    () => (before ? { of: firstPrev, summary: before } : null),
+  );
+  const prevKey = prev ? summaryQuery(prev) : null;
+  const haveKey = beforeView ? summaryQuery(beforeView.of) : null;
+  useEffect(() => {
+    if (!prev || prevKey === haveKey) return;
+    let cancelled = false;
+    loadSummary(prev).then((res) => { if (!cancelled && res.ok) setBeforeView({ of: prev, summary: res.data }); });
+    return () => { cancelled = true; };
+    // `prev` is rebuilt every render; its key is what changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prevKey, haveKey]);
+  const beforeNow = prev && beforeView && samePeriod(beforeView.of, prev) ? beforeView : null;
+  const beforeLabel = prev && prev.kind === 'month'
+    ? (samePeriod(currentMonth(start.now), period) ? 'Last month' : periodName(prev).replace(/^./, (c) => c.toUpperCase()))
+    : '';
+
   const handleExport = () => {
     const { from, to } = ledgerWindow(period, now);
     const q = new URLSearchParams({ from, to, ...ledgerFilterParams(filter) });
@@ -188,7 +217,11 @@ export function Transactions({
     a.click();
   };
 
-  const t = view.summary.total;
+  const running = periodRange(period, now).to > now;
+  const daysIn = new Date(now).getDate();
+  const owed = side?.owed ?? null;
+  const overLong = owed ? owed.filter((r) => r.daysLate > LONG_LATE).reduce((s, r) => s + r.total, 0) : null;
+  const openRecord = (id: string | null) => { setRecordClient(id); setRecordPanelOpen(true); };
 
   return (
     <>
@@ -196,44 +229,73 @@ export function Transactions({
       <main className="main" id="main-content">
         <BizHeader
           title="Payments"
-          subtitle={
-            t.packagesSold === 0 && t.paymentsCount === 0 && view.page.rows.length === 0
-              ? `Nothing billed in ${periodProse(period)}`
-              : <>
-                  {view.page.total !== null ? `${view.page.total} entr${view.page.total === 1 ? 'y' : 'ies'} · ` : ''}
-                  {rupees(t.billed)} billed · {rupees(t.collected)} collected
-                </>
-          }
-          onExport={handleExport}
-          exportOnPhoneOnly
+          subtitle={<>
+            {periodProse(period).replace(/^./, (c) => c.toUpperCase())}
+            {running && period.kind === 'month' && <> · {daysIn} day{daysIn === 1 ? '' : 's'} in</>}
+            <span className="pay-sub__how"> · recorded by hand, as money changes hands</span>
+          </>}
           setup
+          primary={
+            <Button variant="primary" className="biz__record" onClick={() => openRecord(null)}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              Record a payment
+            </Button>
+          }
         />
 
-        <div className="body">
-          <ClaimsQueue claims={claims} now={now} onChanged={() => { void reload(); }} />
-          <OwedList owed={owed} claims={claims} now={now} onRecord={(id) => { setRecordClient(id); setRecordPanelOpen(true); }} />
-          <LedgerTab
+        <div className="body bov pay">
+          <PayStrip
             summary={view.summary}
+            period={period}
+            hasGym={start.hasGym}
+            gymName={side?.gymName ?? null}
+            overLong={overLong}
+            ages={owed ? ageSums(owed) : null}
+            before={beforeNow && prev ? { label: beforeLabel, short: periodTag(prev), summary: beforeNow.summary } : null}
+            stale={busy}
+          />
+          <ClaimsQueue claims={claims} now={now} onChanged={() => { void reload(); }} />
+          <div className="pay-grid">
+            <OwedList owed={owed} claims={claims} now={now} onRecord={(id) => openRecord(id)} />
+            {side && (
+              <div className="pay-grid__side">
+                <MoneyComingUp renewals={side.renewals} now={now} />
+                <HowClientsPay payTo={payTo} />
+              </div>
+            )}
+          </div>
+          <PaymentsLedger
             rows={view.page.rows}
             filter={filter}
             onFilterChange={setFilter}
-            onRecord={() => setRecordPanelOpen(true)}
             onExport={handleExport}
             onChanged={() => { void reload(); }}
             hasGym={start.hasGym}
-            hasAnyPayments={start.hasAnyPayments}
             period={period}
+            before={prev && beforeNow ? { label: periodName(prev).replace(/^./, (c) => c.toUpperCase()), period: prev, collected: beforeNow.summary.total.collected } : null}
+            onPeriod={setPeriod}
             paging={{
               index: view.index,
               pageSize: PAGE_SIZE,
               total: view.page.total,
               hasNext: view.page.nextCursor !== null,
               busy,
-              onPrev: prev,
+              onPrev: pagePrev,
               onNext: next,
             }}
             loadError={loadError}
           />
+          {/* The phone's one primary, held at the foot of the scroll above the tab bar (the header's is hidden there). */}
+          <div className="pay-foot">
+            <Button variant="secondary" size="lg" wide onClick={() => openRecord(null)}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              Record a payment
+            </Button>
+          </div>
         </div>
       </main>
 

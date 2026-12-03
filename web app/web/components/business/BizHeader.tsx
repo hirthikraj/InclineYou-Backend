@@ -47,6 +47,7 @@ export function BizHeader({
   exportLabel = 'Export for my CA',
   exportOnPhoneOnly = false,
   setup = false,
+  primary,
 }: {
   title: string;
   subtitle: React.ReactNode;
@@ -65,6 +66,8 @@ export function BizHeader({
   /** Draw *Payment setup* beside the actions — the Payments page's way to the UPI ID and the rules, since
    *  the page left the sidebar (1 Dec 2026): a setting set once is a button on the page it governs, not a row. */
   setup?: boolean;
+  /** The page's one primary action, drawn last (Payments' *Record a payment*). */
+  primary?: React.ReactNode;
 }) {
   const { period, setPeriod, now } = usePeriodScope();
 
@@ -83,14 +86,14 @@ export function BizHeader({
       sub={subtitle}
       actions={
         <>
+          {showPeriod && (
+            <PeriodPicker period={period} nowMs={now} onChange={setPeriod} />
+          )}
           {setup && (
             <Button variant="secondary" className="biz__export biz__setup" href="/business/payment-setup">
               <Gear size={15} />
               <span>Payment setup</span>
             </Button>
-          )}
-          {showPeriod && (
-            <PeriodPicker period={period} nowMs={now} onChange={setPeriod} />
           )}
           {onExport && (
             <Button variant="secondary" className={`biz__export${exportOnPhoneOnly ? ' biz__export--phone' : ''}`} onClick={onExport}>
@@ -105,6 +108,7 @@ export function BizHeader({
               <span>{exportLabel}</span>
             </Button>
           )}
+          {primary}
         </>
       }
     />
