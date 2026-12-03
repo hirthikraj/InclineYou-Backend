@@ -43,9 +43,12 @@ import {
   replaceWorkout,
   unlinkGroup,
   ordinalDayWord,
+  WEEKDAYS,
   ownWeek,
+  spreadWeek,
   updateEntry,
   workoutAt,
+  type EditScope,
   type Entry,
   type ProgressionStep,
 } from '@/lib/programs/blueprint';
@@ -71,8 +74,10 @@ import { ChangePanel, ChangeSide, type ChangeState } from './ChangePanel';
 import { OriginPanel } from './OriginPanel';
 import { PlanRail, firstName, weekOf } from './PlanRail';
 import { PlanRead } from './PlanRead';
+import { PlanEditBar, PlanEditHint } from './PlanEditBar';
 import { CalendarIcon, DumbbellIcon, ListIcon } from '@/components/clients/file/shared';
-import { CheckIcon } from '@/components/programs/Icons';
+import { CheckIcon, CopyIcon } from '@/components/programs/Icons';
+import { PlanEditPhone } from './PlanEditPhone';
 import { Tag } from '@/web-components/ui/Tag';
 
 /**
@@ -214,6 +219,13 @@ export function ClientPlan({
    *  anything — *did this client's Tuesday get harder over eight weeks* is a
    *  question about a copy somebody is actually running. */
   const [axis, setAxis] = useState<'week' | 'day'>('week');
+  /** HOW FAR ONE EDIT REACHES — the strip's *Edits apply to*. See `spreadWeek`. */
+  const [scope, setScope] = useState<EditScope>('week');
+  /** The client's week of the block today, for the strip's done / now cells; null when the plan is not running. */
+  const nowWeek = useMemo(() => {
+    const block = program.status === 'active' ? weekOf(program, now) : null;
+    return block ? block.current : null;
+  }, [program, now]);
   const [focusDay, setFocusDay] = useState(1);
   const [library, setLibrary] = useState<{ day: number } | null>(null);
   const [carrying, setCarrying] = useState<ExerciseWire | null>(null);
@@ -287,7 +299,7 @@ export function ClientPlan({
   /** An existing container reopened in the dialog. NOT called `editing` —
    *  that is this screen's read/write mode, and `Builder`'s own name for this
    *  state would shadow it. */
-  const [workoutEdit, setWorkoutEdit] = useState<{ workoutId: string; initial: Draft } | null>(
+  const [workoutEdit, setWorkoutEdit] = useState<{ workoutId: string; day: number; initial: Draft } | null>(
     null,
   );
   /** The session on the clipboard. Every other day draws *Paste it*. */
@@ -690,7 +702,9 @@ export function ClientPlan({
   function commitOwn(fn: (prev: Entry[], id: (x: string) => string) => Entry[]) {
     commit(prev => {
       const own = ownWeek(prev, week);
-      return fn(own.entries, own.id);
+      const next = fn(own.entries, own.id);
+      /* A write that came to nothing stays nothing — `commit` drops it — rather than a spread of a copy. */
+      return next === own.entries && own.entries === prev ? prev : spreadWeek(next, week, weeks, scope);
     });
   }
 
@@ -707,7 +721,7 @@ export function ClientPlan({
       const own = ownWeek(prev, week);
       const uid = own.id(entry.uid);
       const next = own.entries.map(e => (e.uid === uid ? withField(e, field, value) : e));
-      return next.some((e, i) => e !== own.entries[i]) ? next : prev;
+      return next.some((e, i) => e !== own.entries[i]) ? spreadWeek(next, week, weeks, scope) : prev;
     });
   }
 
@@ -830,6 +844,7 @@ export function ClientPlan({
        draft's uid minting belongs to `lib/workouts/draft.ts` and stays there. */
     setWorkoutEdit({
       workoutId,
+      day: found.day,
       initial: draftFromWire(workoutWireOf(found.workout.entries, title), names),
     });
   }
@@ -976,6 +991,38 @@ export function ClientPlan({
   }
 
   const canAddWeek = weeks < 52;
+  /** The weeks an edit lands in under *Edits apply to*, in words — the workout dialog's head says it. */
+  const weeksReached =
+    scope === 'all' && weeks > 1
+      ? `all ${weeks} weeks`
+      : scope === 'on' && week < weeks
+        ? `weeks ${week}–${weeks}`
+        : `week ${week}`;
+
+  /* ── THE BOARD'S CLIENT-PLAN DRAWING (3 Dec 2026) — the weekday each slot lands on, read off the client's own
+     standing slots, and the add-day tile worded with them. A day with no slot says so rather than guessing. */
+  const first = firstName(client.name);
+  const weekdaysOf = (day: number) =>
+    [...new Set((client.weeklySchedule ?? []).filter(s => s.templateDay === day).map(s => s.weekday))]
+      .sort((a, b) => a - b)
+      .map(w => WEEKDAYS[w - 1]);
+  const allWeekdays = [...new Set((client.weeklySchedule ?? []).map(s => s.weekday))]
+    .sort((a, b) => a - b)
+    .map(w => WEEKDAYS[w - 1]);
+  const planBoard = {
+    lead: <PlanEditHint detail={detail} setDetail={setDetail} />,
+    daySub: (day: number) => {
+      const on = weekdaysOf(day);
+      return on.length > 0 ? `${first} trains it on ${listOf(on)}` : `No weekday booked for it yet`;
+    },
+    addDay: {
+      note:
+        allWeekdays.length > 0
+          ? `Days are slots, not weekdays. ${first} trains ${listOf(allWeekdays)}; another day would need another weekday in ${first}'s schedule.`
+          : `Days are slots, not weekdays. ${first} has no weekly times booked yet, so a new day takes its weekday when you book them.`,
+      label: `+ Add Day ${nextFreeSlot ?? ''}`.trim(),
+    },
+  };
   const addWeek = () => setWeeks(w => Math.min(52, w + 1));
   const copyWeekTo = (to: number) => commit(prev => copyWeek(prev, sourceWeek, to));
   const repeatWeek = () =>
@@ -1077,15 +1124,22 @@ export function ClientPlan({
               <Crumbs className="pg__crumbs" items={crumbs} />
               <h1 className="ph__t">
                 {program.name}
-                {program.status === 'active' && (
-                  <Tag tone="acc" className="cplan__live">
-                    Live
+                {editing ? (
+                  <Tag tone="warn" className="cplan__live">
+                    Editing
                   </Tag>
+                ) : (
+                  program.status === 'active' && (
+                    <Tag tone="acc" className="cplan__live">
+                      Live
+                    </Tag>
+                  )
                 )}
               </h1>
               <p className="ph__sub">
                 {/* THE CLIENT FIRST ON A DESK (the reference, 3 Dec 2026): their full name, and the way to their
                     file. The phone keeps *for Divya* at the end — its header line is measured to the pixel. */}
+                {editing && <span className="cplan__whon">For </span>}
                 <Link className="cplan__whon" href={`/clients/${client.id}/program`}>
                   {client.name}
                 </Link>
@@ -1106,6 +1160,9 @@ export function ClientPlan({
                     {weeks} week{weeks === 1 ? '' : 's'}
                   </span>
                   <span className="pg__shapecl">for {firstName(client.name)}</span>
+                  {editing && nowWeek != null && nowWeek <= weeks && (
+                    <span className="cplan__whon">in week {nowWeek} now</span>
+                  )}
                 </span>
                 <span className="pg__sep" aria-hidden="true">
                   ·
@@ -1166,10 +1223,34 @@ export function ClientPlan({
                   here already did, and the reason transfers: `.pg__act--desk`
                   is ~61px of a 366px row, and the header menu two pixels away
                   carries both verbs at every width. */}
+              {/* EDITING, FROM THE REFERENCE (3 Dec 2026): the staged draft's two verbs, where the review column
+                  used to hold them. With nothing unsaved the secondary is the way out instead — *Discard changes*
+                  over a clean draft is a button with nothing to do, and leaving had otherwise moved into the menu. */}
               {editing ? (
-                <Button variant="primary" className="pg__act--desk" onClick={askToLeave}>
-                  Done
-                </Button>
+                <>
+                  {unsaved ? (
+                    <Button
+                      variant="secondary"
+                      className="pg__act--desk"
+                      onClick={discard}
+                      disabled={save === 'saving'}
+                    >
+                      Discard changes
+                    </Button>
+                  ) : (
+                    <Button variant="secondary" className="pg__act--desk" onClick={stopEditing}>
+                      Done editing
+                    </Button>
+                  )}
+                  <Button
+                    variant="primary"
+                    className="pg__act--desk"
+                    onClick={() => void saveNow()}
+                    disabled={!unsaved || save === 'saving'}
+                  >
+                    {save === 'saving' ? 'Saving…' : unsaved ? `Save ${changes.total} ${changes.total === 1 ? 'change' : 'changes'}` : 'Saved'}
+                  </Button>
+                </>
               ) : (
                 <Button variant="primary" className="pg__act--desk" onClick={startEditing}>
                   Edit plan
@@ -1214,6 +1295,19 @@ export function ClientPlan({
                           {unsaved
                             ? `Review ${changes.total} ${changes.total === 1 ? 'change' : 'changes'}`
                             : 'Your changes'}
+                        </button>
+                        {/* The strip's *Copy week N to…*, which the phone's narrower strip leaves out. */}
+                        <button
+                          className="menu__i cplan__mphone"
+                          role="menuitem"
+                          type="button"
+                          onClick={() => {
+                            setMenu(false);
+                            openPanel({ kind: 'duplicate' });
+                          }}
+                        >
+                          <CopyIcon />
+                          Copy week {week} to…
                         </button>
                         <button
                           className="menu__i"
@@ -1347,27 +1441,42 @@ export function ClientPlan({
           />
 
           <div className="split__r pg__builder">
-            <Toolbar
-              weeks={weeks}
-              week={week}
-              setWeek={setWeek}
-              onAddWeek={addWeek}
-              authored={new Set(entries.map(e => e.week))}
-              repeats={repeatLine(entries, weeks)}
-              overload={overloadLine(entries)}
-              detail={detail}
-              setDetail={setDetail}
-              onDuplicateWeek={() => openPanel({ kind: 'duplicate' })}
-              axis={axis}
-              onAxis={next => {
-                setAxis(next);
-                setLibrary(null);
-              }}
-              days={days}
-              focusDay={dayShown}
-              onFocusDay={setFocusDay}
-              readOnly={!editing}
-            />
+            {editing ? (
+              <div className="cpe__top">
+                <PlanEditBar
+                  weeks={weeks}
+                  week={week}
+                  setWeek={setWeek}
+                  current={nowWeek}
+                  onAddWeek={canAddWeek ? addWeek : undefined}
+                  onCopyWeek={() => openPanel({ kind: 'duplicate' })}
+                  scope={scope}
+                  setScope={setScope}
+                />
+              </div>
+            ) : (
+              <Toolbar
+                weeks={weeks}
+                week={week}
+                setWeek={setWeek}
+                onAddWeek={addWeek}
+                authored={new Set(entries.map(e => e.week))}
+                repeats={repeatLine(entries, weeks)}
+                overload={overloadLine(entries)}
+                detail={detail}
+                setDetail={setDetail}
+                onDuplicateWeek={() => openPanel({ kind: 'duplicate' })}
+                axis={axis}
+                onAxis={next => {
+                  setAxis(next);
+                  setLibrary(null);
+                }}
+                days={days}
+                focusDay={dayShown}
+                onFocusDay={setFocusDay}
+                readOnly={!editing}
+              />
+            )}
 
             <div className="pgw" ref={plane}>
               <div className="pgw__desk">
@@ -1489,44 +1598,87 @@ export function ClientPlan({
                      and the day menu. `CertifiedPreview` needed exactly this and
                      built it; nothing here had to be added. */
                   readOnly={!editing}
+                  plan={editing ? planBoard : undefined}
                   {...rowActions}
                 />
               </div>
 
               <div className="pgw__phone">
-                <PhoneProgram
-                  programName={program.name}
-                  days={days}
-                  labels={labels}
-                  dayWord={ordinalDayWord}
-                  weeks={weeks}
-                  week={week}
-                  authored={authoredWeeks(entries)}
-                  onWeek={setWeek}
-                  repeat={shown.repeat}
-                  balance={weekBalance}
-                  names={names}
-                  entriesForDay={day => entriesFor(shown.rows, sourceWeek, day)}
-                  onAdd={d => openPanel({ kind: 'library', week, day: d })}
-                  onField={setField}
-                  onAddDay={addDay}
-                  freeSlots={freeSlots}
-                  onAddWeek={canAddWeek ? addWeek : undefined}
-                  onProgression={() => openPanel({ kind: 'progression' })}
-                  onDuplicateWeek={() => openPanel({ kind: 'duplicate' })}
-                  onCopyWeekTo={copyWeekTo}
-                  onRepeatWeek={week > 1 && !shown.repeat ? repeatWeek : undefined}
-                  entries={entries}
-                  covered={
-                    panel !== null ||
-                    menu ||
-                    leaving !== null ||
-                    workoutDay !== null ||
-                    workoutEdit !== null
-                  }
-                  readOnly={!editing}
-                  {...rowActions}
-                />
+                {editing ? (
+                  <PlanEditPhone
+                    clientName={client.name}
+                    days={days}
+                    labels={labels}
+                    rows={shown.rows}
+                    sourceWeek={sourceWeek}
+                    names={names}
+                    weekdaysOf={weekdaysOf}
+                    nextFreeSlot={nextFreeSlot}
+                    onAddDay={addDay}
+                    onEditWorkout={editWorkout}
+                    onCreateWorkout={d => {
+                      setPanel(null);
+                      setLibrary(null);
+                      setWorkoutDay(d);
+                    }}
+                    workoutActions={{
+                      onCopyWorkout: copyWorkout,
+                      onNudgeWorkout: (workoutId, direction) =>
+                        commitOwn((prev, id) => nudgeWorkout(prev, id(workoutId), direction)),
+                      onRemoveWorkout: workoutId =>
+                        commitOwn((prev, id) => removeWorkout(prev, id(workoutId))),
+                    }}
+                    dayActions={{
+                      onCopyDayTo: rowActions.onCopyDayTo,
+                      copyTargets: rowActions.copyTargets,
+                      onClearDay: rowActions.onClearDay,
+                      onRemoveDay: rowActions.onRemoveDay,
+                    }}
+                    copied={copied}
+                    onPaste={pasteWorkout}
+                    onCancelCopy={() => setCopied(null)}
+                    changeState={changeState}
+                    unsaved={unsaved}
+                    saving={save === 'saving'}
+                    onDiscard={discard}
+                    onSave={() => void saveNow()}
+                    onDone={stopEditing}
+                  />
+                ) : (
+                  <PhoneProgram
+                    programName={program.name}
+                    days={days}
+                    labels={labels}
+                    dayWord={ordinalDayWord}
+                    weeks={weeks}
+                    week={week}
+                    authored={authoredWeeks(entries)}
+                    onWeek={setWeek}
+                    repeat={shown.repeat}
+                    balance={weekBalance}
+                    names={names}
+                    entriesForDay={day => entriesFor(shown.rows, sourceWeek, day)}
+                    onAdd={d => openPanel({ kind: 'library', week, day: d })}
+                    onField={setField}
+                    onAddDay={addDay}
+                    freeSlots={freeSlots}
+                    onAddWeek={canAddWeek ? addWeek : undefined}
+                    onProgression={() => openPanel({ kind: 'progression' })}
+                    onDuplicateWeek={() => openPanel({ kind: 'duplicate' })}
+                    onCopyWeekTo={copyWeekTo}
+                    onRepeatWeek={week > 1 && !shown.repeat ? repeatWeek : undefined}
+                    entries={entries}
+                    covered={
+                      panel !== null ||
+                      menu ||
+                      leaving !== null ||
+                      workoutDay !== null ||
+                      workoutEdit !== null
+                    }
+                    readOnly={!editing}
+                    {...rowActions}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -1684,6 +1836,8 @@ export function ClientPlan({
               initial={workoutEdit.initial}
               onClose={() => setWorkoutEdit(null)}
               onLocalSave={draft => landEdit(workoutEdit.workoutId, draft)}
+              destination={`Saves to Day ${workoutEdit.day} · ${weeksReached}`}
+              saveLabel={`Save to Day ${workoutEdit.day}`}
             />
           )}
 
@@ -1799,6 +1953,11 @@ export function ClientPlan({
 }
 
 /* ── the header menu's own glyphs (3 Dec 2026), drawn in the 24-box stroke style of `Icons.tsx` ── */
+/** `Mon`, `Mon and Wed`, `Mon, Wed and Fri`. */
+function listOf(items: string[]): string {
+  return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
 function MenuGlyph({ d }: { d: string }) {
   return (
     <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

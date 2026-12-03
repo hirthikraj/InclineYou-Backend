@@ -20,6 +20,7 @@ import { SearchIcon } from '../Icons';
 import { DIVIDER_MIME, EXERCISE_MIME, TEMPLATE_MIME } from './dnd';
 import { DividerIcon, FunnelIcon, Grip, StackIcon } from './Icons';
 import { useEscapeGuard } from '@/web-components/ui/Modal';
+import { Segment, SegmentButton } from '@/web-components/ui/Segment';
 
 /**
  * THE WHOLE CATALOGUE, not a window onto it — and that is a change the filters
@@ -275,31 +276,39 @@ export function LibraryPane({
     }));
   }
 
+  /* THE SEARCH IS CLEARED WITH THE SOURCE, and the filters with it. *bench* typed against the catalogue means
+     nothing against three saved sessions, and a source that opened empty because of a word typed for the previous
+     one reads as a source with nothing in it. */
+  function pick(next: Source) {
+    if (next === source) return;
+    setSource(next);
+    setQuery('');
+    setFilters(NO_FILTERS);
+    setFiltersOpen(false);
+    if (query) refetch({ q: '' });
+  }
+
   return (
     <aside className="wkl" aria-label="The exercise library" ref={pane}>
       {sourced && (
         <div className="wkl__src">
-          <select
-            className="ctl"
-            value={source}
-            aria-label="What to add to this workout"
-            onChange={e => {
-              setSource(e.target.value as Source);
-              /* THE SEARCH IS CLEARED WITH THE SOURCE, and the filters with it.
-                 *bench* typed against the catalogue means nothing against three
-                 saved sessions, and a source that opened empty because of a word
-                 typed for the previous one reads as a source with nothing in
-                 it. */
-              setQuery('');
-              setFilters(NO_FILTERS);
-              setFiltersOpen(false);
-              if (query) refetch({ q: '' });
-            }}
-          >
-            <option value="exercises">Exercises</option>
-            {onAddTemplate && <option value="templates">Workout Templates</option>}
-            {onAddDivider && <option value="dividers">Dividers</option>}
-          </select>
+          {/* TABS, FROM THE REFERENCE (3 Dec 2026), where a `<select>` hid two of the three sources behind a click.
+              Changing source still clears the search and the filters — see `pick`. */}
+          <Segment label="What to add to this workout" mode="single">
+            <SegmentButton mode="single" pressed={source === 'exercises'} onClick={() => pick('exercises')}>
+              Exercises
+            </SegmentButton>
+            {onAddTemplate && (
+              <SegmentButton mode="single" pressed={source === 'templates'} onClick={() => pick('templates')}>
+                Workouts
+              </SegmentButton>
+            )}
+            {onAddDivider && (
+              <SegmentButton mode="single" pressed={source === 'dividers'} onClick={() => pick('dividers')}>
+                Headings
+              </SegmentButton>
+            )}
+          </Segment>
         </div>
       )}
 
@@ -310,7 +319,9 @@ export function LibraryPane({
             ref={search}
             type="search"
             value={query}
-            placeholder="Search"
+            placeholder={
+              source === 'templates' ? 'Search your workouts' : source === 'dividers' ? 'Search headings' : total >= 100 && !query ? `Search ${Math.floor(total / 100) * 100}+ exercises` : 'Search exercises'
+            }
             aria-label={
               source === 'templates'
                 ? 'Search your saved workouts'
@@ -376,7 +387,7 @@ export function LibraryPane({
               ? 'A click adds the heading to the end. Drag by the grip to drop it between two movements.'
               : 'A click adds the heading to the end. Type over it on the canvas to rename it.'
           : onCarry
-            ? 'A click adds to the end. Drag by the grip to drop it anywhere.'
+            ? 'Click to add to the end, or drag one into place. Reorder with the arrows.'
             : 'A click adds it to the end of the list.'}
       </p>
 

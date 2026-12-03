@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { estimateMinutes } from '@/lib/workouts/estimate';
 
 import {
   blocksOf,
@@ -52,6 +53,18 @@ import {
  * to the same writes and the only one that cost the board its shape. Removed:
  * every day is fixed in the week, and the week always reads as seven cards.
  */
+/**
+ * THE CLIENT PLAN'S DRAWING OF THE SAME BOARD (3 Dec 2026, from the reference). One client, so a day can say the
+ * weekday it lands on; a workout states its length and opens on a named *Edit*; a row reads `4 × 12 · 12.5 kg`
+ * with the rest moved to its second line. A context and not a prop chain, because it is read four components
+ * down (card, workout, block, row) and the template builder, which never provides it, must not change at all.
+ */
+export interface PlanBoard {
+  /** The line under the day's name — *Arjun trains it on Mon*. */
+  daySub: (day: number) => React.ReactNode;
+}
+export const PlanBoardContext = createContext<PlanBoard | null>(null);
+
 export interface DayCardProps extends DayActions, WorkoutActions {
   day: number;
   /** What this day is CALLED — `DAY 2` on a blueprint, `TUE` on a client's own
@@ -183,6 +196,7 @@ export function DayCard(props: DayCardProps) {
   const [renaming, setRenaming] = useState(false);
   const dayWord = props.dayWord ?? ordinalDayWord;
   const readOnly = Boolean(props.readOnly);
+  const plan = useContext(PlanBoardContext);
   /* LAW 5 — a day is a run of CONTAINERS, and the blocks are read inside each
      one. `blocksOf` is still the only thing that knows what a superset is; what
      changed is that it is asked per workout rather than per day, so a superset
@@ -413,6 +427,7 @@ export function DayCard(props: DayCardProps) {
         ) : (
           <h3 className="wsd__open wsd__open--flat">{head}</h3>
         )}
+        {plan && !renaming && <p className="wsd__sub">{plan.daySub(day)}</p>}
         {/* ASKED FOR, not assumed. Read-only there is no day action at all —
             renaming, copying, clearing and removing are every item in that
             menu — so the button would open an empty box. `hasDayActions`
@@ -528,7 +543,7 @@ export function DayCard(props: DayCardProps) {
         {!readOnly &&
           (props.onCreateWorkout ? (
             <button className="wsd__add" type="button" onClick={props.onCreateWorkout}>
-              + Create workout
+              {plan ? `+ Add a workout to Day ${day}` : '+ Create workout'}
             </button>
           ) : (
             <button className="wsd__add" type="button" onClick={onAdd}>
@@ -708,6 +723,7 @@ function WorkoutCard({
   const title = workout.name || dayLabel || `Workout ${workout.ordinal}`;
   const lifted = workoutDrag?.carrying === workout.id;
   const grip = useWorkoutGrip(workout.id, title, workoutDrag);
+  const plan = useContext(PlanBoardContext);
 
   /* THE WHOLE BOX OPENS THE DIALOG — and it is the only route into editing
      anything inside it.
@@ -766,8 +782,13 @@ function WorkoutCard({
           press, so neither arms a drag. */}
       <div {...grip.handle}>
         {named && <span className="wsk__nm">{named}</span>}
-        <span className="wsk__fig">{workoutFigures(workout.entries)}</span>
+        {!plan && <span className="wsk__fig">{workoutFigures(workout.entries)}</span>}
         <span className="wsk__sp" />
+        {plan && onEdit && (
+          <button type="button" className="wsk__edit" onClick={onEdit} aria-label={`Edit ${title}`}>
+            Edit <span aria-hidden="true">›</span>
+          </button>
+        )}
         {!readOnly && hasWorkoutActions(actions) && (
           <More
             label={`More actions for ${title}`}
@@ -793,6 +814,7 @@ function WorkoutCard({
           Both are in the workout dialog, on one screen, where a trainer can see
           what they are reordering against. `actions` still arrives because the
           CONTAINER's menu is built from it. */}
+      {plan && <p className="wsk__long">{longFigures(workout.entries)}</p>}
       <div className="wsk__b">
         {workout.blocks.map(block => (
           <Block key={block.entries[0].uid} block={block} names={names} actions={{}} />
@@ -963,7 +985,9 @@ function Row({
      A cue is not a prescription and does not belong in a cell that may not
      wrap. It gets its own line below, which is also the better reading: the
      numbers are scanned down the column and the sentence is read once. */
-  const parts = prescribe({ ...entry, notes: null }, grouped);
+  const plan = useContext(PlanBoardContext);
+  /* THE PLAN'S ROW drops the `@` and the rest: `4 × 12 · 12.5 kg` on the right, the rest on the line under the name. */
+  const parts = plan ? planPrescription(entry, grouped) : prescribe({ ...entry, notes: null }, grouped);
   const name = meta?.name;
   const label = name ?? 'Exercise not in your library';
 
@@ -977,7 +1001,14 @@ function Row({
      Ours prints `150s rest` in every row in both densities (the phone and the
      row panel read the same function), so the column would have been the same
      number twice on one line — density buying a duplicate rather than a fact. */
-  const about = [meta?.muscleGroup, meta?.equipment, meta?.level].filter(Boolean).join(' · ');
+  const about = [
+    meta?.muscleGroup,
+    meta?.equipment,
+    meta?.level,
+    plan && entry.restSeconds && !grouped ? `${clock(entry.restSeconds)} rest` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div
@@ -1089,4 +1120,42 @@ export function More({
       )}
     </span>
   );
+}
+
+/** `6 exercises · 19 sets · about 38 min`, the plan's workout line. The minutes are `estimateMinutes`, the
+ *  workout dialog's own estimate, so the card and the dialog cannot disagree about a session's length. */
+export function longFigures(rows: Entry[]): string {
+  const sets = rows.reduce((n, e) => n + (e.setDetail?.length ?? e.sets ?? 0), 0);
+  const minutes = estimateMinutes(
+    rows.map(e => ({
+      groupId: e.groupId,
+      sets: Array.from({ length: e.setDetail?.length ?? e.sets ?? 0 }, (_, k) => {
+        const d = e.setDetail?.[k];
+        const seconds = d ? d.durationSeconds : e.durationSeconds;
+        const reps = d ? d.reps : e.reps;
+        return seconds
+          ? { effortKind: 'time', effortValue: seconds, restSeconds: e.restSeconds }
+          : { effortKind: 'reps', effortValue: reps, restSeconds: e.restSeconds };
+      }),
+    })),
+  );
+  const parts = [
+    `${rows.length} exercise${rows.length === 1 ? '' : 's'}`,
+    `${sets} set${sets === 1 ? '' : 's'}`,
+  ];
+  if (minutes > 0) parts.push(`about ${minutes} min`);
+  return parts.join(' · ');
+}
+
+/** `75` → `1:15`, the rest as a trainer reads it off a stopwatch. */
+function clock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** The plan's row: `4 × 12 · 12.5 kg` — no `@`, no rest (the rest is the second line's on a desk). */
+export function planPrescription(entry: Entry, grouped = false) {
+  return prescribe({ ...entry, notes: null, restSeconds: null }, grouped).map(p => ({
+    ...p,
+    text: p.text.replace(/^@ /, ''),
+  }));
 }

@@ -19,7 +19,7 @@ import { parseRest, restLabel } from '@/lib/workouts/estimate';
 import { plainText } from '@/lib/text/markup';
 import { Markup } from '@/web-components/ui/Markup';
 import { useEscapeGuard } from '@/web-components/ui/Modal';
-import { AltIcon, CheckIcon, ChevronDown, CloseIcon, LinkIcon, TrashIcon } from '../Icons';
+import { AltIcon, ArrowDown, ArrowUp, CheckIcon, ChevronDown, CloseIcon, LinkIcon, TrashIcon } from '../Icons';
 import { More } from '../week/DayCard';
 import { Grip, NoteIcon } from './Icons';
 import { CARD_MIME } from './dnd';
@@ -162,6 +162,27 @@ export function ExerciseCard({
       }}
     >
       <div className="wke__hd">
+        {/* THE ARROWS, FROM THE REFERENCE (3 Dec 2026) — the desk's reorder, where the grip was the only route and a
+            drag is the one gesture a trackpad makes hardest. The ordinal still arms the drag (and dropping one card
+            onto another still chains them); the grip stands down on a desk. Hidden on a phone, whose sheet has its own. */}
+        <span className="wke__mv">
+          <button
+            type="button"
+            aria-label={`Move ${entry.name} up`}
+            disabled={!position.canUp}
+            onClick={() => actions.onMove(entry.uid, -1)}
+          >
+            <ArrowUp size={11} />
+          </button>
+          <button
+            type="button"
+            aria-label={`Move ${entry.name} down`}
+            disabled={!position.canDown}
+            onClick={() => actions.onMove(entry.uid, 1)}
+          >
+            <ArrowDown size={11} />
+          </button>
+        </span>
         <span
           className="wke__g"
           aria-hidden="true"
@@ -170,7 +191,13 @@ export function ExerciseCard({
         >
           <Grip />
         </span>
-        <span className="wke__o">{ordinal}</span>
+        <span
+          className="wke__o"
+          title={`Drag to move ${entry.name}, or drop it onto another movement to chain them`}
+          onMouseDown={() => setArmed(true)}
+        >
+          {ordinal}
+        </span>
 
         <SetCount
           count={entry.sets.length}
@@ -212,6 +239,8 @@ export function ExerciseCard({
             </span>
           )}
         </button>
+
+        <span className="wke__rx">{deskSummary(entry.sets)}</span>
 
         <More
           label={`More actions for ${entry.name}`}
@@ -297,6 +326,16 @@ export function ExerciseCard({
         >
           <ChevronDown size={14} />
         </button>
+        {/* REMOVE, ON THE CARD — the reference's ✕. A chained card keeps it too: removing a movement from a circuit
+            is still removing it, and `removeExercise` closes the gap. */}
+        <button
+          className="wke__x"
+          type="button"
+          aria-label={`Remove ${entry.name} from this workout`}
+          onClick={() => actions.onRemove(entry.uid)}
+        >
+          <CloseIcon size={13} />
+        </button>
       </div>
 
       {/* IT IS ALWAYS RENDERED NOW, and `data-open` is what opens it.
@@ -340,8 +379,10 @@ export function ExerciseCard({
             `overflow:hidden` the collapse clips against, and the padding — left
             on the outer box it would not collapse with it. */}
         <div className="wke__setsin">
+          <SetHead sets={entry.sets} />
           {entry.sets.map((set, i) => (
             <SetLine
+              table
               key={set.uid}
               n={i + 1}
               set={set}
@@ -355,9 +396,30 @@ export function ExerciseCard({
               onNote={() => actions.onNote(entry.uid, set.uid)}
             />
           ))}
-          <button className="wke__add" type="button" onClick={() => actions.onAddSet(entry.uid)}>
-            <span aria-hidden="true">+</span> Add a new set
-          </button>
+          <div className="wke__foot">
+            <button className="wke__add" type="button" onClick={() => actions.onAddSet(entry.uid)}>
+              <span aria-hidden="true">+</span> Add a set
+            </button>
+            {chained ? (
+              <button className="wke__fb" type="button" onClick={() => actions.onUnchain(entry.uid)}>
+                Take out of the superset
+              </button>
+            ) : (
+              position.nextName && (
+                <button
+                  className="wke__fb"
+                  type="button"
+                  title={`Join ${entry.name} and ${position.nextName} into one superset`}
+                  onClick={() => actions.onChainNext(entry.uid)}
+                >
+                  Superset with next
+                </button>
+              )
+            )}
+            <button className="wke__fb" type="button" onClick={() => actions.onAlternates(entry.uid)}>
+              Alternatives{entry.alternatives.length > 0 ? ` · ${entry.alternatives.length}` : ''}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -455,7 +517,11 @@ export function SetLine({
   onRemove,
   onPatch,
   onNote,
+  table = false,
 }: {
+  /** THE DESK CARD'S TABLE (3 Dec 2026): the full line's controls in columns under `SetHead`. The phone sheet
+   *  and the alternates panel keep the wrapping line. */
+  table?: boolean;
   n: number;
   set: DraftSet;
   name: string;
@@ -469,6 +535,104 @@ export function SetLine({
 }) {
   const load = loadOption(set.loadKind);
   const effort = effortOption(set.effortKind);
+
+  if (table) {
+    /* THE OLD LINE'S CONTROLS, IN THE TABLE (3 Dec 2026, owner's call): what each set is loaded with and counted
+       in sit inside their own cells as the picker before the number, then rest, tempo, the note and ✕ — every
+       option the full line had, on one row, under heads that name the columns. */
+    return (
+      <div className="wks wks--t">
+        <span className="wks__n">{n}</span>
+        <span className="wks__c wks__cg">
+          <KindPicker
+            options={LOAD_KINDS}
+            value={set.loadKind}
+            label={`What set ${n} of ${name} is loaded with`}
+            onPick={kind => onPatch({ loadKind: kind, loadValue: null })}
+          />
+          {loadTakesNumber(set.loadKind) ? (
+            <NumBox
+              value={set.loadValue}
+              unit={load.unit}
+              label={`${load.label} for set ${n} of ${name}`}
+              onValue={v => onPatch({ loadValue: v })}
+            />
+          ) : (
+            <span className="wks__off">—</span>
+          )}
+        </span>
+        <span className="wks__c wks__cg">
+          <KindPicker
+            options={EFFORT_KINDS}
+            value={set.effortKind}
+            label={`What set ${n} of ${name} is counted in`}
+            onPick={kind => onPatch({ effortKind: kind, effortValue: null })}
+          />
+          {effortTakesNumber(set.effortKind) ? (
+            <NumBox
+              value={set.effortValue}
+              unit={effort.unit}
+              label={`${effort.label} for set ${n} of ${name}`}
+              onValue={v => onPatch({ effortValue: v })}
+            />
+          ) : (
+            <span className="wks__off">MAX</span>
+          )}
+        </span>
+        <span className="wks__c">
+          <TextBox
+            value={restLabel(set.restSeconds)}
+            placeholder="00:00"
+            label={`Rest after set ${n} of ${name}`}
+            onText={text => {
+              const seconds = parseRest(text);
+              if (seconds !== null) onPatch({ restSeconds: seconds });
+              return seconds !== null;
+            }}
+          />
+        </span>
+        <span className="wks__c">
+          <TextBox
+            value={set.tempo ?? ''}
+            placeholder="0-0-0-0"
+            label={`Tempo for set ${n} of ${name}`}
+            onText={text => {
+              onPatch({ tempo: text.trim() || null });
+              return true;
+            }}
+          />
+        </span>
+        {onNote ? (
+          <button
+            className={`wks__i${set.notes ? ' wks__i--on' : ''}`}
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={set.notes ? `Edit the note on set ${n} of ${name}` : `A note on set ${n} of ${name}`}
+            title={set.notes ? plainText(set.notes) : undefined}
+            onClick={onNote}
+          >
+            <NoteIcon size={13} />
+          </button>
+        ) : (
+          <span />
+        )}
+        {onRemove ? (
+          <button className="wks__x" type="button" aria-label={`Remove set ${n} of ${name}`} onClick={onRemove}>
+            <CloseIcon size={13} />
+          </button>
+        ) : (
+          <span />
+        )}
+        {set.notes && onNote && (
+          <span className="wks__tl">
+            <button className="wks__cue" type="button" aria-haspopup="dialog" aria-label={`Edit the note on set ${n} of ${name}`} onClick={onNote}>
+              <Markup value={set.notes} />
+            </button>
+          </span>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="wks">
@@ -912,5 +1076,31 @@ function TextBox({
         }
       }}
     />
+  );
+}
+
+/* ═══════════════════════════════════════════ the desk card's table ══ */
+
+/** `4 × 12 · 12.5 kg · 1:15 rest` — `setsSummary`, with the rest read off a stopwatch as the reference does. */
+function deskSummary(sets: DraftSet[]): string {
+  const line = setsSummary(sets);
+  const rest = sets[0]?.restSeconds;
+  if (!rest || !sets.every(s => s.restSeconds === rest)) return line;
+  return line.replace(/[^·]*rest$/, ` ${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')} rest`).replace(/ {2,}/g, ' ');
+}
+
+/** The column heads. Each set names its own kinds in its pickers, so the heads name the columns, not a unit. */
+function SetHead({ sets }: { sets: DraftSet[] }) {
+  if (sets.length === 0) return null;
+  return (
+    <div className="wks wks--t wks--h" aria-hidden="true">
+      <span>Set</span>
+      <span>Load</span>
+      <span>Count</span>
+      <span>Rest</span>
+      <span>Tempo</span>
+      <span />
+      <span />
+    </div>
   );
 }

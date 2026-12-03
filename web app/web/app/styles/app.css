@@ -33554,3 +33554,326 @@ a.pgl__who:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
   .cplan__menu .menu__i{min-height:48px}
   .pg__hdmenu .cplan__menu{background:var(--tx-surface);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
+
+/* ═══════════════ CLIENT PLAN · EDIT MODE (3 Dec 2026, from the reference) ═══════════════
+   The template builder's board, drawn for one client's copy. Everything here is scoped to `.cpe` (the plan's edit
+   strip), `.wsplane--plan` (the board when `WeekBoard.plan` is handed over) or `.cpch` (the review column's head),
+   so `/programs/:id` keeps its own. The phone draws `PlanEditPhone` (below) under the same strip. */
+
+/* the header: *For Divya Menon* in the ink, the rest of the line quiet; the save line is the button's now */
+.ph--plan:not(.ph--read) .ph__sub .cplan__whon:not(a){font-weight:500;color:inherit}
+.ph--plan:not(.ph--read) .ph__sub span.cplan__whon:first-child{margin-right:.25em}
+@media (min-width:901px){
+  .ph--plan:not(.ph--read) .pg__save,
+  .ph--plan:not(.ph--read) .pg__shape + .pg__sep{display:none}
+  .ph--plan:not(.ph--read) .ph__acts{gap:8px}
+}
+
+/* the strip */
+.cpe__top{padding:16px 22px 0}
+.cpe{display:flex;align-items:center;flex-wrap:wrap;gap:10px 24px;padding:9px 10px 9px 14px;
+  background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:var(--tx-r3)}
+.cpe__wk,.cpe__scope{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cpe__scope{margin-left:auto}
+.cpe__k{font-size:12px;color:var(--tx-ink-3);white-space:nowrap}
+.cpe__cells{display:flex;gap:5px;flex-wrap:wrap}
+.cpe__c{position:relative;inline-size:28px;block-size:28px;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--tx-line-strong);border-radius:7px;background:var(--tx-surface);color:var(--tx-ink);
+  font:inherit;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;
+  transition:background-color var(--tx-t-fast) var(--tx-ease),border-color var(--tx-t-fast) var(--tx-ease)}
+.cpe__c:hover{background:#F3F4F1}
+[data-theme="dark"] .cpe__c:hover{background:var(--tx-surface-2)}
+.cpe__c--done{background:var(--tx-accent-soft);border-color:var(--tx-accent-line)}
+.cpe__c--done:hover{background:var(--tx-accent-soft);border-color:var(--tx-accent-text)}
+.cpe__c[aria-pressed="true"]{background:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-surface)}
+[data-theme="dark"] .cpe__c[aria-pressed="true"]{background:var(--tx-accent);border-color:var(--tx-accent);color:var(--tx-accent-ink)}
+/* THE WEEK THEY ARE IN, as a dot on the cell's corner — so it survives the cell being the selected one too */
+.cpe__c--now::after{content:"";position:absolute;top:-3px;right:-3px;inline-size:8px;block-size:8px;border-radius:50%;
+  background:var(--tx-accent);box-shadow:0 0 0 2px var(--tx-surface)}
+[data-theme="dark"] .cpe__c--now[aria-pressed="true"]::after{background:var(--tx-ink)}
+.cpe__c--add{color:var(--tx-ink-3)}
+.cpe__copy{block-size:28px;padding:0 11px;margin-left:4px;border:1px solid var(--tx-line-strong);border-radius:7px;
+  background:var(--tx-surface);color:var(--tx-ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.cpe__copy:hover{background:#F3F4F1}
+[data-theme="dark"] .cpe__copy:hover{background:var(--tx-surface-2)}
+.cpe .seg__b,.cpe__hint .seg__b{font-size:12px}
+
+/* the line over the board */
+.cpe__hint{display:flex;align-items:center;gap:12px}
+.cpe__hint p{margin:0;flex:1;min-width:0;font-size:12.5px;color:var(--tx-ink-3)}
+.ws__lead{grid-column:1/-1}
+
+/* the board: two even lanes, solid cards, the side column narrower */
+.wsplane--plan .ws{grid-template-columns:minmax(0,1fr) 236px}
+.wsplane--plan .ws__board{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-items:start;max-width:none}
+.wsplane--plan .ws__board > .wsd{max-width:none}
+.wsplane--plan .wsd,.wsplane--plan .wsd--takes{border-style:solid;border-color:var(--tx-line)}
+.wsplane--plan .wsd--over{border-color:var(--tx-accent)}
+.wsplane--plan .wsd__hd{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 6px;padding:0 6px 0 0}
+.wsplane--plan .wsd__open{padding:11px 7px 0 13px}
+.wsplane--plan .wsd__d{font-size:13.5px;font-weight:700;letter-spacing:-.01em;color:var(--tx-ink);text-transform:none;font-family:inherit}
+.wsplane--plan .wsd__hd > .wsd__mw{grid-row:1 / span 2;grid-column:2}
+.wsd__sub{grid-column:1;margin:1px 0 0;padding:0 13px 10px;font-size:11.5px;color:var(--tx-ink-3)}
+.wsplane--plan .wsd__b{padding:8px}
+
+/* a workout: its name, *Edit ›*, its length, then the rows */
+.wsplane--plan .wsk{background:var(--tx-surface);border-radius:var(--tx-r2);margin-bottom:8px}
+.wsplane--plan .wsk__hd{border-bottom:0;padding:8px 6px 0 11px;min-height:0}
+.wsplane--plan .wsk__nm{font-size:13px}
+.wsk__edit{border:0;background:none;padding:2px 4px;font:inherit;font-size:12px;font-weight:600;color:var(--tx-ink);cursor:pointer;border-radius:var(--tx-r1);white-space:nowrap}
+.wsk__edit:hover{background:var(--w-hover)}
+.wsk__edit span{color:var(--tx-ink-3)}
+.wsk__long{margin:1px 11px 0;padding-bottom:8px;border-bottom:1px solid var(--tx-line);font-size:11.5px;color:var(--tx-ink-3)}
+.wsplane--plan .wsk__b{padding:4px 2px 6px}
+.wsplane--plan .wsd__r{padding:5px 8px}
+.wsplane--plan .wsd__n{font-size:12.5px}
+.wsplane--plan .wsd__p{font-size:11px;color:var(--tx-ink)}
+.wsplane--plan .wsd__m{font-size:10.5px}
+.wsplane--plan .wsd__add{border-style:dashed}
+
+/* the add-day tile */
+.wsadd--plan{padding:22px 16px;justify-content:center;background:var(--tx-surface-2);min-height:150px}
+.wsadd--plan .wsadd__k{font-size:13.5px;font-weight:700;color:var(--tx-ink)}
+.wsadd--plan .wsadd__h{font-size:11.5px;max-width:44ch}
+
+/* the review column's head */
+.cpch{background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:var(--tx-r3);padding:13px 13px 14px}
+.cpch__t{margin:0;font-size:13.5px;font-weight:700;letter-spacing:-.01em}
+.cpch__n{color:var(--tx-ink-3);font-weight:600}
+.cpch__s{margin:2px 0 0;font-size:11.5px;color:var(--tx-ink-3)}
+.cpch__none{margin:12px 0 0;padding:18px 14px;border:1px dashed var(--tx-line-strong);border-radius:var(--tx-r2);
+  text-align:center;font-size:11.5px;line-height:1.5;color:var(--tx-ink-3)}
+.cpch .pg__behindbad{margin-top:10px}
+.cpch .tools{margin-top:10px}
+
+@media (max-width:900px){
+  .cpe__top{display:none}
+}
+.wsplane--plan .wsd__r{row-gap:0}
+.wsplane--plan .wsd__m{margin-top:0}
+/* THE HIDDEN RAIL TOOK A ROW (found at 1024, before this pass): once `.pg .split` stacks under 1080px, the rail
+   that editing hides by `visibility` still held its 304px above the board. Out of the flow there. */
+@media (max-width:1080px){
+  .pg .split > .cplan__l--off{display:none}
+  .pg .split:has(> .cplan__l--off){grid-template-rows:minmax(0,1fr)}
+}
+/* the review column stays beside the board while there is room for one lane and it; then it goes above */
+.wsplane--plan .ws__side{order:0}
+@container ws (max-width:640px){
+  .wsplane--plan .ws{grid-template-columns:minmax(0,1fr)}
+  .wsplane--plan .ws__side{order:-1}
+}
+/* the add-day tile on the same light grey as the day tables' header row */
+.wsadd--plan{background:#EEEFEB;border-color:#D3D6CE}
+[data-theme="dark"] .wsadd--plan{background:var(--tx-surface-2);border-color:var(--tx-line-strong)}
+
+/* ═══════════════ THE WORKOUT DIALOG (3 Dec 2026, from the reference) ═══════════════
+   `WorkoutBuilder` on a desk: a head that names where it saves, one line of figures, the library's three sources
+   as tabs, and each movement as a card with arrows, its prescription and a ✕ — opened, a table of sets. The phone
+   keeps its own layout (the sheet), so the card rules are desk-only and the phone hides the new pieces. */
+.wkb__st{height:22px;padding:0 8px;border-radius:var(--tx-r1);background:var(--tx-warn-soft);
+  color:var(--tx-warn);font-size:11px;font-weight:700;letter-spacing:0;text-transform:none}
+.wkb__st i{display:none}
+.wkb__name{flex:1 1 auto;max-width:none;background:var(--tx-surface);border:1px solid var(--tx-line);font-size:15px}
+.wkb__to{font-size:12px;color:var(--tx-ink-3);white-space:nowrap;margin-left:6px}
+.wkb__stats{gap:18px;font-size:12px;color:var(--tx-ink-3)}
+.wkb__stat b{font-family:inherit;font-size:12px;font-weight:700}
+.wkl__src .seg{display:flex;width:100%}
+.wkl__src .seg__b{flex:1;justify-content:center}
+.wkl__plus{opacity:1;inline-size:24px;block-size:24px;display:inline-flex;align-items:center;justify-content:center;
+  padding:0;margin-right:6px;border:1px solid var(--tx-line-strong);border-radius:6px;font-size:14px;color:var(--tx-ink-2);
+  background:var(--tx-surface)}
+.wkl__w:hover .wkl__plus{border-color:var(--tx-ink-3)}
+
+.wke__mv,.wke__rx,.wke__x,.wke__foot .wke__fb,.wke__fh{display:none}
+@media (min-width:901px){
+  .wke{background:var(--tx-surface);margin-bottom:8px}
+  .wke:not(.wke--shut){border-color:var(--tx-accent-line);box-shadow:0 0 0 1px var(--tx-accent-line)}
+  .wke__hd{grid-template-columns:22px 16px minmax(0,1fr) auto 28px 28px;gap:8px;padding:6px 6px 6px 8px}
+  .wke__hd > .wke__g,.wke__hd > .wke__c,.wke__hd > .wsd__mw{display:none}
+  .wke__o{cursor:grab}
+  .wke__mv{display:flex;flex-direction:column;align-items:center}
+  .wke__mv button{inline-size:20px;block-size:16px;display:inline-flex;align-items:center;justify-content:center;
+    padding:0;border:0;border-radius:4px;background:none;color:var(--tx-ink-2);cursor:pointer}
+  .wke__mv button:hover:not(:disabled){background:var(--w-hover);color:var(--tx-ink)}
+  .wke__mv button:disabled{color:var(--tx-ink-off);opacity:.45;cursor:default}
+  .wke__n{font-size:13px}
+  .wke__rx{display:block;font-family:var(--tx-mono);font-size:11.5px;color:var(--tx-ink);white-space:nowrap;
+    font-variant-numeric:tabular-nums}
+  .wke__fold{transform:rotate(180deg)}
+  .wke--shut .wke__fold{transform:none}
+  .wke__x{display:inline-flex;align-items:center;justify-content:center;inline-size:28px;block-size:28px;padding:0;
+    border:0;border-radius:var(--tx-r1);background:none;color:var(--tx-ink-3);cursor:pointer}
+  .wke__x:hover{background:var(--w-hover);color:var(--tx-ink)}
+  .wke__setsin{padding:0 12px 12px}
+
+  /* the set table */
+  .wks--t{display:grid;grid-template-columns:22px repeat(3,minmax(0,1fr)) 28px 28px;align-items:center;
+    gap:5px 8px;padding:3px 0;border-top:0}
+  .wks--h{padding:8px 0 3px;border-top:1px solid var(--tx-line);font-size:10px;font-weight:700;color:var(--tx-ink-3);
+    text-transform:uppercase;letter-spacing:.04em}
+  .wks--h > span:first-child{text-align:left}
+  .wks--t .wks__n{text-align:left;padding-left:2px;flex:none}
+  .wks--t .wks__c{min-width:0;display:flex}
+  .wks--t .wks__f{flex:1;min-width:0;height:30px;background:var(--tx-surface)}
+  .wks--t .wks__in{flex:1;width:auto;min-width:0;text-align:left}
+  .wks--t .wks__tin{flex:1;width:100%;min-width:0;height:30px;background:var(--tx-surface)}
+  .wks--t .wks__off{width:auto;text-align:left;padding-left:8px;font-size:11.5px}
+  .wks--t .wks__x,.wks__mo{inline-size:28px;block-size:28px;display:inline-flex;align-items:center;justify-content:center;
+    padding:0;border:0;border-radius:var(--tx-r1);background:none;color:var(--tx-ink-3);cursor:pointer}
+  .wks--t .wks__x:hover,.wks__mo:hover,.wks__mo[aria-expanded="true"]{background:var(--w-hover);color:var(--tx-ink)}
+  .wks__mo--on{color:var(--tx-accent-text)}
+  .wks__tl{grid-column:2 / -1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:0 0 3px}
+  .wks__tp{font-family:var(--tx-mono);font-size:11px;color:var(--tx-ink-3)}
+  .wks--t .wks__cue{flex:1 1 auto;margin:0;padding:0 0 0 8px}
+
+  /* the card's foot */
+  .wke__foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .wke__foot .wke__add,.wke__foot .wke__fb{display:inline-flex;align-items:center;gap:5px;min-height:28px;margin:0;
+    padding:0 10px;border:1px solid var(--tx-line-strong);border-radius:7px;background:var(--tx-surface);
+    font:inherit;font-size:12px;font-weight:600;color:var(--tx-ink);cursor:pointer}
+  .wke__foot .wke__add:hover,.wke__foot .wke__fb:hover{background:#F3F4F1}
+  [data-theme="dark"] .wke__foot .wke__add:hover,[data-theme="dark"] .wke__foot .wke__fb:hover{background:var(--tx-surface-2)}
+  .wke__fh{display:inline;font-size:11.5px;color:var(--tx-ink-3)}
+}
+
+/* a set's ⋯, on the page body */
+.wksm{inline-size:280px;padding:12px;background:var(--tx-surface);border:1px solid var(--tx-line);
+  border-radius:var(--tx-r3);box-shadow:var(--tx-e3, 0 12px 32px rgba(0,0,0,.16));display:grid;gap:8px}
+.wksm__t{margin:0 0 2px;font-size:12px;font-weight:700;color:var(--tx-ink)}
+.wksm__r{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--tx-ink-3)}
+.wksm__r .wks__tin{inline-size:120px}
+.wksm__note{display:inline-flex;align-items:center;gap:6px;justify-self:start;min-height:28px;padding:0 10px;
+  border:1px solid var(--tx-line-strong);border-radius:7px;background:var(--tx-surface);font:inherit;font-size:12px;
+  font-weight:600;color:var(--tx-ink);cursor:pointer}
+@media (min-width:901px){
+  .wke.wke--shut .wke__sum,.wke .wke__sum{display:none}
+  .wke.wke--shut .wke__mt{display:block}
+}
+/* THE PHONE'S FIGURES, re-aimed (3 Dec 2026): the line's order changed, so the old `:nth-child(2)` hid the exercise
+   count rather than the calories it was written for. The band goes, the count stays; and *Unsaved changes* is
+   the head's chip's job on a phone, where it cost the line a second row. */
+@media (max-width:900px){
+  .wkb__stat:nth-child(2){display:inline-flex}
+  .wkb__stat:nth-child(4),.wkb__stat--tail{display:none}
+}
+/* THE WORKOUT DIALOG IS WHITE (3 Dec 2026, owner's swatch #FFFFFF), as in the reference: canvas, head, figures
+   and library on one white, the hairlines between them doing the separating. The light grey tried before is
+   withdrawn. A drag held over the canvas still answers, a step off white. Dark keeps its own surfaces. */
+[data-theme="light"] .wkb,
+[data-theme="light"] .wkb__hd,
+[data-theme="light"] .wkb__stats,
+[data-theme="light"] .wkb__canvas,
+[data-theme="light"] .wkl{background:#FFFFFF}
+[data-theme="light"] .wkb__canvas--over{background:#F6F7F5}
+/* THE TABLE CARRIES THE FULL LINE AGAIN (3 Dec 2026): two picker-and-number cells, rest, tempo, the note, ✕ */
+@media (min-width:901px){
+  .wks--t{grid-template-columns:22px minmax(0,1.35fr) minmax(0,1.35fr) minmax(0,.8fr) minmax(0,.9fr) 28px 28px}
+  .wks--t .wks__cg{align-items:center;gap:0;height:30px;border:1px solid var(--tx-line);border-radius:var(--tx-r1);
+    background:var(--tx-surface)}
+  .wks--t .wks__cg:focus-within{border-color:var(--tx-line-strong);box-shadow:0 0 0 3px var(--tx-focus-halo)}
+  .wks--t .wks__cg .kpk{flex:0 0 auto;border-right:1px solid var(--tx-line)}
+  .wks--t .wks__cg .kpk__b{height:28px;border-radius:var(--tx-r1) 0 0 var(--tx-r1);padding:0 7px 0 9px}
+  .wks--t .wks__cg .wks__f{border:0;background:none;height:28px;box-shadow:none}
+  .wks--t .wks__cg .wks__off{padding-left:10px}
+  .wks--t .wks__i{inline-size:28px;block-size:28px;display:inline-flex;align-items:center;justify-content:center;
+    padding:0;border:0;border-radius:var(--tx-r1);background:none;color:var(--tx-ink-3);cursor:pointer}
+  .wks--t .wks__i:hover{background:var(--w-hover);color:var(--tx-ink)}
+  .wks--t .wks__i--on{color:var(--tx-accent-text)}
+}
+
+/* ═══════════════ CLIENT PLAN · EDIT MODE ON A PHONE (3 Dec 2026, from the reference) ═══════════════
+   `PlanEditPhone` in `.pgw__phone` while editing, under the desk's own strip (`PlanEditBar`) restyled as one card:
+   the week cells scroll sideways, *Edits apply to* takes the full width, and *Copy week N to…* moves into the
+   header's ⋯ menu (`.cplan__mphone`, a phone-only item). */
+.cplan__mphone{display:none}
+@media (max-width:900px){
+  .cplan__mphone{display:flex}
+  /* the header: the Editing tag back, the save line out (the pinned bar says it) */
+  .ph--plan:not(.ph--read) .cplan__live{display:inline-flex;margin-left:8px;vertical-align:3px}
+  .ph--plan:not(.ph--read) .ph__sub .cplan__whon:not(a):last-child{display:inline}
+  .ph--plan:not(.ph--read) .pg__save,
+  .ph--plan:not(.ph--read) .pg__shape + .pg__sep{display:none}
+
+  /* ONE SCROLLER, so the week card goes up with the page instead of holding 270px of a phone */
+  .pg__builder:has(> .cpe__top){overflow-y:auto;display:flex;flex-direction:column}
+  .pg__builder:has(> .cpe__top) > .cpe__top{flex:0 0 auto}
+  .pg__builder:has(> .cpe__top) > .pgw{overflow:visible;height:auto;flex:1 0 auto;display:flex;flex-direction:column}
+  .pg__builder:has(> .cpe__top) .pgw__phone{flex:1 0 auto;display:flex;flex-direction:column}
+  .cpep{flex:1 0 auto}
+  /* the dialog's *Saves to Day N · week N* would push its Save onto a second row; Save already names the day */
+  .wkb__to{display:none}
+  .cpe__top{display:block;padding:12px 12px 0;min-width:0}
+  .cpe{max-width:100%;min-width:0;box-sizing:border-box;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;padding:12px}
+  .cpe__wk,.cpe__scope,.cpe__scope .seg{min-width:0}
+  .cpe__wk{flex-wrap:nowrap}
+  .cpe__cells{flex:1 1 auto}
+  .cpe__cells{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:4px 4px 2px;margin:-4px -4px -2px;min-width:0}
+  .cpe__cells::-webkit-scrollbar{display:none}
+  .cpe__c{flex:0 0 auto;inline-size:36px;block-size:36px;font-size:13px}
+  .cpe__copy{display:none}
+  .cpe__scope{margin-left:0;flex-direction:column;align-items:stretch;gap:6px}
+  .cpe__scope .seg{display:flex;width:100%}
+  .cpe__scope .seg__b{flex:1 1 0;min-width:0;justify-content:center;block-size:36px;padding:0 6px;font-size:12.5px;white-space:nowrap}
+
+  .cpep{padding:12px 12px 0;display:flex;flex-direction:column;gap:10px}
+  .cpep__tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px 2px}
+  .cpep__tabs::-webkit-scrollbar{display:none}
+  .cpep__tab{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-inline-size:116px;
+    padding:9px 14px;border:1px solid var(--tx-line);border-radius:var(--tx-r3);background:var(--tx-surface);
+    color:var(--tx-ink);text-align:left;cursor:pointer}
+  .cpep__tab b{font-size:14px;font-weight:700;letter-spacing:-.01em}
+  .cpep__tab span{font-size:11.5px;color:var(--tx-ink-3)}
+  .cpep__tab[aria-selected="true"]{background:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-surface)}
+  .cpep__tab[aria-selected="true"] span{color:color-mix(in srgb,var(--tx-surface) 72%,transparent)}
+  [data-theme="dark"] .cpep__tab[aria-selected="true"]{background:var(--tx-accent);border-color:var(--tx-accent);color:var(--tx-accent-ink)}
+  [data-theme="dark"] .cpep__tab[aria-selected="true"] span{color:var(--tx-accent-ink);opacity:.75}
+  .cpep__tab--add{justify-content:center;align-items:center;min-inline-size:96px;border-style:dashed;
+    border-color:var(--tx-line-strong);background:none;color:var(--tx-ink-2);font-size:13.5px;font-weight:600}
+
+  .cpep__hintrow{display:flex;align-items:center;gap:8px}
+  .cpep__hint{margin:0;flex:1;min-width:0;font-size:12.5px;line-height:1.45;color:var(--tx-ink-3)}
+  .cpep__none{margin:0;padding:18px 14px;border:1px dashed var(--tx-line-strong);border-radius:var(--tx-r3);
+    text-align:center;font-size:12.5px;color:var(--tx-ink-3)}
+
+  .cpep__wk{background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:var(--tx-r3);padding:12px 12px 6px;cursor:pointer}
+  .cpep__wk:active{border-color:var(--tx-line-strong)}
+  .cpep__wkh{display:flex;align-items:center;gap:6px}
+  .cpep__wkh h3{margin:0;flex:1;min-width:0;font-size:16px;font-weight:700;letter-spacing:-.015em;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cpep__edit{display:inline-flex;align-items:center;gap:4px;block-size:32px;padding:0 6px;border:0;background:none;
+    color:var(--tx-accent-text);font-size:13.5px;font-weight:700;cursor:pointer}
+  .cpep__edit span{font-size:16px;line-height:1}
+  .cpep__fig{margin:2px 0 0;padding-bottom:10px;border-bottom:1px solid var(--tx-line);font-size:12px;color:var(--tx-ink-3)}
+  .cpep__rows{list-style:none;margin:0;padding:0}
+  .cpep__rows li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:baseline;
+    padding:9px 0;border-bottom:1px solid var(--tx-line)}
+  .cpep__rows li:last-child{border-bottom:0}
+  .cpep__o{font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+  .cpep__n{font-size:13.5px;font-weight:600;color:var(--tx-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cpep__p{font-family:var(--tx-mono);font-size:12px;color:var(--tx-ink-2);white-space:nowrap}
+
+  .cpep__add{block-size:46px;border:1px dashed var(--tx-line-strong);border-radius:var(--tx-r3);background:none;
+    color:var(--tx-ink-2);font-size:13.5px;font-weight:600;cursor:pointer}
+  .cpep__add--paste{border-style:solid;border-color:var(--tx-accent-line);background:var(--tx-accent-soft);color:var(--tx-accent-text)}
+
+  .cpep__fold{background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:var(--tx-r3)}
+  .cpep__fold summary{position:relative;display:flex;flex-direction:column;gap:2px;padding:12px 40px 12px 14px;
+    list-style:none;cursor:pointer}
+  .cpep__fold summary::-webkit-details-marker{display:none}
+  .cpep__fold summary::after{content:"";position:absolute;right:16px;top:50%;inline-size:7px;block-size:7px;
+    border:solid var(--tx-ink-3);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg)}
+  .cpep__fold[open] summary::after{transform:translateY(-20%) rotate(225deg)}
+  .cpep__fold summary b{font-size:14.5px;font-weight:700}
+  .cpep__fold summary span{font-size:12px;color:var(--tx-ink-3)}
+  .cpep__foldb{padding:0 12px 12px}
+  .cpep__foldb .cpch__none{margin-top:0}
+
+  .cpep__bar{position:sticky;bottom:0;z-index:2;display:grid;grid-template-columns:1fr 1.4fr;gap:10px;
+    margin:auto -12px 0;/* auto: at the foot even when the day is short */padding:10px 12px;background:var(--tx-canvas);border-top:1px solid var(--tx-line)}
+  .cpep__bar .btn{block-size:48px;justify-content:center;font-size:15px}
+}
+/* the phone dialog's exercise cards on the light grey the add-day tile uses, not the warm surface-2 (3 Dec 2026) */
+@media (max-width:900px){
+  [data-theme="light"] .wke{background:#EEEFEB;border-color:#DFE1DB}
+}

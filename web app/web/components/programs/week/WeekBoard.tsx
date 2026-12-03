@@ -8,7 +8,7 @@ import type { ExerciseNameWire } from '@/lib/programs/api';
 import type { ExerciseWire } from '@/lib/exercises/api';
 import type { Detail } from '../Builder';
 import { BalancePanel } from './BalancePanel';
-import { DayCard } from './DayCard';
+import { DayCard, PlanBoardContext, type PlanBoard } from './DayCard';
 import { RestCard } from './RestCard';
 import type { DayActions, WorkoutActions } from './menus';
 import { Button } from '@/web-components/ui/Button';
@@ -191,6 +191,13 @@ export interface WeekBoardProps extends DayActions, WorkoutActions {
    * either.
    */
   side?: React.ReactNode;
+  /** THE CLIENT PLAN'S DRAWING — see `PlanBoard`. Absent on every template surface, which keeps its own. */
+  plan?: PlanBoard & {
+    /** The add-day tile's wording, which on a plan can name the client's real weekdays. */
+    addDay: { note: React.ReactNode; label: string };
+    /** A line at the head of the board column, beside the side column's top. */
+    lead?: React.ReactNode;
+  };
 }
 
 export function WeekBoard(props: WeekBoardProps) {
@@ -404,7 +411,8 @@ export function WeekBoard(props: WeekBoardProps) {
   }
 
   return (
-    <div className="wsplane">
+    <PlanBoardContext.Provider value={props.plan ?? null}>
+    <div className={`wsplane${props.plan ? ' wsplane--plan' : ''}`}>
       {/* `ws--adding` — A DOCK IS OPEN, which changes what the rail is for.
           MEASURED at a 900px viewport: the scrollport is 667px and the sticky
           rail is **1306** (dock 620 + balance 674). `position:sticky` can only
@@ -428,6 +436,7 @@ export function WeekBoard(props: WeekBoardProps) {
         data-detail={props.detail}
       >
         <div className="ws__board">
+          {props.plan?.lead && <div className="ws__lead">{props.plan.lead}</div>}
           {/* ── ONE DAY, EVERY WEEK — the transpose ────────────────────────
               `weekOf` has already resolved law 3, so a week with nothing of
               its own arrives holding week 1's rows with `repeat` set. It gets
@@ -524,7 +533,18 @@ export function WeekBoard(props: WeekBoardProps) {
               went with the mode. What replaces it is the one thing about this
               board a trainer can still get wrong: law 3, that typing into a
               week which was repeating week 1 makes it a week of its own. */}
-          {axis !== 'day' && !readOnly && !fullWeek && props.onAddDay && (
+          {axis !== 'day' && !readOnly && !fullWeek && props.onAddDay && props.plan && (
+            <div className="wsadd wsadd--plan">
+              <span className="wsadd__k">Add a training day</span>
+              <span className="wsadd__h">{props.plan.addDay.note}</span>
+              <span className="wsadd__s">
+                <Button variant="secondary" size="sm" onClick={props.onAddDay}>
+                  {props.plan.addDay.label}
+                </Button>
+              </span>
+            </div>
+          )}
+          {axis !== 'day' && !readOnly && !fullWeek && props.onAddDay && !props.plan && (
             <div className="wsadd">
               <span className="wsadd__k">Another day</span>
               {/* NAME THE SLOTS, because the numbers on the cards are visibly
@@ -651,6 +671,7 @@ export function WeekBoard(props: WeekBoardProps) {
         </div>
       </div>
     </div>
+    </PlanBoardContext.Provider>
   );
 }
 

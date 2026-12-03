@@ -1003,7 +1003,13 @@ export function setsSummary(sets: DraftSet[]): string {
   const out: string[] = [];
 
   if (same(s => s.effortKind) && same(s => s.effortValue) && effortTakesNumber(first.effortKind) && first.effortValue !== null) {
-    const unit = first.effortKind === 'reps' || first.effortKind === 'rep_interval' ? '' : ` ${effortOption(first.effortKind).hint}`;
+    /* A HOLD READS `3 × 55s`, never `3 × 55 hh:mm:ss` — the hint is the box's input format, not a unit (3 Dec 2026). */
+    const unit =
+      first.effortKind === 'reps' || first.effortKind === 'rep_interval'
+        ? ''
+        : first.effortKind === 'time'
+          ? 's'
+          : ` ${effortOption(first.effortKind).hint}`;
     out.push(`${n} × ${first.effortValue}${unit}`);
   } else {
     out.push(`${n} set${n === 1 ? '' : 's'}`);

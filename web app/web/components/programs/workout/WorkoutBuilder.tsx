@@ -42,7 +42,7 @@ import {
   type DraftExercise,
   type DraftSet,
 } from '@/lib/workouts/draft';
-import { durationLabel, estimateKcal, estimateMinutes, kcalLabel, restLabel } from '@/lib/workouts/estimate';
+import { estimateKcal, estimateMinutes, kcalLabel, restLabel } from '@/lib/workouts/estimate';
 import { Button } from '@/web-components/ui/Button';
 import { Modal, ModalHost, useEscapeGuard } from '@/web-components/ui/Modal';
 import { AltPanel, type AltActions } from './AltPanel';
@@ -50,7 +50,7 @@ import { ExerciseCard, type CardActions } from './ExerciseCard';
 import type { SheetPosition } from './ExerciseSheet';
 import { LibraryPane } from './LibraryPane';
 import { NoteDialog } from './NoteDialog';
-import { ClockIcon, DumbbellIcon, FlameIcon, Grip, NoteIcon, RedoIcon, UndoIcon } from './Icons';
+import { DumbbellIcon, Grip, NoteIcon, RedoIcon, UndoIcon } from './Icons';
 import { PlusIcon, TrashIcon } from '../Icons';
 import {
   DIVIDER_MIME,
@@ -194,7 +194,14 @@ export function WorkoutBuilder({
   onClose,
   onSaved,
   onLocalSave,
+  destination,
+  saveLabel,
 }: {
+  /** WHERE A LOCAL SAVE LANDS, said in the head — *Saves to Day 1 · weeks 5–8*. The client plan's caller knows
+   *  (its day and its *Edits apply to*); without it the head says nothing, as before. */
+  destination?: string;
+  /** The primary's words when it should name the place — *Save to Day 1*. */
+  saveLabel?: string;
   /** A draft to open on. Absent is a new workout. */
   initial?: Draft;
   /** Present when this is editing a workout that already exists. */
@@ -644,6 +651,8 @@ export function WorkoutBuilder({
 
           <span className="wkb__sp" />
 
+          {destination && <span className="wkb__to">{destination}</span>}
+
           <button
             className="wkb__ic"
             type="button"
@@ -674,7 +683,7 @@ export function WorkoutBuilder({
             </Button>
           )}
           <Button variant="secondary" size="sm" onClick={close}>
-            Close
+            {onLocalSave ? 'Cancel' : 'Close'}
           </Button>
           <Button
             variant="primary"
@@ -686,7 +695,7 @@ export function WorkoutBuilder({
             disabled={empty || saving}
             onClick={save}
           >
-            {saving ? 'Saving…' : onLocalSave ? <>Save<span className="wkb__sv"> to this day</span></> : 'Save'}
+            {saving ? 'Saving…' : saveLabel ? saveLabel : onLocalSave ? <>Save<span className="wkb__sv"> to this day</span></> : 'Save'}
           </Button>
         </header>
 
@@ -774,28 +783,21 @@ export function WorkoutBuilder({
                 short version is that nothing here knows this client's
                 bodyweight or how long they take to change a plate, so the
                 duration wears a tilde and the calories are a band. */}
+            {/* ONE LINE OF FIGURES, FROM THE REFERENCE (3 Dec 2026), the estimates still worded as estimates —
+                *About* on the minutes and *Roughly* on the band (`lib/workouts/estimate.ts` carries why). The
+                right-hand end says whether anything here is not yet saved. */}
             <div className="wkb__stats" role="status">
               <span className="wkb__stat">
-                <ClockIcon />
-                <span className="wkb__sk">Duration</span>
-                <b>{empty ? '—' : durationLabel(minutes)}</b>
+                About <b>{empty ? '—' : `${minutes} min`}</b>
               </span>
               <span className="wkb__stat">
-                <FlameIcon />
-                <span className="wkb__sk">Calories</span>
-                <b>{kcalLabel(kcal)}</b>
+                <b>{draft.exercises.length}</b> exercise{draft.exercises.length === 1 ? '' : 's'}
               </span>
               <span className="wkb__stat">
-                <DumbbellIcon />
-                <span className="wkb__sk">Exercises</span>
-                <b>{empty ? '—' : draft.exercises.length}</b>
+                <b>{setCount(draft)}</b> set{setCount(draft) === 1 ? '' : 's'}
               </span>
-              {!empty && (
-                <span className="wkb__stat wkb__stat--tail">
-                  <span className="wkb__sk">Sets</span>
-                  <b>{setCount(draft)}</b>
-                </span>
-              )}
+              {kcal && <span className="wkb__stat">Roughly {kcalLabel(kcal)}</span>}
+              <span className="wkb__stat wkb__stat--tail">{dirty ? 'Unsaved changes' : 'No changes yet'}</span>
             </div>
 
             <div

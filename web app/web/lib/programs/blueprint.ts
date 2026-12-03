@@ -1563,3 +1563,39 @@ export function duplicateWeek(
 
   return reindex([...kept, ...copies]);
 }
+
+/* ═══════════════════════════════════════════ how far an edit reaches ══ */
+
+/**
+ * WHICH WEEKS ONE EDIT LANDS IN — the client plan's *Edits apply to* (3 Dec 2026, owner's call: copy forward).
+ *
+ * `week` is what every write has always done: the week on screen becomes its own and takes the edit. `on` and
+ * `all` take that one edited week and make the others COPIES of it — every later week, or every week of the
+ * block. A copy is a copy: a week that had loads or reps of its own is overwritten, which is the price of the
+ * option and why the review column lists each week it touched.
+ *
+ * Storage stays as light as the model allows. When the edited week IS week 1, a week that repeats it already
+ * follows it, so the others simply lose their own rows; `all` from a later week writes week 1 and lets every
+ * other week repeat it, rather than holding eight identical copies on the wire.
+ */
+export type EditScope = 'week' | 'on' | 'all';
+
+export function spreadWeek(entries: Entry[], from: number, weeks: number, scope: EditScope): Entry[] {
+  if (scope === 'week') return entries;
+  const targets: number[] = [];
+  for (let w = 1; w <= weeks; w++) if (w !== from && (scope === 'all' || w > from)) targets.push(w);
+  if (targets.length === 0) return entries;
+
+  if (from === 1 || (scope === 'all' && targets.includes(1))) {
+    /* Week 1 holds the edit (written there now, if it was not the week edited), and every other target
+       repeats it. The edited week keeps its rows when it is not week 1, so the ids the screen holds stay live. */
+    let next = from === 1 ? entries : copyWeek(entries, from, 1);
+    const drop = new Set(targets.filter(w => w !== 1));
+    next = next.filter(e => !drop.has(e.week));
+    return reindex(next);
+  }
+
+  let next = entries;
+  for (const w of targets) next = copyWeek(next, from, w);
+  return next;
+}

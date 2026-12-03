@@ -323,32 +323,38 @@ export function ChangeFoot({ state: s, onClose }: { state: ChangeState; onClose?
  * The balance is not lost: it stands down to `.wsbal`'s own strip above the
  * board, which is what `WeekBoard` already does whenever a dock is open.
  */
-export function ChangeSide({ state }: { state: ChangeState }) {
-  /* A FRAGMENT, NOT A CARD AROUND CARDS. `.ws__side` is already
-     `display:grid;gap:12px;align-content:start` and its children are cards —
-     the same slot `BalancePanel` fills. Wrapping these in one more card would
-     nest a card inside a card for every group, which is two borders and two
-     lots of `--w-cardpad` around a four-line list.
-
-     So the header and the verbs are ONE card at the top of the column and the
-     groups are its siblings under it, which is the arrangement the balance
-     panel itself uses. No new class, and nothing here that `check-components`
-     has to be told about. */
+export function ChangeSide({ state: s }: { state: ChangeState }) {
+  /* REDRAWN FROM THE EDIT REFERENCE (3 Dec 2026). Save and Discard moved up to the header, where the reference
+     has them, so this card keeps only what the header cannot say: the count, who sees it, the list, and — once
+     a save landed — the offer to tell the client. A refused save is still reported here, beside the list. */
+  const settled = settledOf(s);
   return (
     <>
-      <Card as="section">
-        <Card.Head title="Your changes" />
-        <Card.Body>
-          <p className="small">{subOf(state)}</p>
-          <ChangeFoot state={state} />
-        </Card.Body>
-      </Card>
-      <ChangeBody state={state} />
+      <section className="cpch">
+        <h2 className="cpch__t">
+          Your changes <span className="cpch__n">· {s.diff.total}</span>
+        </h2>
+        <p className="cpch__s">
+          {settled
+            ? <>Saved to {firstName(s.clientName)}&rsquo;s plan.</>
+            : <>{firstName(s.clientName)} sees nothing until you save.</>}
+        </p>
+        {s.diff.total === 0 && !settled ? (
+          <p className="cpch__none">No changes yet. Edit a workout or add one, and each change is listed here.</p>
+        ) : null}
+        {s.saveError && !settled && (
+          <p className="small pg__behindbad" role="status">
+            {s.saveError}
+          </p>
+        )}
+        {settled && <ChangeFoot state={s} />}
+      </section>
+      {s.diff.total > 0 && <ChangeBody state={s} />}
     </>
   );
 }
 
-/* ══════════════════════════════════════════════ phone — the dock/sheet ══ */
+/* ═══════════════════════════════════════════ the phone's dock ══ */
 
 export function ChangePanel({ state, onClose }: { state: ChangeState; onClose: () => void }) {
   return (
