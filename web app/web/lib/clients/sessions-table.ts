@@ -150,6 +150,10 @@ export type SessionColumn =
   | 'exercises'
   | 'when'
   | 'status'
+  /** History (3 Dec 2026): the slot it was booked for, or the logged clock once done. */
+  | 'slot'
+  /** History: what the session came to — `54 min · 6 exercises`, or *Not trained*. */
+  | 'outcome'
   | 'go';
 
 export type SessionSection = 'upcoming' | 'history';
@@ -192,7 +196,10 @@ export function columnsFor(section: SessionSection, withStatus: boolean): Sessio
   const base: SessionColumn[] =
     section === 'upcoming'
       ? ['date', 'time', 'session', 'when']
-      : ['date', 'clock', 'session', 'duration', 'exercises'];
+      : /* THE REFERENCE'S FIVE (3 Dec 2026): Date · Session · Time · Done · Status. Clock, duration and
+           exercises were three narrow columns that were empty together on every row that was not done;
+           as *Time* and *Done* they say what the slot was and what it came to on every row. */
+        ['date', 'session', 'slot', 'outcome'];
   return [
     ...base,
     ...(section === 'history' || withStatus ? (['status'] as SessionColumn[]) : []),
@@ -213,6 +220,8 @@ export interface SessionTableRow {
   weekday: string;
   /** `22 Sep 2026`. The year is drawn because a history crosses one. */
   date: string;
+  /** `22 Sep`, with the year only when it is not this year's — the table's cell. */
+  day: string;
   /** `10:00 AM` — the slot it is booked for. Upcoming only; see `clock`. */
   time: string;
   /**
@@ -255,6 +264,8 @@ export interface SessionTableRow {
   month: number;
   /** `September 2026`. */
   monthLabel: string;
+  /** A pack session went on it — the charge the server took (done, a charged no-show or late cancel). */
+  charged: boolean;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -298,6 +309,7 @@ export function buildSessionRows(sessions: ClientSessionWire[], now: number): Se
         upcoming: startOfDay(s.scheduledAt) >= today && (cls === 'booked' || cls === 'cancelled'),
         weekday: WEEKDAYS[d.getDay()],
         date: `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`,
+        day: `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}${d.getFullYear() === new Date(now).getFullYear() ? '' : ` ${d.getFullYear()}`}`,
         time: formatMinute(minuteOfDay(s.scheduledAt)),
         clock: done ? formatMinuteRange(minuteOfDay(clock.from), minuteOfDay(clock.to)) : null,
         duration: done
@@ -314,6 +326,7 @@ export function buildSessionRows(sessions: ClientSessionWire[], now: number): Se
         relative: relativeDay(startOfDay(s.scheduledAt), now),
         month: new Date(d.getFullYear(), d.getMonth(), 1).getTime(),
         monthLabel: `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`,
+        charged: s.charge !== null,
       };
     })
     .sort((a, b) => b.at - a.at);

@@ -246,6 +246,7 @@ Warm paper and cool slate for the ground, one lime for the mark, and four earned
 ### Semantic and domain
 - **OK** (#0E7034 on paper, #3DDC84 on slate), **Warn** (#8F5100 / #FFB020), **Danger** (#C0281E / #FF5A5A), **Info** (#1B5FA8 / #6FB6FF): each paired with a soft tint for tags and callouts. Red means an error and nothing else.
 - **Floor** (#1B5FA8 / #9FD3FF) and **Remote** (#6B3FC4 / #C9A8FF): the delivery-mode axis, the colour split the schedule is built on. **Record** (#8A6000 / #FFC861): personal bests.
+- **Note** (`--tx-note-soft` #FDF8E1 with `--tx-note-line` #EEE0A6 on paper; the warn wash on slate): the pinned-note pad on the client file, added 2 Dec 2026. A pale yellow, deliberately not the warn wash, because a note is something to read before a session and not a problem.
 - Avatars use twelve fixed mid-tones, each clearing 5.9:1 under white initials.
 
 ### Named Rules

@@ -1,14 +1,16 @@
 
 import { hasConsent } from '@/lib/clients/setup';
-import { Chevron, Lock } from '@/components/shell/Icons';
-import { avatarToken, initials, rupees } from '@/lib/today/time';
+import { avatarToken, initials } from '@/lib/today/time';
 import type { ClientDetailWire, ClientPackageWire } from '@/lib/clients/client-api';
-import { packBalance } from '@/lib/clients/packs';
+import { currentPack, packBalance } from '@/lib/clients/packs';
+import { packBand } from '@/lib/today/deck';
 import { fileStatus } from '@/lib/clients/file-status';
 import { TAG_LABEL, TAG_TONE } from '@/lib/clients/roster';
 
-import { CalendarIcon, MessageIcon, PhoneIcon, dateStr, num } from './shared';
+import { CalendarIcon, MessageIcon, PhoneIcon, dateStr } from './shared';
 import { Button } from '@/web-components/ui/Button';
+import { Crumbs } from '@/web-components/ui/Crumbs';
+import { RowMenu } from '@/web-components/ui/RowMenu';
 
 /**
  * THE FILE'S HEADER.
@@ -35,13 +37,13 @@ import { Button } from '@/web-components/ui/Button';
 
 /** `9876543210` → `98765 43210`. Anything that is not ten digits is left alone. */
 /** E.164 on the wire (`+919876500003`); the ten digits a trainer reads, split 5 · 5. */
-function prettyPhone(phone: string): string {
+export function prettyPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
   return digits.length === 10 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : phone;
 }
 
 /** What `wa.me` and `tel:` want: country code, no punctuation. */
-function dialable(phone: string): string {
+export function dialable(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   return digits.length === 10 ? `91${digits}` : digits;   // E.164 already carries the 91
 }
@@ -61,6 +63,12 @@ const STATUS_TAG: Record<string, string> = {
 };
 
 /**
+ * ── 2 DEC 2026: NO FIGURES IN THE HEADER ANY MORE ───────────────────────────
+ *
+ * The two plates (*6/12 sessions left*, *₹3,000 overdue*) left with the header revamp: the money is a badge
+ * on the Payments tab on every tab, and the Overview's pack card and needs list carry both at depth. What is
+ * left here is the verbs. The measurement below is why they still render twice.
+ *
  * ── AND ON A PHONE THE FIGURES AND THE VERBS LEAVE THE PINNED HEADER ────────
  *
  * MEASURED at 390×844. `.ph` is `flex:0 0 auto` outside `.body`'s scroller, so
@@ -89,6 +97,30 @@ const STATUS_TAG: Record<string, string> = {
  * copy leaves the accessibility tree with its buttons, so nothing is announced
  * or tab-stopped twice.
  */
+/**
+ * The header's pack verb, or null when the pack asks for nothing (2 Dec 2026). A healthy pack draws no verb —
+ * *Add sessions* on every file was a button for a question nobody had — and a single session's own sale is
+ * never a pack. Exported because `NeedsCard` must know whether the header holds the screen's lime.
+ */
+export function headerPackVerb(
+  client: ClientDetailWire,
+  packages: ClientPackageWire[],
+  now: number,
+): { label: string; href: string } | null {
+  const balance = packBalance(packages);
+  const left = balance.left;
+  const pack = currentPack(packages);
+  const daysToEnd = pack?.endDate ? Math.floor((new Date(pack.endDate).getTime() - now) / 86_400_000) : null;
+  const ending = pack !== null && left !== null && packBand(left, daysToEnd) !== null;
+  const lastEnded = !pack && packages.some((p) => !p.sessionId);
+  const prospect = (client.status ?? '').toLowerCase() === 'prospect';
+  if (ending || lastEnded) return { label: 'Renew pack', href: `/clients/${client.id}/payments?renew=1` };
+  if (balance.count === 0 && (client.status === 'active' || prospect)) {
+    return { label: 'Sell a pack', href: `/clients/${client.id}/payments` };
+  }
+  return null;
+}
+
 export function HeaderDetail({
   client,
   packages,
@@ -100,142 +132,87 @@ export function HeaderDetail({
   /** The server's instant, so *late* is read against the same clock the card uses. */
   now: number;
 }) {
-  /* THE BALANCE ACROSS EVERY LIVE PACK, never the first one `find` hands back — see
-     `lib/clients/packs.ts`: the wire is newest first and the server spends oldest first,
-     so the first `active` row is the one NOT being spent. */
-  const balance = packBalance(packages);
-  /* Everything owed on the client's current packs, not just the running one:
-     a finished pack can still be owed for, and the server's `amountDue` is the
-     only sum there is (never re-added from payments here). */
-  const owed = packages.reduce((sum, p) => sum + num(p.amountDue), 0);
-  const left = balance.left;
-  const total = balance.total;
-  /* Owed is amber until it is LATE and red only then — the card below already drew it
-     that way, and a header that is red for money that is not yet due is the one alarm on
-     the screen that is not about anything. */
-  const late = packages.some(
-    (p) => num(p.amountDue) > 0 && p.dueDate !== null && new Date(p.dueDate).getTime() < now,
-  );
-  /*
-   * ── A PACK WITH NO COUNT IS NOT THE ABSENCE OF A PACK ──────────────────────
-   *
-   * `sessionsRemaining` is **null by design** on a monthly pack — there is no
-   * session count to run down — and this plate read that null as *no pack at
-   * all*. So every client on *Monthly unlimited* was stamped `—` / **No pack**
-   * in a header that sits on all six tabs, while the Payments tab eight pixels
-   * below said *Monthly pack · Current · Unlimited*. FOUND 19 Sep 2026 on
-   * `cli_017`, whose pack was live, paid up and running until 7 Oct.
-   *
-   * The two questions are separate and both are asked here: is there a pack
-   * (`activePkg`), and does it count sessions (`left`). `packLow` keeps reading
-   * the count alone — a pack with no count can never be low, which is the right
-   * answer rather than a missing one.
-   */
-  const hasPack = balance.count > 0;
-  /* Two or fewer is the same threshold `StatusFlags.sessionPackLow` uses on the
-     server and `deck.ts` uses on Today. One number, three screens. */
-  const packLow = left !== null && left <= 2;
   const phone = client.phone ? dialable(client.phone) : null;
   /* A PROSPECT WITH NOTHING BOUGHT AND NOTHING OWED (23 Nov 2026): the two figures read *— No pack* and
      *₹0 Pending*, two slots saying nothing on the screen a trainer opens to turn them into a client, and the
      Overview's checklist already says *Sell a pack*. Drawn again the moment there is a pack or money. */
   const prospect = (client.status ?? '').toLowerCase() === 'prospect';
-  const figures = !(prospect && !hasPack && owed === 0);
   /* …and no Report until there is a session to report on: a prospect's card is refused as too thin anyway. */
   const report = !(prospect && client.stats.sessionsDone === 0);
 
-  return (
-    <>
-      {/* The two figures. See `.cfhead` in app.css for why they do not flex. */}
-      {figures && <div className="strip cfhead">
-        <div>
-          <b>
-            {left !== null ? (
-              <>
-                {left}
-                {total !== null && <span className="ink3">/{total}</span>}
-              </>
-            ) : hasPack ? (
-              /* Smaller than a figure, because it is a WORD in a slot built for
-                 a number — `6/8` beside `Unlimited` at one size makes the word
-                 the loudest thing in the header, and it is the less urgent of
-                 the two. */
-              <span className="cfhead__word">Unlimited</span>
-            ) : (
-              <span className="ink3">—</span>
-            )}
-          </b>
-          <i style={packLow ? { color: 'var(--tx-warn)' } : undefined}>
-            {!hasPack ? 'No pack' : left === null ? 'Sessions' : packLow ? 'Pack low' : 'Sessions left'}
-          </i>
-        </div>
-        <div>
-          <b
-            style={
-              owed > 0
-                ? { color: late ? 'var(--tx-danger)' : 'var(--tx-warn)' }
-                : { color: 'var(--tx-ink-3)' }
-            }
-          >
-            {rupees(owed)}
-          </b>
-          {/* One label. It flipped between *Pending* and *Paid up*, and *Nil* over *Paid up*
-              read as "nothing has been paid". */}
-          <i>{late ? 'Overdue' : 'Pending'}</i>
-        </div>
-      </div>}
+  /* THE PACK VERB, only when the pack asks for one — and LIME, as the reference draws it (2 Dec 2026, owner's
+     call). It is the screen's one lime: while it shows, the Overview's first job takes the ink plate instead
+     (`NeedsCard` asks `headerPackVerb` the same question). */
+  const packVerb = headerPackVerb(client, packages, now);
 
-      <div className="ph__acts">
-        {/* Icon-only, because four labelled buttons do not fit beside a name and
-            two figures — and these two are the pair a trainer already knows by
-            shape. Both carry their label to the accessibility tree. */}
-        <a
-          className="btn btn--secondary btn--icon"
-          href={phone ? `https://wa.me/${phone}` : undefined}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-disabled={phone ? undefined : true}
-          title={phone ? `WhatsApp ${client.name}` : 'No number on file'}
-          aria-label={phone ? `WhatsApp ${client.name}` : 'No number on file'}
-        >
-          <MessageIcon />
-        </a>
-        <a
-          className="btn btn--secondary btn--icon"
-          href={phone ? `tel:+${phone}` : undefined}
-          aria-disabled={phone ? undefined : true}
-          title={phone ? `Call ${client.name}` : 'No number on file'}
-          aria-label={phone ? `Call ${client.name}` : 'No number on file'}
-        >
-          <PhoneIcon />
-        </a>
-        <Button href={`/schedule?new=1&client=${client.id}`} variant="secondary">
-          <CalendarIcon />
-          Book
+  return (
+    <div className="ph__acts">
+      {/* Icon-only, because these two are the pair a trainer already knows by shape. Both carry their label to
+          the accessibility tree. WhatsApp here is a conversation, not a nudge — see the note at the top. */}
+      <a
+        className="btn btn--secondary btn--icon"
+        href={phone ? `https://wa.me/${phone}` : undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-disabled={phone ? undefined : true}
+        title={phone ? `WhatsApp ${client.name}` : 'No number on file'}
+        aria-label={phone ? `WhatsApp ${client.name}` : 'No number on file'}
+      >
+        <MessageIcon />
+      </a>
+      <a
+        className="btn btn--secondary btn--icon"
+        href={phone ? `tel:+${phone}` : undefined}
+        aria-disabled={phone ? undefined : true}
+        title={phone ? `Call ${client.name}` : 'No number on file'}
+        aria-label={phone ? `Call ${client.name}` : 'No number on file'}
+      >
+        <PhoneIcon />
+      </a>
+      <Button href={`/schedule?new=1&client=${client.id}`} variant="secondary">
+        <CalendarIcon />
+        Book
+      </Button>
+      {packVerb && (
+        <Button href={packVerb.href} variant="primary">
+          {packVerb.label}
         </Button>
-        {/* The client's own card, from the client's own file — the place a
-            trainer is standing when they think *send her the progress*. It was
-            one tab deep, on Progress, and at the foot of Business → Reports. */}
-        {/* Before consent the card is locked (22 Nov 2026): the lock says so before the press, and the page it
-            opens explains and carries the invite rather than being a dead end. */}
-        {report && <Button
-          href={`/clients/${client.id}/report`}
-          variant="secondary"
-          title={hasConsent(client.membershipStatus) ? undefined : 'Opens once they accept their invite'}
-        >
-          {hasConsent(client.membershipStatus) ? (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" />
-              <path d="M12 15V4" /><path d="M8 8l4-4 4 4" />
-            </svg>
-          ) : (
-            <Lock size={14} />
-          )}
-          Report
-        </Button>}
-      </div>
-    </>
+      )}
+      {/* The rest of the file's verbs live behind ⋯, as the reference has them: the client's progress card
+          (locked before consent — the page it opens explains and carries the invite) and the profile. */}
+      <RowMenu
+        label={client.name}
+        className="btn btn--secondary btn--icon"
+        items={[
+          ...(report
+            ? [{
+                key: 'report',
+                label: hasConsent(client.membershipStatus) ? 'Progress report' : 'Progress report · after consent',
+                href: `/clients/${client.id}/report`,
+              }]
+            : []),
+          { key: 'profile', label: 'Profile and notes', href: `/clients/${client.id}/information` },
+          { key: 'payments', label: 'Payments', href: `/clients/${client.id}/payments` },
+        ]}
+      />
+    </div>
   );
+}
+
+/**
+ * The two tags beside a client's name — the roster's verdict (*Lapsed*, *At risk*) and how they train — read once
+ * for the desk header and the phone's (`MobileHeader`), so the two can never name the same person differently.
+ */
+export function fileTags(client: ClientDetailWire, packages: ClientPackageWire[], now: number) {
+  const derived = fileStatus(client, packages, now);
+  const mode = client.schedule.deliveryMode;
+  return {
+    statusLabel: derived ? TAG_LABEL[derived.tag] : (STATUS_LABEL[client.status] ?? client.status),
+    statusTag: derived ? TAG_TONE[derived.tag] : (STATUS_TAG[client.status] ?? ''),
+    modeLabel:
+      mode === 'floor' ? 'In Person' : mode === 'remote' ? 'Online' : mode === 'home_visit' ? 'Home visit' : null,
+    modeTag: mode === 'floor' ? 'tag--floor' : 'tag--remote',
+  };
 }
 
 export function Header({
@@ -248,33 +225,20 @@ export function Header({
   now: number;
 }) {
   const sessionCount = client.stats.sessionsDone;
-  const mode = client.schedule.deliveryMode;
   /* The money and the pack count moved to `HeaderDetail` with the figures that
      draw them — this half of the header is identity only. */
   /* THE ROSTER'S VERDICT, not the membership status. The roster says *At risk* and why;
      this used to say a green *Active* for the same person. `fileStatus` is the roster's
      own derivation, and an archived client (which has none) keeps the plain status word. */
-  const derived = fileStatus(client, packages, now);
-  const statusLabel = derived ? TAG_LABEL[derived.tag] : (STATUS_LABEL[client.status] ?? client.status);
-  const statusTag = derived ? TAG_TONE[derived.tag] : (STATUS_TAG[client.status] ?? '');
-  const modeLabel =
-    mode === 'floor' ? 'In Person' : mode === 'remote' ? 'Online' : mode === 'home_visit' ? 'Home visit' : null;
-  const modeTag = mode === 'floor' ? 'tag--floor' : 'tag--remote';
+  const { statusLabel, statusTag, modeLabel, modeTag } = fileTags(client, packages, now);
 
   return (
     <>
-      {/* NOT ON A PHONE, and `.cfback` in app.css measures why: below 900 the
-          shell has already swapped its rail for the bottom bar, and *Clients* is
-          one of the three tabs on it. This link and that tab go to the same
-          `/clients`, so the back link is a 38px second door to a room the trainer
-          can already see the door to — pinned above all six tabs. */}
+      {/* THE WAY BACK UP, AS A BREADCRUMB (2 Dec 2026). The desk's top bar stopped drawing its crumb with the
+          sidebar revamp, so the file says *Clients / {name}* itself, the console screens' pattern. Not on a
+          phone: below 900 the bar's title is already the link back to the roster (`.cfback` hides it there). */}
       <div className="cfback">
-        <Button href="/clients" variant="ghost" size="sm">
-          <span style={{ display: 'inline-flex', transform: 'rotate(180deg)' }}>
-            <Chevron size={14} />
-          </span>
-          All clients
-        </Button>
+        <Crumbs items={[{ label: 'Clients', href: '/clients' }, { label: client.name }]} />
       </div>
 
       <div className="ph__row" style={{ alignItems: 'center' }}>
@@ -298,7 +262,6 @@ export function Header({
               </span>
             )}
           </h1>
-          {derived?.reason && <p className="cfhd__why">{derived.reason}</p>}
           <p className="ph__sub">
             {client.phone && `+91 ${prettyPhone(client.phone)} · `}
             {/* The tenure is the one fragment here that is never acted on, and on

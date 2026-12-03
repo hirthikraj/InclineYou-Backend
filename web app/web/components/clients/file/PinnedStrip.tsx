@@ -117,13 +117,20 @@ export function PinnedStrip({
         <Tack size={12} filled />
       </span>
       <div className="cfpin__l" ref={listRef}>
-        <span className="vh">Before every session</span>
-        {pinned.map((note) => (
+        {pinned.map((note, i) => (
           <p key={note.id} className="cfpin__i">
             {/* Through `Markup`, like every other place a note is printed — a note that
                 came out formatted in one and asterisked in the other would be the same
                 bug wearing two faces. */}
-            <Markup value={note.body} className="cfpin__b" />
+            {/* The label rides INSIDE the clamped text, so *Your note:* starts the first line and the sentence wraps
+                under it — as a separate flex item it took a column of its own and squeezed the note on a phone. */}
+            <span className="cfpin__b">
+              {i === 0 && <b className="cfpin__k2">{pinned.length === 1 ? 'Your note:' : 'Your notes:'} </b>}
+              <Markup value={note.body} />
+            </span>
+            <a className="cfpin__x" href={`/clients/${clientId}/information`} aria-label="Edit this note">
+              Edit
+            </a>
             <button
               className="cfpin__x"
               type="button"

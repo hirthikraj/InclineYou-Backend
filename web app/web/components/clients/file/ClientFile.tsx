@@ -7,21 +7,22 @@ import { useState } from 'react';
 import Link from 'next/link';
 
 import { TopBar } from '@/components/shell/TopBar';
+import { rupees } from '@/lib/today/time';
 import type { ClientFilePayload, ClientNoteWire, TabOptions } from '@/lib/clients/client-api';
 import type { ProgressView } from '@/lib/log/log';
 import type { AssessmentWire, ScheduleWire, TemplateWire } from '@/lib/assessments/vocab';
 
-import { Header, HeaderDetail } from './Header';
+import { Header } from './Header';
+import { MobileHeader } from './MobileHeader';
 import { PinnedStrip } from './PinnedStrip';
 import { OverviewTab } from './OverviewTab';
-import { CalendarTab } from './CalendarTab';
 import { ProgressTab } from './ProgressTab';
 import { ChecksTab } from './ChecksTab';
 import { SessionsTab } from './SessionsTab';
 import { ProgramTab } from './ProgramTab';
 import { PaymentsTab } from './PaymentsTab';
 import { PersonalTab } from './PersonalTab';
-import { TABS, tabHref, type Tab } from './shared';
+import { TABS, num, tabHref, type Tab } from './shared';
 import { SubTabs } from '@/web-components/ui/SubTabs';
 
 /**
@@ -151,10 +152,20 @@ export function ClientFile({
 
   const sessionViews = [
     { key: 'list', label: 'List', href: `/clients/${payload.client.id}/sessions` },
-    { key: 'month', label: 'Month', href: `/clients/${payload.client.id}/sessions?view=month` },
+    { key: 'month', label: 'Calendar', href: `/clients/${payload.client.id}/sessions?view=month` },
   ];
+  const viewSwitch = (
+    <SubTabs
+      className={view === 'month' ? 'cfviews cfviews--sm cfviews--2' : 'cfviews cfviews--sm'}
+      tabs={sessionViews}
+      current={view ?? 'list'}
+      label="Show sessions as"
+    />
+  );
 
   const { client, packages } = payload;
+  const owed = packages.reduce((sum, p) => sum + num(p.amountDue), 0);
+  const late = packages.some((p) => num(p.amountDue) > 0 && p.dueDate !== null && new Date(p.dueDate).getTime() < now);
 
   /* The strip draws the header's pinned notes: every tab has them without
      reading the notes list, which only Personal information does. */
@@ -165,6 +176,34 @@ export function ClientFile({
        it draws the words and nothing about who else can read them. The wall is where that is said. */
     sharedWithClient: false, sharedAt: null,
   }));
+
+  const tabsNav = (
+    <nav className="ph__tabs" aria-label={`${client.name}'s file`}>
+      {TABS.map((t) => (
+        <Link
+          key={t.key}
+          className="tab"
+          href={tabHref(client.id, t.key)}
+          aria-current={stripTab === t.key ? 'page' : undefined}
+          style={
+            stripTab === t.key
+              ? { color: 'var(--tx-ink)', borderBottomColor: 'var(--tx-accent)' }
+              : undefined
+          }
+        >
+          {t.label}
+          {/* What is owed, on the tab that settles it — the header's money plate, moved to where the verb
+              is (2 Dec 2026). Red only once a due date has passed, amber before. */}
+          {t.key === 'payments' && owed > 0 && (
+            <span className={late ? 'tab__due tab__due--late' : 'tab__due'}>
+              {rupees(owed)}
+              <span className="vh">{late ? ' overdue' : ' owed'}</span>
+            </span>
+          )}
+        </Link>
+      ))}
+    </nav>
+  );
 
   return (
     <>
@@ -200,7 +239,7 @@ export function ClientFile({
       <TopBar crumb={`Clients / ${client.name}`} title="Clients" titleHref="/clients" />
 
       <main className="main" id="main-content">
-        <div className="ph">
+        <div className="ph ph--cf">
           <Header client={client} packages={packages} now={now} />
 
           {/* THE PIN HINT IS THE DESK'S HERE TOO. It is a sentence a trainer
@@ -219,23 +258,7 @@ export function ClientFile({
               document and a tabpanel that never existed — a screen reader announced "tab,
               1 of 8" and then behaved as eight links. `aria-current="page"` is what a nav
               of links says (`PageTabs` reached the same conclusion first). */}
-          <nav className="ph__tabs" aria-label={`${client.name}'s file`}>
-            {TABS.map((t) => (
-              <Link
-                key={t.key}
-                className="tab"
-                href={tabHref(client.id, t.key)}
-                aria-current={stripTab === t.key ? 'page' : undefined}
-                style={
-                  stripTab === t.key
-                    ? { color: 'var(--tx-ink)', borderBottomColor: 'var(--tx-accent)' }
-                    : undefined
-                }
-              >
-                {t.label}
-              </Link>
-            ))}
-          </nav>
+          {tabsNav}
         </div>
 
         <div className="body">
@@ -245,35 +268,35 @@ export function ClientFile({
               not in the layout, not in the tab order and not in the
               accessibility tree. */}
           <div className="cfd cfd--phone">
-            <HeaderDetail client={client} packages={packages} now={now} />
-            {pinStrip && <PinnedStrip clientId={client.id} notes={pinned} />}
+            <MobileHeader
+              client={client}
+              packages={packages}
+              now={now}
+              pinned={pinStrip ? <PinnedStrip clientId={client.id} notes={pinned} /> : null}
+              tabs={tabsNav}
+            />
           </div>
 
           {tab === 'overview' && <OverviewTab payload={payload} now={now} progress={progress} />}
-          {(tab === 'sessions' || tab === 'calendar') && (
-            <SubTabs
-              className={view === 'month' ? 'cfviews cfviews--2' : 'cfviews'}
-              tabs={sessionViews}
-              current={view ?? 'list'}
-              label="Show sessions as"
-            />
-          )}
           {view && (
             /* Keyed on the view so each switch MOUNTS a fresh box, which is what lets
-               `@starting-style` run its entrance; `data-in` is absent on arrival. */
+               `@starting-style` run its entrance; `data-in` is absent on arrival.
+               LIST · CALENDAR LIVES IN HISTORY'S HEAD (3 Dec 2026, the reference): the
+               calendar is the history drawn another way, so it takes History's card and
+               the switch stays where it was on the list. */
             <div key={view} className="cfswap" data-in={dir ?? undefined}>
-              {tab === 'calendar' && (
-                <CalendarTab clientId={client.id} sessions={payload.sessions} month={options.month ?? null} now={now} />
-              )}
-              {tab === 'sessions' && (
-                <SessionsTab
-                  clientId={client.id}
-                  sessions={payload.sessions}
-                  range={options.range ?? '90d'}
-                  older={options.older ?? 0}
-                  now={now}
-                />
-              )}
+              <SessionsTab
+                client={client}
+                packages={packages}
+                sessions={payload.sessions}
+                range={view === 'month' ? '90d' : (options.range ?? '90d')}
+                older={view === 'month' ? 0 : (options.older ?? 0)}
+                views={viewSwitch}
+                view={view}
+                month={options.month ?? null}
+                packHistory={payload.history}
+                now={now}
+              />
             </div>
           )}
           {tab === 'progress' && (

@@ -27,7 +27,7 @@ export function InviteButton({
   clientName: string;
   phone: string | null;
   label?: string;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'ink';
   size?: 'sm' | 'md';
 }) {
   const [pending, start] = useTransition();

@@ -7,7 +7,6 @@ import { contactedLabel } from '@/lib/nudges/cooldown';
 import type { NudgeLogEntry, NudgeTemplateName } from '@/lib/nudges/types';
 import { Button } from '@/web-components/ui/Button';
 import { Card } from '@/web-components/ui/Card';
-import { Tag } from '@/web-components/ui/Tag';
 
 /**
  * FOLLOW-UPS — what has been sent to this client, and one way to send the next.
@@ -71,6 +70,7 @@ export function FollowUps({
   entries,
   now,
   owes,
+  suggestion = null,
 }: {
   clientId: string;
   clientName: string;
@@ -78,24 +78,85 @@ export function FollowUps({
   now: number;
   /** Whether anything is owed now. A payment reminder for nothing is refused (`409 NOTHING_OWED`), so it is not offered. */
   owes: boolean;
+  /**
+   * The one message worth drafting next (2 Dec 2026): a sentence and the TEMPLATE it names. Drafts are templates
+   * only (`DraftRequest` takes a name, never a body), so a suggestion may only promise what one template says —
+   * the footer's button drafts exactly that one in a press. Null when nothing in particular fits; the button
+   * then opens the list.
+   */
+  suggestion?: { text: string; template: NudgeTemplateName } | null;
 }) {
   const [open, setOpen] = useState(false);
-  const last = entries[0] ?? null;
+  const first = clientName.split(' ')[0];
+  const shown = entries.slice(0, 6);
 
   return (
-    <Card
-      title="Follow-ups"
-      aside={<>{last && <Tag>Last {contactedLabel(last.sentAt, now)}</Tag>}</>}
-      actions={<><Button
-            variant="secondary"
+    <Card className="cffup" flush bare>
+      <Card.Head title="Messages">
+        {entries.length > 0 && <span className="cffup__n">{entries.length} sent</span>}
+      </Card.Head>
+
+      {entries.length === 0 ? (
+        <Card.Body>
+          <p className="small ink3">Nothing has been sent to {first} from InclineYou yet.</p>
+        </Card.Body>
+      ) : (
+        <ol className="fup">
+          {shown.map((entry) => (
+            <li className="fup__row" key={entry.id}>
+              <span className="fup__when">{contactedLabel(entry.sentAt, now)}</span>
+              <span className="fup__body">
+                {/* v1 sends the template id alone; the label is this list's. */}
+                <b>{OFFERED.find((o) => o.template === entry.templateName)?.label ?? entry.templateLabel}</b>
+                {/*
+                  `message` is null on every row written before V32 added the
+                  column, and it is left as an absence rather than re-rendered
+                  from the template. The wording belongs to the trainer now, so
+                  re-rendering March's reminder in August's words would put a
+                  sentence in the history that was never sent.
+                */}
+                {entry.message ? (
+                  <q className="fup__msg">{entry.message}</q>
+                ) : (
+                  <span className="fup__msg ink3">Sent before InclineYou started keeping the wording.</span>
+                )}
+              </span>
+            </li>
+          ))}
+          {entries.length > shown.length && (
+            <li className="fup__more small">{entries.length - shown.length} older, in the last year.</li>
+          )}
+        </ol>
+      )}
+
+      <div className="cffup__ft">
+        <p className="cffup__hint">
+          {suggestion?.text ??
+            'Every draft opens your own WhatsApp with the message typed in. Nothing is sent until you press send.'}
+        </p>
+        <span className="cffup__acts">
+          {suggestion && (
+            <NudgeButton
+              clientId={clientId}
+              clientName={clientName}
+              template={suggestion.template}
+              label="Draft message"
+              className="btn btn--secondary"
+              showContactedNote={false}
+              now={now}
+            />
+          )}
+          <Button
+            variant={suggestion ? 'ghost' : 'secondary'}
             size="sm"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
           >
-            {open ? 'Close' : 'Send a message'}
-          </Button></>}
-      className="mt3 cffup"
-    >
+            {open ? 'Close' : suggestion ? 'Other messages' : 'Draft message'}
+          </Button>
+        </span>
+      </div>
+
       {open && (
         <div className="fup__pick">
           {OFFERED.map((row) => (
@@ -106,7 +167,7 @@ export function FollowUps({
               </span>
               {row.template === 'payment_reminder' && !owes ? (
                 /* 9 Nov 2026: nothing owed, nothing to remind about — the server refuses it too. */
-                <Button variant="secondary" size="sm" disabled title={`${clientName.split(' ')[0]} owes nothing right now`}>
+                <Button variant="secondary" size="sm" disabled title={`${first} owes nothing right now`}>
                   Nothing owed
                 </Button>
               ) : (
@@ -121,50 +182,11 @@ export function FollowUps({
               )}
             </div>
           ))}
-          <p className="small" style={{ marginTop: 10, color: 'var(--tx-ink-3)' }}>
-            Every one of these opens your own WhatsApp with the message typed in — nothing
-            is sent until you press send there. The wording is yours to change in{' '}
+          <p className="small ink3 fup__fine">
+            Nothing is sent until you press send in WhatsApp. The wording is yours to change in{' '}
             <a href="/settings/nudges">Settings → Nudge messages</a>.
           </p>
         </div>
-      )}
-
-      {entries.length === 0 ? (
-        <p className="small" style={{ color: 'var(--tx-ink-3)' }}>
-          Nothing has been sent to {clientName.split(' ')[0]} from InclineYou yet.
-        </p>
-      ) : (
-        <ol className="fup">
-          {entries.slice(0, 12).map((entry) => (
-            <li className="fup__row" key={entry.id}>
-              <span className="fup__when">{contactedLabel(entry.sentAt, now)}</span>
-              <span className="fup__body">
-                {/* v1 sends the template id alone; the label is this list's. */}
-                <b>{OFFERED.find((o) => o.template === entry.templateName)?.label ?? entry.templateLabel}</b>
-                {/*
-                  `message` is null on every row written before V32 added the
-                  column, and it is left as an absence rather than re-rendered
-                  from the template. The wording belongs to the trainer now, so
-                  re-rendering March's reminder in August's words would put a
-                  sentence in the history that was never sent.
-                */}
-                {entry.message ? (
-                  <span className="fup__msg">{entry.message}</span>
-                ) : (
-                  <span className="fup__msg ink3">
-                    Sent before InclineYou started keeping the wording.
-                  </span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {entries.length > 12 && (
-        <p className="small" style={{ marginTop: 8, color: 'var(--tx-ink-3)' }}>
-          {entries.length - 12} more in the last year.
-        </p>
       )}
     </Card>
   );

@@ -19,7 +19,7 @@ import { Button } from '@/web-components/ui/Button';
  * reason the roster has none: it is the cheap direction — a client can be paused
  * again — and it does not touch the pack, whose clock the server restarts.
  */
-export function ResumeButton({ clientId }: { clientId: string }) {
+export function ResumeButton({ clientId, variant = 'primary' }: { clientId: string; variant?: 'primary' | 'secondary' | 'ink' }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function ResumeButton({ clientId }: { clientId: string }) {
   return (
     <>
       <Button
-        variant="primary"
+        variant={variant}
         size="sm"
         disabled={pending}
         onClick={() =>

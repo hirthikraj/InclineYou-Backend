@@ -8951,10 +8951,10 @@ a.lrow:hover{color:inherit}
    hero is already one (`.hro` sets it in the design system). */
 .cfgrid--ov > .card{display:flex;flex-direction:column}
 .cfgrid--ov > .card > .card__band{margin-top:auto}
-/* The follow-up history is the foot and spans both tracks. `margin-top:0`
+/* Messages sits in the bottom row beside the records (2 Dec 2026). `margin-top:0`
    because `FollowUps` carries `.mt3` for the stacked layout it used to sit in,
    and inside a grid that margin is a gap on top of the gap. */
-.cfgrid--ov > .cffup{grid-column:1 / -1;margin-top:0}
+.cfgrid--ov > .cffup{margin-top:0}
 
 /* ── FINISH SETTING UP (22 Nov 2026) ─────────────────────────────────────
    `SetupCard` — the checklist a sold pack (days a week → plan → booking) or a
@@ -9039,45 +9039,161 @@ a.lrow:hover{color:inherit}
    The padding is restated so the strip stands on `--w-cardpad` like every other
    band in the card — `.figs__i` ships 20px and `:first-child` ships 2px, both
    right for a bare strip on a canvas and both wrong inside a 16px gutter. */
-.cfov__pack .figs{grid-template-columns:repeat(2,minmax(0,1fr));border-top:0}
-.cfov__pack .figs__i{padding:14px var(--w-cardpad) 13px}
-.cfov__pack .figs__i:first-child{padding-left:var(--w-cardpad)}
 
 /* The money half. `gap` rather than margins on three different children, so
    the meter cannot end up with a margin the sentence under it disagrees with. */
-.cfov__money{display:flex;flex-direction:column;gap:9px}
-.cfov__paid{margin:1px 0}
 /* The two money rows. `--tx-warn` for money that is owed and not yet late,
    `--tx-danger` only once a due date has passed — the card's own `--danger`
    tone paints the header, and a second red figure inside a red-headed card is
    the same claim twice. */
-.cfov__owed{color:var(--tx-warn)}
-.cfov__late{color:var(--tx-danger)}
 
 /* The adherence half of the week card. A second `divided` body rather than a
    run-on inside the first: the dots are THIS WEEK and the rate is THIRTY DAYS,
    two windows, and a rule between them is what stops the seven cells reading as
    the evidence for the percentage. */
-.cfov__adh{display:flex;flex-direction:column;gap:8px}
-.cfov__adhhd{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 /* Ranged with the label rather than given a tile of its own. `--tx-fig-sm` is
    the figure scale one rung under the hero's 44px, which is the relationship
    these two cards are in: the session is what the trainer acts on, the rate is
    what they check. */
-.cfov__adhv{
-  font-family:var(--tx-brand);font-weight:800;font-size:var(--tx-fig-sm);
-  line-height:1;letter-spacing:var(--tx-track-fig);
-  font-variant-numeric:tabular-nums;color:var(--tx-ink);
-}
 /* Exercise records: a movement and what its top set did, one line each. The name column
    takes the slack and truncates; the figure keeps its width, so a long name never pushes a
    `Change` onto a second line. */
 .cfxr{list-style:none;margin:0;padding:0}
-.cfxr__r{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px var(--w-cardpad,16px);min-height:48px}
+.cfxr__r{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;align-items:center;gap:16px;padding:13px var(--w-cardpad,16px);min-height:58px}
+.cfxr__v{font-size:13px;color:var(--tx-ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cfxr__v b{font-weight:700;color:var(--tx-ink)}
+.cfov__rec > .card__band{border-top:1px solid var(--tx-line)}
 .cfxr__r + .cfxr__r{border-top:1px solid var(--tx-line)}
 .cfxr__n{display:flex;flex-direction:column;gap:2px;min-width:0}
-.cfxr__n b{font-weight:600;color:var(--tx-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cfxr__r .chg{flex:0 0 auto;white-space:nowrap}
+.cfxr__n b{font-size:14px;font-weight:600;color:var(--tx-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── OVERVIEW, 2 DEC 2026: THE JOBS, THEN THE EVIDENCE ─────────────────────
+   `NeedsCard` heads the grid and spans both tracks; the four cards under it
+   are two rows of two. The quadrant rules this replaces (the pack's figure
+   strip, the adherence gauge) went with their markup. */
+
+/* The gain beside a record: the one accent-inked figure `Change` sanctions,
+   in its own right-aligned column so four rows line up as a column of gains. */
+.cfxr__g{font-size:12.5px;font-weight:700;color:var(--tx-accent-text);text-align:right;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* A card's door to its tab: a quiet link, not a button, because the verbs
+   live in the list above and a row of secondary buttons in every head would
+   compete with them. ~28px of hit area through the padding. */
+.cfov__more{display:inline-flex;align-items:center;gap:3px;padding:5px 0;font-size:12.5px;font-weight:600;
+  color:var(--tx-accent-text);text-decoration:none;white-space:nowrap}
+.cfov__more:hover{text-decoration:underline;text-underline-offset:3px}
+.cfov__more:focus-visible{outline:2px solid var(--tx-accent-text);outline-offset:2px;border-radius:4px}
+
+/* ── What {name} needs from you ── */
+.cfgrid--ov > .cfneed{grid-column:1 / -1}
+.cfneed__hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:15px var(--w-cardpad) 13px;
+  border-bottom:1px solid var(--tx-line)}
+.cfneed__t{margin:0;font-size:17px;font-weight:700;line-height:1.3;letter-spacing:-.011em;color:var(--tx-ink)}
+.cfneed__s{font-size:12.5px;color:var(--tx-ink-3)}
+.cfneed__l{list-style:none;margin:0;padding:0}
+.cfneed__r{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px 14px;
+  padding:13px var(--w-cardpad)}
+.cfneed__r + .cfneed__r{border-top:1px solid var(--tx-line)}
+/* The number is the order, and the order is the information: tone is the
+   urgency, the word in the row says why. Never lime — a number is not an action. */
+.cfneed__mk{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;
+  font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
+  background-color:var(--tx-surface-3);color:var(--tx-ink-2)}
+.cfneed__r[data-tone="danger"] .cfneed__mk{background-color:var(--tx-danger-soft);color:var(--tx-danger)}
+.cfneed__r[data-tone="warn"] .cfneed__mk{background-color:var(--tx-warn-soft);color:var(--tx-warn)}
+.cfneed__txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cfneed__txt b{font-size:14px;font-weight:600;color:var(--tx-ink)}
+.cfneed__txt span{font-size:12.5px;line-height:1.5;color:var(--tx-ink-3);max-width:72ch}
+.cfneed__go{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.cfneed__none{margin:0;padding:14px var(--w-cardpad);font-size:13.5px;color:var(--tx-ink-2)}
+.cfneed__ft{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px var(--w-cardpad);
+  border-top:1px solid var(--tx-line);background-color:var(--tx-canvas);font-size:12px;color:var(--tx-ink-3);
+  border-radius:0 0 calc(var(--tx-r3) - 1px) calc(var(--tx-r3) - 1px)}
+.cfneed__ftk{font-weight:600;color:var(--tx-ink-2)}
+.cfneed__steps{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0;padding:0;list-style:none}
+.cfneed__steps li{display:inline-flex;align-items:center;gap:5px}
+.cfneed__steps li[data-done]{color:var(--tx-ink-2)}
+.cfneed__steps li[data-done] svg{color:var(--tx-ok)}
+.cfneed__steps i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--tx-ink-off)}
+@media (max-width:620px){
+  .cfneed__r{grid-template-columns:24px minmax(0,1fr);align-items:start}
+  .cfneed__go{grid-column:2;justify-content:flex-start}
+}
+
+/* ── The pack ── */
+.cfpk{display:flex;flex-direction:column;gap:14px}
+.cfpk__meta{margin:0;font-size:12.5px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfpk__row{display:flex;flex-direction:column;gap:7px}
+.cfpk__k{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:12.5px;
+  color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfpk__k > span:first-child{font-weight:600;color:var(--tx-ink-2)}
+.cfpk__k b{font-weight:700;color:var(--tx-ink)}
+/* One cell a session, so *5 used, 7 lost* is counted at a glance. Used is the
+   data tone, not lime (a state, not an action); left is a filled step; lost —
+   on a pack that ended — is an empty outline, a place nothing will fill. */
+.cfpk__cells{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;margin:0;padding:0;list-style:none}
+.cfpk__cells li{height:10px;border-radius:2px;background-color:var(--tx-surface-3)}
+.cfpk__cells li[data-s="used"]{background-color:var(--tx-ok)}
+.cfpk__cells li[data-s="lost"]{background-color:transparent;box-shadow:inset 0 0 0 1px var(--tx-line-strong)}
+.cfpk__due{margin:0;font-size:12.5px;color:var(--tx-ink-2)}
+.cfpk__due--late{color:var(--tx-danger);font-weight:600}
+
+/* ── Turning up ── */
+.cftu{display:flex;flex-direction:column;gap:16px}
+.cftu__figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}
+.cftu__figs > div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.cftu__figs dd{order:-1;margin:0;font-family:var(--tx-brand);font-weight:800;font-size:var(--tx-fig-sm);
+  line-height:1.05;letter-spacing:var(--tx-track-fig);font-variant-numeric:tabular-nums;color:var(--tx-ink)}
+.cftu__figs dd small{font-size:.55em;font-weight:800;letter-spacing:-.01em;margin-left:2px;color:inherit}
+.cftu__figs dt{font-size:12px;line-height:1.35;color:var(--tx-ink-3)}
+.cftu__figs > div[data-tone="danger"] dd{color:var(--tx-danger)}
+.cftu__word{font-family:var(--tx-font,inherit);font-size:17px;font-weight:600;letter-spacing:0;color:var(--tx-ink-2)}
+.cftu__wk{display:flex;flex-direction:column;gap:8px}
+.cftu__wkhd{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--tx-ink-3);
+  font-variant-numeric:tabular-nums}
+.cftu__wkhd > span:first-child{font-weight:600;color:var(--tx-ink-2)}
+.cftu__strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.cftu__strip li{display:flex;flex-direction:column;align-items:center;gap:4px}
+.cftu__cell{width:100%;height:24px;border-radius:6px;display:grid;place-items:center;
+  box-shadow:inset 0 0 0 1px var(--tx-line)}
+.cftu__strip [data-s="done"] .cftu__cell{background-color:var(--tx-ok-soft);color:var(--tx-ok);box-shadow:none}
+.cftu__strip [data-s="booked"] .cftu__cell{box-shadow:inset 0 0 0 1.5px var(--tx-ink-off)}
+.cftu__strip [data-s="usual"] .cftu__cell{box-shadow:none;border:1.5px dashed var(--tx-ink-off)}
+.cftu__strip [data-s="miss"] .cftu__cell{background-color:var(--tx-surface-3);box-shadow:none}
+/* Today is a stroke, so on paper it is Dark Lime (the Fill-Not-Stroke Rule). */
+.cftu__strip [data-today] .cftu__cell{outline:2px solid var(--tx-accent-text);outline-offset:1px}
+.cftu__d{font-size:11px;font-weight:600;color:var(--tx-ink-3)}
+.cftu__strip [data-today] .cftu__d{color:var(--tx-ink)}
+.cftu__note{margin:0;font-size:12.5px;line-height:1.5;color:var(--tx-ink-3)}
+.cftu__band{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+/* ── Messages ── half the bottom row since 2 Dec 2026, no longer the full-width foot. */
+.cffup__n{font-size:12px;color:var(--tx-ink-3)}
+.cffup .fup{padding:0 var(--w-cardpad)}
+.cffup .fup__row{grid-template-columns:84px minmax(0,1fr);gap:14px;padding:13px 0}
+.cffup .fup__when{font-size:12px;padding-top:1px}
+.cffup .fup__body b{font-size:14px}
+.cffup .fup__msg{font-size:13px;line-height:1.55}
+.cffup .fup__msg{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cffup q.fup__msg{quotes:'“' '”'}
+.fup__more{list-style:none;padding:8px 0 10px}
+.cffup__ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px var(--w-cardpad);border-top:1px solid var(--tx-line);background-color:var(--tx-canvas)}
+.cffup__ft:last-child{border-radius:0 0 calc(var(--tx-r3) - 1px) calc(var(--tx-r3) - 1px)}
+.cffup__hint{margin:0;font-size:13px;line-height:1.5;color:var(--tx-ink-2)}
+.cffup__acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;flex:0 0 auto}
+.cffup .fup__pick{margin:0;padding:6px var(--w-cardpad) 12px;border-bottom:0;border-top:1px solid var(--tx-line)}
+.fup__fine{margin:10px 0 0}
+@media (max-width:620px){
+  .cftu__figs{gap:8px}
+  .cftu__figs dt{font-size:11.5px}
+  .cffup .fup__row{grid-template-columns:minmax(0,1fr);gap:2px}
+  .cffup__ft{flex-wrap:wrap}
+  .cfxr__r{grid-template-columns:minmax(0,1fr) auto}
+  .cfxr__v{grid-column:1}
+  .cfxr__g{grid-column:2;grid-row:1 / span 2;align-self:center}
+}
 
 /* ── THE SLACK A STRETCHED ROW HANDS THIS CARD IS LEFT ALONE, and one
    attempt at spending it is recorded here because it looked obviously right
@@ -9465,7 +9581,7 @@ a.lrow:hover{color:inherit}
 
 /* The back link and the pin invitation, out of their style attributes so the
    900 block below can reach them. Both were inline on the component. */
-.cfback{margin-bottom:10px}
+.cfback{margin-bottom:8px}
 .cfback .btn{display:inline-flex;align-items:center;gap:4px}
 .cfpin--none{margin-top:12px;color:var(--tx-ink-3)}
 
@@ -30450,4 +30566,437 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
   [data-theme] .app--side.app--rail-min .rail__i[aria-current] svg{border-radius:8px;box-shadow:0 0 0 7px var(--tx-accent)}
   [data-theme] .app--side.app--rail-min .rail__i[aria-current]:hover{background:transparent}
   [data-theme] .app--side.app--rail-min .rail__i[aria-current]:hover svg{background:var(--tx-accent-press);box-shadow:0 0 0 7px var(--tx-accent-press)}
+}
+
+
+/* ── CLIENT FILE HEADER · 2 Dec 2026 revamp ──────────────────────────────────
+   The money plate left the header for a badge on the Payments tab: amber while
+   owed, red once a due date has passed — the colours the plate used. The word
+   rides in `.vh`, so the tone is never the only carrier. */
+.tab__due{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:var(--tx-rfull);
+  font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;
+  background-color:var(--tx-warn-soft);color:var(--tx-warn)}
+.tab__due--late{background-color:var(--tx-danger-soft);color:var(--tx-danger)}
+/* The pinned note, as the reference draws it: a rounded warm box with a hairline,
+   not a 2px side stripe; *Your note:* leads the first line and Edit / Unpin sit at
+   its end, always drawn. */
+.ph .cfpin,.cfd .cfpin{border-left:0;border:1px solid var(--tx-note-line);background-color:var(--tx-note-soft);
+  border-radius:var(--tx-r2);padding:7px 8px 7px 12px}
+.cfpin__k2{flex:0 0 auto;font-weight:700;color:var(--tx-ink)}
+.cfpin__i a.cfpin__x{text-decoration:none;display:inline-flex;align-items:center}
+.cfpin__i a.cfpin__x + .cfpin__x{margin-left:0}
+
+/* ── CLIENT FILE ON A PHONE · 2 Dec 2026 (`MobileHeader`) ─────────────────────
+   The whole header scrolls, on a white band that bleeds to the screen's edges;
+   the tabs follow it and stick to the top; a compact bar (avatar, name, status
+   and money, three icon verbs) fades in above them once they do. The bar's
+   height is held by the sticky block's negative top margin from the start, so
+   nothing below moves when it appears. `.ph` stands down at this width. */
+@media (max-width:900px){
+  .ph--cf{display:none}
+  .cfm{
+    margin:calc(var(--w-scrollpad-t,0px) * -1) calc(var(--w-bodygut,12px) * -1) 0;
+    padding:16px var(--w-bodygut,12px) 14px;background-color:var(--tx-surface);
+    display:flex;flex-direction:column;gap:14px;
+  }
+  .cfm__id{display:flex;align-items:center;gap:14px}
+  .cfm__av{width:60px;height:60px;font-size:20px;flex:0 0 auto}
+  .cfm__who{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+  .cfm__n{margin:0;font-family:var(--tx-brand);font-weight:800;font-size:26px;line-height:1.1;
+    letter-spacing:-.025em;color:var(--tx-ink);overflow-wrap:anywhere}
+  .cfm__tags{display:flex;flex-wrap:wrap;gap:6px}
+  .cfm__more{align-self:flex-start;width:44px;height:44px;margin:-6px -8px 0 0}
+  .cfm__sub{margin:-4px 0 0;font-size:13px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+  /* The number is data a trainer reads off and dials, so it takes the data face. */
+  .cfm__ph{font-family:var(--tx-mono);font-size:12.5px;letter-spacing:.02em}
+  .cfm__tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  /* Layout and height only — the secondary button's border, corner and fill are the component's. */
+  .cfm__tile{flex-direction:column;justify-content:center;height:62px;gap:5px;font-size:13px}
+  .cfm__pack{min-height:50px;font-size:15px}
+  .cfd--phone .cfm .cfpin{margin:0}
+
+  .cfm__sent{display:block;height:0}
+  .cfm__stick{
+    --cfm-bar:58px;position:sticky;top:calc(var(--w-scrollpad-t,0px) * -1);z-index:8;
+    margin:calc(var(--cfm-bar) * -1) calc(var(--w-bodygut,12px) * -1) 14px;
+    pointer-events:none;
+    /* The ground and the hairline are the BLOCK's, below the bar, because the tab strip fades its own edges
+       with a mask and would fade a background painted on itself; above the bar line it stays clear, so the
+       held space shows the note under it until the block sticks. */
+    background:linear-gradient(transparent var(--cfm-bar), var(--tx-surface) var(--cfm-bar));
+    box-shadow:inset 0 -1px 0 var(--tx-line);
+  }
+  .cfm__bar{
+    height:var(--cfm-bar);display:flex;align-items:center;gap:10px;
+    padding:0 4px 0 var(--w-bodygut,12px);background-color:var(--tx-surface);
+    border-bottom:1px solid var(--tx-line);
+    opacity:0;transform:translateY(-4px);pointer-events:none;
+    transition:opacity 180ms cubic-bezier(.2,.8,.2,1),transform 180ms cubic-bezier(.2,.8,.2,1);
+  }
+  .cfm__stick[data-stuck] .cfm__bar{opacity:1;transform:none;pointer-events:auto}
+  .cfm__bav{width:34px;height:34px;font-size:12px;flex:0 0 auto}
+  .cfm__bwho{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .cfm__bwho b{font-size:15px;font-weight:700;color:var(--tx-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cfm__bl{font-size:12px;font-weight:500;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cfm__bl--owed{color:var(--tx-warn)}
+  .cfm__bl--late{color:var(--tx-danger)}
+  .cfm__bacts{display:flex;gap:0;flex:0 0 auto}
+  .cfm__bacts .btn--icon{width:44px;height:44px}
+  .cfm__stick .ph__tabs{
+    margin:0;padding-inline:var(--w-bodygut,12px);scroll-padding-inline:var(--w-bodygut,12px);
+    pointer-events:auto;
+  }
+}
+@media (max-width:900px) and (prefers-reduced-motion:reduce){
+  .cfm__bar{transition:none;transform:none}
+}
+
+/* The label and the first line of the note share a line; later lines of a
+   multi-line note stay blocks. */
+.cfpin__b .mkp,.cfpin__b .mkp__l:first-child{display:inline}
+.cfpin__k2{color:var(--tx-ink)}
+
+/* ── THE PINNED NOTE ON A PHONE (2 Dec 2026, the mobile reference) ─────────────
+   A roomier pad: the tack, then *Your note:* and the sentence wrapping at full
+   width. Edit and Unpin are not drawn here — the reference has none, and both
+   live on the note itself under Profile, one tap away from ⋯. *Show all* stays
+   for a note past three lines. */
+@media (max-width:900px){
+  .cfd--phone .cfm .cfpin{gap:10px;padding:12px 14px;border-radius:var(--tx-r3)}
+  .cfm .cfpin__ic{margin-top:4px}
+  .cfm .cfpin__i{font-size:14px;line-height:1.5;color:var(--tx-ink-2)}
+  .cfm .cfpin__i .cfpin__x{display:none}
+}
+
+/* ══ CLIENT FILE · SESSIONS, FROM THE REFERENCE · 3 Dec 2026 ═════════════════
+   Three cards: how it is going (four figures + the one sentence when the record
+   has a story), Upcoming (the bookings, or why there are none), History (window ·
+   List/Calendar · outcome chips · the record by month). `SessionsTab.tsx`. */
+
+/* ── 1 · how it is going ── */
+.cfsum{overflow:hidden}
+.cfsum__figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+.cfsum__figs > div{display:flex;flex-direction:column;gap:3px;min-width:0;padding:14px var(--w-cardpad) 15px}
+.cfsum__figs > div + div{border-left:1px solid var(--tx-line)}
+.cfsum__figs dt{font-family:var(--tx-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--tx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfsum__figs dd{margin:0}
+.cfsum__v{font-family:var(--tx-brand);font-weight:800;font-size:var(--tx-fig-sm);line-height:1.1;
+  letter-spacing:-.02em;color:var(--tx-ink);font-variant-numeric:tabular-nums}
+.cfsum__v--bad{color:var(--tx-danger)}
+.cfsum__s{font-size:12px;line-height:1.35;color:var(--tx-ink-3)}
+/* The sentence: a soft band across the card's foot, toned by how bad the story is. The figures say how
+   much; this says what it means and offers the one message that answers it. */
+.cfsum__band{display:flex;align-items:center;gap:10px;padding:10px var(--w-cardpad);
+  border-top:1px solid var(--tx-line)}
+.cfsum__band--bad{background-color:var(--tx-danger-soft)}
+.cfsum__band--warn{background-color:var(--tx-warn-soft)}
+.cfsum__ic{flex:0 0 auto}
+.cfsum__band--bad .cfsum__ic{color:var(--tx-danger)}
+.cfsum__band--warn .cfsum__ic{color:var(--tx-warn)}
+.cfsum__t{flex:1 1 auto;min-width:0;margin:0;font-size:12.5px;line-height:1.45;color:var(--tx-ink-2)}
+.cfsum__t b{color:var(--tx-ink);font-weight:650}
+.cfsum__band .btn{flex:0 0 auto}
+
+/* ── 2 · upcoming, when nothing is ── */
+.cfup{display:flex;align-items:center;gap:16px;padding:14px var(--w-cardpad)}
+.cfup__txt{flex:1 1 auto;min-width:0}
+.cfup__txt p{margin:3px 0 0;font-size:12.5px;line-height:1.45;color:var(--tx-ink-3)}
+.cfup__acts{flex:0 0 auto;display:flex;gap:8px}
+.cfses__mono{font-family:var(--tx-mono);font-size:12px;letter-spacing:-.01em}
+
+/* ── 3 · history: the head ── */
+.cfhist__hd{flex-wrap:wrap;row-gap:8px}
+.cfhist__hd .card__t{font-family:var(--tx-brand);font-size:16px;font-weight:750;letter-spacing:-.01em}
+.cfhist__views{margin-left:auto;display:flex}
+/* Both switches in the head are the reference's quiet segmented track: a sunken ground, the chosen one a
+   raised surface. Not chips — they pick WHERE you are looking, and the chips below pick WHAT. */
+.cfhist__win .seg{flex-wrap:nowrap;gap:2px;padding:2px;border-radius:var(--tx-r2);background-color:var(--tx-surface-2)}
+.cfhist__win .seg__b{height:26px;padding:0 9px;border:0;border-radius:calc(var(--tx-r2) - 2px);
+  font-size:12px;color:var(--tx-ink-2)}
+.cfhist__win .seg__b[aria-checked="true"]{background-color:var(--tx-surface);color:var(--tx-ink);
+  box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px var(--tx-line)}
+.subtabs.cfviews.cfviews--sm{margin:0;padding:2px;gap:2px;border:0;border-radius:var(--tx-r2);
+  background-color:var(--tx-surface-2)}
+.subtabs.cfviews.cfviews--sm::before{top:2px;bottom:2px;left:2px;width:calc((100% - 6px) / 2);
+  border-radius:calc(var(--tx-r2) - 2px);background-color:var(--tx-surface);
+  box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px var(--tx-line)}
+.subtabs.cfviews.cfviews--sm .subtabs__t{height:26px;padding:0 11px;font-size:12px;color:var(--tx-ink-2)}
+.subtabs.cfviews.cfviews--sm .subtabs__t--on,
+.subtabs.cfviews.cfviews--sm .subtabs__t--on:hover{color:var(--tx-ink);font-weight:650}
+@media (pointer:coarse){.subtabs.cfviews.cfviews--sm .subtabs__t{height:32px}}
+
+/* The outcome chips: separate pills with the outcome's dot; the chosen one is the ink plate. */
+.cfhist__chips{padding:10px var(--w-cardpad);border-bottom:1px solid var(--tx-line)}
+.cfhist__chips .seg__b{height:28px}
+.cfhist__chips .seg__b[aria-checked="true"]{background-color:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-surface)}
+.cfhist__chips .seg__b[aria-checked="true"] .seg__n{color:var(--tx-surface);opacity:.7}
+.cfhist__dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;background-color:var(--tx-ink-3)}
+.cfhist__chip--done .cfhist__dot{background-color:var(--tx-ok)}
+.cfhist__chip--missed .cfhist__dot{background-color:var(--tx-danger)}
+.cfhist__chip--unmarked .cfhist__dot{background-color:var(--tx-warn)}
+.cfhist__empty{margin:0;padding:18px var(--w-cardpad);font-size:12.5px;color:var(--tx-ink-3)}
+
+/* ── 3 · history: the table ── */
+.cfses__t--hist .cfses__c-date{width:128px}
+.cfses__t--hist .cfses__c-ses{width:22%}
+.cfses__t--hist .cfses__c-slot{width:168px}
+.cfses__t--hist .cfses__c-out{width:170px}
+.cfses__t--hist .cfses__c-st{width:236px}
+/* The reference's rhythm: 68px rows, the weekday in mono at sentence case (*Fri 6 Nov*), not caps. */
+@media (min-width:1151px){.cfses__t--hist tbody td{height:68px}}
+.cfses__t .cfses__wd{text-transform:none;letter-spacing:0;font-size:11px;font-weight:500;min-width:26px;margin-right:6px}
+.cfses__bk{font-family:var(--tx-font);font-size:12px;letter-spacing:0;margin-right:2px}
+.cfses__st{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.cfses__cost{font-size:12px;color:var(--tx-ink-3);white-space:nowrap}
+/* The month rule: the name, and how much of it was kept — green when most was, red when most was not. */
+.card__b--flush .cfses__t tbody tr.cfhist__m > td{padding:0;height:auto;background-color:var(--tx-surface-2)}
+/* Light theme (owner's call, 3 Dec 2026): the month band is white, the card's own ground — the bold month
+   and its kept count are the divider — and *Show N more* takes the light grey #F6F7F5 instead. Dark keeps
+   `--tx-surface-2` for both. */
+[data-theme="light"] .card__b--flush .cfses__t tbody tr.cfhist__m > td{background-color:var(--tx-surface)}
+[data-theme="light"] .cfhist__more button{background-color:#F6F7F5}
+.cfhist__mh{display:flex;align-items:baseline;gap:10px;width:100%;padding:9px var(--w-cardpad);
+  font-size:12.5px;color:var(--tx-ink);text-align:left}
+.cfhist__mh b{font-weight:700}
+.cfhist__k{font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfhist__k--ok{color:var(--tx-ok)}
+.cfhist__k--bad{color:var(--tx-danger)}
+.cfhist__mh--btn{border:0;background:transparent;cursor:pointer;font:inherit}
+.cfhist__mh--btn svg{margin-left:auto;align-self:center;color:var(--tx-ink-3)}
+.cfhist__mh--btn:hover b{text-decoration:underline;text-underline-offset:3px}
+.cfhist__mh--btn:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+/* *Show 8 more from October* — a disclosure inside the list, not a total, so no `tfoot`. */
+.card__b--flush .cfses__t tbody tr.cfhist__more > td{padding:0;height:auto;cursor:default}
+.cfhist__more button{display:block;width:100%;padding:10px var(--w-cardpad);border:0;
+  background-color:var(--tx-surface-2);font:inherit;font-size:12px;font-weight:600;
+  color:var(--tx-accent-text);cursor:pointer;text-align:center}
+.cfhist__more button:hover{text-decoration:underline;text-underline-offset:3px}
+.cfhist__more button:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+.cfses__t tbody tr.cfhist__more{cursor:default}
+.cfhist--cal .card__b{padding-top:12px}
+.cfses__aside{display:flex;justify-content:flex-end}
+
+@media (max-width:1400px){
+  .cfses__t--hist .cfses__c-date{width:116px}
+  .cfses__t--hist .cfses__c-slot{width:150px}
+  .cfses__t--hist .cfses__c-out{width:150px}
+  .cfses__t--hist .cfses__c-st{width:210px}
+}
+/* The reflowed row (≤1150): the month rule and the disclosure are full-width blocks, not flex rows. */
+@media (max-width:1150px){
+  .cfses__t tbody tr.cfhist__more{display:block;padding:0;border-bottom:1px solid var(--tx-line)}
+  .cfses__t tbody tr.cfhist__more td{display:block;padding:0}
+  .cfses__t tbody tr.cfhist__more td::before{content:none}
+  .cfses__t tbody td[data-l="Time"] .cfses__dim{display:inline}
+  .cfses__st{flex-wrap:wrap;justify-content:flex-end}
+}
+@media (max-width:900px){
+  .cfup{flex-direction:column;align-items:stretch;gap:10px}
+  .cfup__acts .btn{flex:1 1 0}
+  /* The head: History and List/Calendar on one line, the window on its own line under them. */
+  .cfhist__win{order:3;flex:1 1 100%}
+  .cfhist__chips .seg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-2px;padding-inline:2px}
+  .cfhist__chips .seg::-webkit-scrollbar{display:none}
+  .cfhist__chips .seg__b{flex:0 0 auto}
+}
+@media (max-width:620px){
+  /* `DONE Not trained` is a label arguing with its value; the value says it alone. */
+  .cfses__t tbody td[data-l="Done"]::before{content:none}
+}
+
+/* ══ CLIENT FILE · SESSIONS · CALENDAR, FROM THE REFERENCE · 3 Dec 2026 ══════
+   History drawn as a month: the grid on the left, the chosen day on the right.
+   `ClientCalendar.tsx`. Desk first; the phone layout is a later pass. */
+.card__b.cfhist__cal{padding:0}
+.ccal{display:grid;grid-template-columns:minmax(0,1fr) 280px}
+.ccal__main{min-width:0;padding:12px var(--w-cardpad) 14px}
+.ccal__bar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ccal__nav{display:inline-grid;place-items:center;width:28px;height:28px;border:1px solid var(--tx-line);
+  border-radius:var(--tx-r2);background:var(--tx-surface);color:var(--tx-ink-2);cursor:pointer}
+.ccal__nav:hover{background-color:var(--w-hover);color:var(--tx-ink)}
+.ccal__nav:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+.ccal__mon{margin:0 4px;font-family:var(--tx-brand);font-size:16px;font-weight:750;letter-spacing:-.01em;
+  color:var(--tx-ink);min-width:140px}
+.ccal__sum{margin-left:auto;font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.ccal__sum--bad{color:var(--tx-danger)}
+.ccal__sum--ok{color:var(--tx-ok)}
+.ccal__grid{display:flex;flex-direction:column;gap:4px}
+.ccal__row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.ccal__wd{padding:0 2px 2px;font-family:var(--tx-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--tx-ink-3)}
+/* A day: number top-left, a marker top-right, chips at the foot, and the pack's term as a line along the
+   bottom edge. The whole cell is the button. */
+.ccal__d{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:4px;
+  min-height:66px;padding:6px 6px 8px;overflow:hidden;
+  border:1px solid var(--tx-line);border-radius:var(--tx-r2);background-color:var(--tx-surface);
+  font:inherit;text-align:left;color:var(--tx-ink);cursor:pointer;
+  transition:border-color var(--tx-t-instant) var(--tx-ease),background-color var(--tx-t-instant) var(--tx-ease)}
+.ccal__d:hover{border-color:var(--tx-line-strong)}
+.ccal__d:focus-visible{outline:2px solid var(--tx-focus);outline-offset:1px}
+.ccal__d--out{background-color:var(--tx-surface-2)}
+/* Light theme: the neighbouring months' days take the same light grey as *Show N more* (owner's call, 3 Dec 2026). */
+[data-theme="light"] .ccal__d--out{background-color:#F6F7F5}
+.ccal__d--out .ccal__n{color:var(--tx-ink-3)}
+.ccal__d--pack::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;
+  background-color:var(--tx-accent);opacity:.75}
+.ccal__d--today{border-color:var(--tx-accent-text);box-shadow:inset 0 0 0 1px var(--tx-accent-text)}
+.ccal__d--on{border-color:var(--tx-ink);box-shadow:inset 0 0 0 1px var(--tx-ink)}
+/* Today AND chosen: the dark selection inside, today's lime kept as a ring around it (owner's call, 3 Dec 2026). */
+.ccal__d--today.ccal__d--on{outline:3px solid var(--tx-accent);outline-offset:1px}
+.ccal__d--today.ccal__d--on:focus-visible{outline:2px solid var(--tx-focus)}
+.ccal__dt{display:flex;align-items:baseline;justify-content:space-between;gap:4px;min-width:0}
+.ccal__n{font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ccal__mk{font-size:10px;font-weight:600;color:var(--tx-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccal__mk--due{color:var(--tx-danger)}
+.ccal__mk--today{color:var(--tx-ink)}
+.ccal__chips{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ccal__chip{display:block;padding:2px 5px;border-radius:4px;font-size:10.5px;font-weight:600;line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid transparent}
+.ccal__chip--ok{background-color:var(--tx-ok-soft);color:var(--tx-ok)}
+.ccal__chip--bad{background-color:var(--tx-danger-soft);color:var(--tx-danger)}
+.ccal__chip--warn{background-color:var(--tx-warn-soft);color:var(--tx-warn)}
+.ccal__chip--booked{background-color:var(--tx-info-soft);color:var(--tx-info)}
+.ccal__chip--off{color:var(--tx-ink-3);text-decoration:line-through;border-color:var(--tx-line)}
+.ccal__chip--usual{color:var(--tx-ink-2);border:1px dashed var(--tx-line-strong);background-color:transparent}
+.ccal__chip--free{color:var(--tx-ink-3);border:1px dashed var(--tx-line);background-color:transparent;font-weight:500}
+.ccal__more{font-size:10px;color:var(--tx-ink-3)}
+.ccal__key{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;padding:0;list-style:none;
+  font-size:11.5px;color:var(--tx-ink-3)}
+.ccal__key li{display:inline-flex;align-items:center;gap:6px}
+.ccal__sw{width:12px;height:12px;border-radius:3px;flex:0 0 auto}
+.ccal__sw--ok{background-color:var(--tx-ok-soft);box-shadow:inset 0 0 0 1px var(--tx-ok)}
+.ccal__sw--bad{background-color:var(--tx-danger-soft);box-shadow:inset 0 0 0 1px var(--tx-danger)}
+.ccal__sw--usual{border:1px dashed var(--tx-line-strong)}
+.ccal__sw--pack{height:3px;width:16px;border-radius:2px;background-color:var(--tx-accent)}
+/* The chosen day. */
+.ccal__panel{min-width:0;padding:14px var(--w-cardpad);border-left:1px solid var(--tx-line)}
+.ccal__kick{margin:0;font-family:var(--tx-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--tx-ink-3)}
+.ccal__ph{margin:2px 0 12px;font-family:var(--tx-brand);font-size:18px;font-weight:750;letter-spacing:-.01em;color:var(--tx-ink)}
+.ccal__s + .ccal__s{margin-top:14px;padding-top:14px;border-top:1px solid var(--tx-line)}
+.ccal__stag{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+.ccal__dl{margin:0;display:flex;flex-direction:column}
+.ccal__dl > div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--tx-line);
+  font-size:12.5px}
+.ccal__dl dt{color:var(--tx-ink-3)}
+.ccal__dl dd{margin:0;font-weight:600;color:var(--tx-ink);text-align:right;min-width:0;overflow-wrap:anywhere}
+.ccal__mono{font-family:var(--tx-mono);font-size:12px}
+.ccal__note{margin:10px 0 0;font-size:12px;line-height:1.45;color:var(--tx-ink-2)}
+.ccal__line{margin:10px 0 0;font-size:12.5px;line-height:1.45;color:var(--tx-ink-2)}
+.ccal__acts{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:12px}
+.ccal__acts .cfses__mark{display:flex}
+.ccal__acts .cfses__mark .btn{flex:1 1 0}
+.ccal__open{align-self:center;font-size:12px;font-weight:600;color:var(--tx-accent-text);text-decoration:none}
+.ccal__open:hover{text-decoration:underline;text-underline-offset:3px}
+.ccal__empty p{margin:0 0 12px;font-size:12.5px;line-height:1.45;color:var(--tx-ink-2)}
+@media (max-width:1150px){
+  .ccal{grid-template-columns:minmax(0,1fr)}
+  .ccal__panel{border-left:0;border-top:1px solid var(--tx-line)}
+}
+
+/* ══ CLIENT FILE · SESSIONS ON A PHONE, FROM THE MOBILE REFERENCE · 3 Dec 2026 ══
+   The kept % with three tinted tiles, the one-line story, Upcoming's two verbs
+   side by side, the window as three equal tabs, and History as a list of days
+   (`PhoneRow`) instead of the reflowed table. */
+.cfph,.cfsum__t--short{display:none}
+@media (max-width:900px){
+  /* ── how it is going ── */
+  .cfsum__figs{grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:stretch;gap:8px;padding:14px}
+  .cfsum__figs > .cfsum__f{padding:8px 6px;border:0;border-radius:var(--tx-r2);align-items:center;justify-content:center;
+    gap:1px;background-color:var(--tx-surface-2);text-align:center}
+  .cfsum__figs > .cfsum__f + .cfsum__f{border-left:0}
+  .cfsum__f dt{order:2;font-family:var(--tx-font);font-size:11px;font-weight:500;letter-spacing:0;text-transform:lowercase;
+    color:inherit;opacity:.85}
+  .cfsum__f .cfsum__s{display:none}
+  .cfsum__f .cfsum__v{font-size:19px;color:inherit}
+  .cfsum__f--done{background-color:var(--tx-ok-soft);color:var(--tx-ok)}
+  .cfsum__f--miss{background-color:var(--tx-danger-soft);color:var(--tx-danger)}
+  .cfsum__f--cancel{color:var(--tx-ink-2)}
+  .cfsum__figs > .cfsum__f--kept{align-items:flex-start;padding:0 8px 0 0;background:none;color:var(--tx-ink);text-align:left}
+  .cfsum__f--kept .cfsum__v{font-size:30px;line-height:1}
+  .cfsum__f--kept dt{color:var(--tx-ink-3);opacity:1;margin-top:4px}
+  .cfsum__band{padding:10px 14px}
+  .cfsum__ic,.cfsum__band .btn,.cfsum__t--long{display:none}
+  .cfsum__t--short{display:block;font-size:13px;color:var(--tx-ink-2)}
+  .cfsum__band--bad .cfsum__t--short b{color:var(--tx-danger)}
+  /* ── upcoming: two verbs, a thumb each ── */
+  .cfup__acts .btn{height:44px}
+  /* ── history: the window as three equal tabs ── */
+  .cfhist__win .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cfhist__win .seg__b{justify-content:center;height:32px}
+  /* ── history: a list of days, not the reflowed table ── */
+  .cfhist .cfses__t.cfses__t--hist{display:none}
+  .cfph{display:block;list-style:none;margin:0;padding:0}
+  .cfph__mh{display:flex;align-items:baseline;gap:8px;padding:10px 14px;font-size:12.5px;color:var(--tx-ink);
+    background-color:var(--tx-surface-2);border-bottom:1px solid var(--tx-line)}
+  .cfph__mh b{font-weight:700}
+  .cfph__rows{list-style:none;margin:0;padding:0}
+  .cfph__r{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;
+    column-gap:12px;row-gap:8px;padding:12px 14px;border-bottom:1px solid var(--tx-line)}
+  .cfph__r--open{box-shadow:inset 2px 0 0 var(--tx-warn)}
+  .cfph__d{display:flex;flex-direction:column;line-height:1.12;color:var(--tx-ink)}
+  .cfph__d b{font-family:var(--tx-brand);font-size:15px;font-weight:750}
+  .cfph__wd{margin-bottom:1px;font-family:var(--tx-mono);font-size:9.5px;font-weight:600;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--tx-ink-3)}
+  .cfph__b{min-width:0}
+  .cfph__nm{display:block;font-size:14px;font-weight:650;color:var(--tx-ink)}
+  .cfph__sub{display:block;margin-top:2px;font-size:12px;line-height:1.35;color:var(--tx-ink-3)}
+  .cfph__st{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+  .cfph__acts{grid-column:2 / -1;display:flex;justify-content:flex-end}
+  .cfph__more{display:block;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--tx-line);
+    background-color:var(--tx-surface);font:inherit;font-size:13px;font-weight:600;color:var(--tx-accent-text);
+    text-align:center;cursor:pointer}
+  .cfph__more:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+  .cfph__m:last-child > :last-child{border-bottom:0}
+  [data-theme="light"] .cfph__mh{background-color:#F6F7F5}
+}
+
+/* ══ CLIENT FILE · SESSIONS · CALENDAR ON A PHONE, FROM THE REFERENCE · 3 Dec 2026 ══
+   The month as a grid of numbers with a dot each (green done, red no-show, a dashed
+   ring for a usual day with nothing booked), the month's record centred under its
+   name, and the chosen day as a card under the grid. */
+.ccal__dots,.ccal__wds,.ccal__ns,.ccal__ks{display:none}
+@media (max-width:900px){
+  .ccal__main{padding:12px 12px 10px}
+  .ccal__bar{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;grid-template-areas:"p t n" "p s n";
+    align-items:center;row-gap:2px;margin-bottom:12px}
+  .ccal__nav{width:32px;height:32px;border:0;background:none}
+  .ccal__nav--prev{grid-area:p}
+  .ccal__nav--next{grid-area:n}
+  .ccal__mon{grid-area:t;margin:0;min-width:0;text-align:center;font-size:17px}
+  .ccal__sum{grid-area:s;margin:0;text-align:center;font-size:12px}
+  .ccal__grid,.ccal__row{gap:5px}
+  .ccal__wd{padding:0;text-align:center;letter-spacing:0;font-size:10.5px}
+  .ccal__wdl{display:none}
+  .ccal__wds{display:inline}
+  .ccal__d{min-height:0;aspect-ratio:1 / 1.02;padding:4px 2px 6px;align-items:center;justify-content:center;gap:5px}
+  .ccal__dt{justify-content:center}
+  .ccal__n{font-size:14px;font-weight:600}
+  .ccal__nl,.ccal__mk,.ccal__chips{display:none}
+  .ccal__ns{display:inline}
+  .ccal__dots{display:flex;gap:3px;min-height:8px}
+  .ccal__dot{width:8px;height:8px;border-radius:50%;background-color:var(--tx-ink-3)}
+  .ccal__dot--ok{background-color:var(--tx-ok)}
+  .ccal__dot--bad{background-color:var(--tx-danger)}
+  .ccal__dot--warn{background-color:var(--tx-warn)}
+  .ccal__dot--booked{background-color:var(--tx-info)}
+  .ccal__dot--off{background-color:transparent;box-shadow:inset 0 0 0 1.5px var(--tx-ink-3)}
+  .ccal__dot--ring{background-color:transparent;border:1.5px dashed var(--tx-ink-3)}
+  .ccal__dot--faint{opacity:.5}
+  .ccal__d--today{box-shadow:inset 0 0 0 1px var(--tx-accent-text)}
+  .ccal__key{gap:6px 14px;margin-top:12px;font-size:11.5px}
+  .ccal__kl{display:none}
+  .ccal__ks{display:inline}
+  .ccal__kpack ~ .ccal__kpack{display:none}
+  .ccal__sw--ok,.ccal__sw--bad{width:8px;height:8px;border-radius:50%;box-shadow:none}
+  .ccal__sw--ok{background-color:var(--tx-ok)}
+  .ccal__sw--bad{background-color:var(--tx-danger)}
+  .ccal__sw--usual{width:8px;height:8px;border-radius:50%;border:1.5px dashed var(--tx-ink-3)}
+  /* The chosen day: a card under the grid, its outcome tag on the date's line. */
+  .ccal__panel{position:relative;margin:0 12px 14px;padding:14px;border:1px solid var(--tx-line);border-top:1px solid var(--tx-line);
+    border-radius:var(--tx-r3);background-color:var(--tx-surface-2)}
+  .ccal__panel > .ccal__s:first-of-type .ccal__stag{position:absolute;top:14px;right:14px;margin:0}
+  .ccal__dl > div{padding:8px 0}
+  [data-theme="light"] .ccal__panel{background-color:#F6F7F5}
 }

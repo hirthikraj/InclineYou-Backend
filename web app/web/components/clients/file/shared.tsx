@@ -33,6 +33,10 @@ export type Tab =
 
 export const TABS: { key: Tab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
+  /* What happens, then what it did (2 Dec 2026, the header revamp): Sessions and Plan come before Progress and
+     Assessments, the order a trainer works the file in. */
+  { key: 'sessions', label: 'Sessions' },
+  { key: 'program', label: 'Plan' },
   /* NO CALENDAR TAB SINCE 6 NOV 2026. It was the Sessions tab's rows drawn as a
      month grid, so "where are their sessions" had two answers one tab apart.
      It is now the *Month* view of Sessions (`?view=month`), and `/calendar`
@@ -57,8 +61,6 @@ export const TABS: { key: Tab; label: string }[] = [
      the `notes` key two rows down stays `notes`: an internal name is not worth
      a rename, and *check-in* is still exactly what the rows are. */
   { key: 'assessments', label: 'Assessments' },
-  { key: 'sessions', label: 'Sessions' },
-  { key: 'program', label: 'Plan' },
   { key: 'payments', label: 'Payments' },
   /* WAS `notes` / `/notes` UNTIL 30 SEP 2026. The tab grew a contact form on
      14 Sep 2026 and took the name of the thing it now is, and the key finally

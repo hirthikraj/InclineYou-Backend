@@ -473,9 +473,17 @@ export async function getClientFilePayload(
       const [y, m] = month.split('-').map(Number);
       const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
       // A day of slack each side: the grid shows the edges of the weeks around the month.
-      const from = dayIso(Date.parse(`${month}-01T00:00:00+05:30`) - 7 * DAY_MS);
-      const to = dayIso(Date.parse(`${next}-01T00:00:00+05:30`) + 7 * DAY_MS);
-      return { ...out, sessions: await clientSessions(clientId, from, to) };
+      const monthFrom = Date.parse(`${month}-01T00:00:00+05:30`) - 7 * DAY_MS;
+      const monthTo = Date.parse(`${next}-01T00:00:00+05:30`) + 7 * DAY_MS;
+      /* 3 Dec 2026: the calendar is History drawn another way, under the same summary and Upcoming cards as
+         the list — so it also reads the list's default window (90 days back to four weeks ahead), as ONE range
+         spanning both. A month far back costs a longer read; L4's 400-day cap still holds for any month a
+         trainer reaches by the arrows within a year. */
+      const from = dayIso(Math.min(monthFrom, now - 61 * DAY_MS));
+      const to = dayIso(Math.max(monthTo, now + 29 * DAY_MS));
+      // Pack markers (term band, due, ends) come from every pack, not the header's live ones.
+      const [sessions, history] = await Promise.all([clientSessions(clientId, from, to), clientPackages(clientId)]);
+      return { ...out, sessions, history };
     }
     case 'sessions': {
       const span = options.range === '30d' ? 30 : options.range === '90d' ? 90 : 400;

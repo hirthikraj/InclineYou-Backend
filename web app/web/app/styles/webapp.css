@@ -134,6 +134,8 @@
 
   --tx-ok:#3DDC84;        --tx-ok-soft:rgba(61,220,132,.13);
   --tx-warn:#FFB020;      --tx-warn-soft:rgba(255,176,32,.13);
+  /* A pinned note (2 Dec 2026). Dark keeps the warn wash it always had. */
+  --tx-note-soft:rgba(255,176,32,.13); --tx-note-line:rgba(255,176,32,.30);
   --tx-danger:#FF5A5A;    --tx-danger-soft:rgba(255,90,90,.13);
   --tx-info:#6FB6FF;      --tx-info-soft:rgba(111,182,255,.13);
   --tx-danger-fill:#D93036; --tx-danger-fill-ink:#FFFFFF;
@@ -290,6 +292,9 @@
 
   --tx-ok:#0E7034;        --tx-ok-soft:#E4F4EA;
   --tx-warn:#8F5100;      --tx-warn-soft:#FBEEDC;
+  /* A pinned note (2 Dec 2026): a pale yellow pad with a soft yellow edge, the reference's. Yellower than
+     the warn wash on purpose — a note is something to read, not a problem. Ink on it is 16:1. */
+  --tx-note-soft:#FDF8E1;  --tx-note-line:#EEE0A6;
   --tx-danger:#C0281E;    --tx-danger-soft:#FBE7E5;
   --tx-info:#1B5FA8;      --tx-info-soft:#E5EFF9;
   --tx-danger-fill:#C0281E; --tx-danger-fill-ink:#FFFFFF;
