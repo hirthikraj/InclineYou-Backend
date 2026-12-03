@@ -28,7 +28,7 @@ export interface SetHistoryItem {
 }
 
 export interface SetHistory {
-  exercises: Record<string, { name: string; equipment: string | null; custom: boolean }>;
+  exercises: Record<string, { name: string; equipment: string | null; custom: boolean; bodyPart?: string | null }>;
   items: SetHistoryItem[];
 }
 
@@ -102,7 +102,7 @@ export function toLogInput(clientId: string, history: SetHistory): {
     };
   });
   const exercises: LogExercise[] = Object.entries(history.exercises).map(([id, e]) => ({
-    id, name: e.name, equipment: e.equipment, isCustom: e.custom,
+    id, name: e.name, equipment: e.equipment, isCustom: e.custom, bodyPart: e.bodyPart ?? null,
     logType: weighted.has(id) ? 'weight_reps' : 'reps',
   }));
   // Newest first, the order the old reader handed buildProgress.

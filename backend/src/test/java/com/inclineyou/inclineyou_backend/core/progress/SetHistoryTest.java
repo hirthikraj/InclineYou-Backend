@@ -68,8 +68,8 @@ class SetHistoryTest {
 
     private UUID exercise(String name) {
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO exercise (id, name, origin, log_type, source_id) VALUES (:id::uuid, :n, 'inclineyou', 'weight_reps', :src)",
-                Map.of("id", id.toString(), "n", name, "src", "test-" + id));
+        jdbc.update("INSERT INTO exercise (id, name, origin, log_type, source_id, body_part) VALUES (:id::uuid, :n, 'inclineyou', 'weight_reps', :src, :bp)",
+                Map.of("id", id.toString(), "n", name, "src", "test-" + id, "bp", name.contains("squat") ? "upper legs" : "chest"));
         return id;
     }
 
@@ -103,6 +103,7 @@ class SetHistoryTest {
         assertNull(h.nextCursor());
         assertEquals(2, h.exercises().size());
         assertEquals("Bench press", h.exercises().get(bench.toString()).name());
+        assertEquals("upper legs", h.exercises().get(squat.toString()).bodyPart(), "the body part rides with the name");
         assertEquals(3, h.sessions().size());
         for (int i = 1; i < h.items().size(); i++) {
             assertTrue(h.items().get(i - 1).doneAt() > 0);

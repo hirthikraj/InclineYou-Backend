@@ -31233,3 +31233,254 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
   .cfhist__tl{padding:8px 14px 14px}
 }
 @media (prefers-reduced-motion:reduce){.cfgoal__fill{transition:none}}
+
+/* ══ CLIENT FILE · PROGRESS, FROM THE REFERENCE · 3 Dec 2026 ═════════════════
+   The summary across the top (a sentence, three movers, four counts, the goal's
+   pointer), weekly volume beside one exercise, then every exercise as a table
+   with the lifts that have sat still named over it (`ProgressTab`). Same card
+   grammar as the Plan tab: bare cards, mono kickers, canvas-grey foot strips. */
+.cfpg{display:flex;flex-direction:column;gap:12px;
+  --cfpg-bar:color-mix(in srgb,var(--tx-ink-3) 34%,var(--tx-surface));
+  --cfpg-up:var(--tx-accent-text)}
+[data-theme="dark"] .cfpg{--cfpg-bar:color-mix(in srgb,var(--tx-ink-3) 40%,var(--tx-surface-2))}
+.cfpg__tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.cfpg__span{font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfpg__gap{flex:1 1 auto}
+.cfpg__lk{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;font-size:12.5px;font-weight:650;color:var(--tx-ink);
+  text-decoration:none;border-radius:var(--tx-r1)}
+.cfpg__lk:hover{color:var(--tx-accent-text);text-decoration:underline;text-underline-offset:3px}
+.cfpg__lk:focus-visible{outline:2px solid var(--tx-accent);outline-offset:2px}
+
+/* ── the summary ── */
+.cfpg__sum{overflow:hidden}
+.cfpg__sumg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,2fr)}
+.cfpg__lead{padding:15px var(--w-cardpad) 16px;min-width:0}
+.cfpg__k{margin:0;font-family:var(--tx-mono);font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--tx-ink-3)}
+.cfpg__t{margin:6px 0 0;font-family:var(--tx-brand);font-weight:800;font-size:19px;line-height:1.3;letter-spacing:-.02em;color:var(--tx-ink);
+  text-wrap:balance;max-inline-size:34ch}
+.cfpg__chips{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.cfpg__chip{display:inline-flex;align-items:baseline;gap:5px;padding:3px 9px;border-radius:var(--tx-rfull);background-color:var(--tx-accent-soft);
+  box-shadow:inset 0 0 0 1px var(--tx-accent-line);font-size:11.5px;font-weight:550;color:var(--tx-ink-2);white-space:nowrap}
+.cfpg__chip b{font-weight:700;color:var(--cfpg-up);font-variant-numeric:tabular-nums}
+.cfpg__figs{margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.cfpg__fig{display:flex;flex-direction:column;gap:3px;min-width:0;padding:15px 14px 16px;border-left:1px solid var(--tx-line)}
+.cfpg__fig dt{font-size:12px;font-weight:500;color:var(--tx-ink-3)}
+.cfpg__fig dd{margin:0}
+.cfpg__v{font-family:var(--tx-brand);font-weight:800;font-size:var(--tx-fig-sm);line-height:1.1;letter-spacing:-.03em;color:var(--tx-ink);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.cfpg__fig--acc .cfpg__v{color:var(--cfpg-up)}
+.cfpg__u{font-family:var(--tx-font);font-size:13px;font-weight:600;letter-spacing:0;color:var(--tx-ink-3)}
+.cfpg__s{font-size:12px;line-height:1.35;color:var(--tx-ink-3)}
+.cfpg__goal{display:flex;align-items:center;gap:10px;padding:10px var(--w-cardpad);border-top:1px solid var(--tx-line);
+  background-color:var(--tx-canvas);color:var(--tx-ink-3)}
+.cfpg__goal > svg{flex:0 0 auto}
+.cfpg__goalm,.cfpg__all-b,.cfpg .cfx-s{display:none}
+.cfpg__goal p{flex:1 1 auto;min-width:0;margin:0;font-size:12.5px;line-height:1.45;color:var(--tx-ink-2);text-wrap:pretty}
+.cfpg__goal b{font-weight:650;color:var(--tx-ink)}
+
+/* ── volume beside one exercise ── */
+.cfpg__row{display:grid;gap:12px;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:stretch}
+.cfpg__row > .card{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.cfpg__hd{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;padding:14px var(--w-cardpad) 0}
+.cfpg__h{margin:0;font-size:14px;font-weight:700;letter-spacing:-.005em;color:var(--tx-ink)}
+.cfpg__h--lg{font-family:var(--tx-brand);font-weight:800;font-size:17px;letter-spacing:-.02em}
+.cfpg__aside{font-size:11.5px;color:var(--tx-ink-3)}
+
+.cfpg__plot{padding:26px calc(var(--w-cardpad) + 54px) 0 var(--w-cardpad)}
+.cfpg__area{position:relative;block-size:150px;border-bottom:1px solid var(--tx-line-2, var(--tx-line))}
+.cfpg__bars{list-style:none;margin:0;padding:0;position:absolute;inset:0;display:grid;gap:10px;align-items:end}
+.cfpg__plot--many .cfpg__bars{gap:3px}
+.cfpg__wk{position:relative;block-size:100%;display:flex;align-items:flex-end;min-width:0}
+.cfpg__bar{position:relative;display:block;inline-size:100%;border-radius:3px 3px 0 0;background-color:var(--cfpg-bar);
+  transition:block-size .5s cubic-bezier(.16,1,.3,1)}
+.cfpg__wk:hover .cfpg__bar{background-color:color-mix(in srgb,var(--cfpg-bar) 70%,var(--tx-ink-3))}
+.cfpg__wk--now .cfpg__bar,.cfpg__wk--now:hover .cfpg__bar{min-block-size:3px;background-color:transparent;
+  background-image:repeating-linear-gradient(135deg,var(--tx-accent-line) 0 2px,transparent 2px 7px);
+  box-shadow:inset 0 0 0 1px var(--tx-accent-line);background-color:var(--tx-accent-soft)}
+.cfpg__val{position:absolute;inset-inline:-12px;bottom:calc(100% + 4px);text-align:center;font-size:10.5px;line-height:1;color:var(--tx-ink-2);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.cfpg__wk--now .cfpg__val{font-weight:700;color:var(--tx-ink);inset-inline:-40px}
+.cfpg__avg{position:absolute;inset-inline:0;z-index:1;border-top:1px dashed var(--tx-ink-off);pointer-events:none}
+.cfpg__avg > span{position:absolute;inset-inline-start:calc(100% + 6px);top:-7px;font-size:10.5px;line-height:1.2;color:var(--tx-ink-3);
+  white-space:nowrap;font-variant-numeric:tabular-nums}
+.cfpg__wls{list-style:none;margin:0;padding:6px 0 0;display:grid;gap:10px}
+.cfpg__plot--many .cfpg__wls{gap:3px}
+.cfpg__wl{font-size:10.5px;line-height:1.2;text-align:center;color:var(--tx-ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cfpg__wl--now{font-weight:700;color:var(--tx-ink);overflow:visible}
+.cfpg__cap{margin:0;padding:12px var(--w-cardpad) 15px;font-size:12.5px;line-height:1.45;color:var(--tx-ink-2);text-wrap:pretty}
+
+.cfpg__pick{min-width:0;flex:0 1 260px}
+.cfpg__pick .ctl{inline-size:100%;block-size:32px;font-size:12.5px;padding-block:0;padding-inline-end:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfpg__oneb{padding:14px var(--w-cardpad) 4px;display:flex;flex-direction:column;gap:0}
+.cfpg__on{margin:0;font-family:var(--tx-brand);font-weight:800;font-size:18px;line-height:1.25;letter-spacing:-.02em;color:var(--tx-ink)}
+.cfpg__om{margin:3px 0 0;font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfpg__ftl{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--tx-line)}
+.cfpg__ftl > div{display:flex;flex-direction:column;gap:2px}
+.cfpg__fl{font-size:11.5px;color:var(--tx-ink-3)}
+.cfpg__fv{font-family:var(--tx-brand);font-weight:800;font-size:17px;letter-spacing:-.02em;color:var(--tx-ink-2);font-variant-numeric:tabular-nums}
+.cfpg__fv--now{font-size:20px;color:var(--tx-ink)}
+.cfpg__arr{font-size:16px;color:var(--tx-ink-3);padding-bottom:3px}
+.cfpg__ftl > .cfpg__chg{margin-inline-start:auto;margin-bottom:4px}
+.cfpg__say{margin:14px 0 0;padding:9px 12px;border-radius:var(--tx-r2);font-size:12.5px;line-height:1.45;color:var(--tx-ink-2);text-wrap:pretty}
+.cfpg__say--up{background-color:var(--tx-accent-soft);box-shadow:inset 0 0 0 1px var(--tx-accent-line);color:var(--tx-ink)}
+.cfpg__say--flat{background-color:var(--tx-canvas);box-shadow:inset 0 0 0 1px var(--tx-line)}
+.cfpg__onel{margin-top:auto;padding:14px var(--w-cardpad) 15px}
+.cfpg__none{padding-bottom:16px;font-size:12.5px;color:var(--tx-ink-3)}
+
+/* ── the change, one chip everywhere ── */
+.cfpg__chg{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:var(--tx-rfull);background-color:var(--tx-surface-2);
+  font-size:11px;font-weight:650;line-height:1.5;color:var(--tx-ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cfpg__chg--off{background:none;color:var(--tx-ink-off)}
+.cfpg__chg--up{background-color:var(--tx-accent-soft);box-shadow:inset 0 0 0 1px var(--tx-accent-line);color:var(--cfpg-up)}
+
+/* ── every exercise ── */
+.cfpg__all{overflow:hidden}
+.cfpg__hd--all{padding-bottom:12px}
+.cfpg__sort{display:flex;align-items:center;gap:8px}
+.cfpg__sl{font-size:11.5px;color:var(--tx-ink-3)}
+.cfpg__still{display:flex;align-items:center;gap:12px;margin:0 var(--w-cardpad) 12px;padding:9px 12px;border-radius:var(--tx-r2);
+  background-color:var(--tx-warn-soft)}
+.cfpg__still p{flex:1 1 auto;min-width:0;margin:0;font-size:12.5px;line-height:1.45;color:var(--tx-ink-2);text-wrap:pretty}
+.cfpg__still b{font-weight:700;color:var(--tx-ink)}
+.cfpg__tb{inline-size:100%;border-collapse:collapse;font-size:12.5px}
+.cfpg__tb thead th{padding:8px 10px;border-top:1px solid var(--tx-line);border-bottom:1px solid var(--tx-line);background-color:var(--tx-canvas);
+  font-family:var(--tx-mono);font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;text-align:left;color:var(--tx-ink-3);
+  white-space:nowrap}
+.cfpg__tb th:first-child,.cfpg__tb td:first-child{padding-inline-start:var(--w-cardpad)}
+.cfpg__tb th:last-child,.cfpg__tb td:last-child{padding-inline-end:calc(var(--w-cardpad) - 6px)}
+.cfpg__tb tbody th,.cfpg__tb tbody td{padding:9px 10px;border-bottom:1px solid var(--tx-line);text-align:left;vertical-align:middle;font-weight:400}
+.cfpg__tb tbody tr:last-child > *{border-bottom:0}
+.cfpg__tb tbody tr:hover > *{background-color:color-mix(in srgb,var(--tx-surface-2) 55%,transparent)}
+.cfpg__tb tbody tr.cfpg__row--on > *{background-color:var(--tx-accent-soft)}
+.cfpg__ex{min-width:0}
+.cfpg__nm{display:block;padding:0;border:0;background:none;font:inherit;font-weight:650;color:var(--tx-ink);text-align:left;cursor:default}
+button.cfpg__nm{cursor:pointer;border-radius:var(--tx-r1)}
+button.cfpg__nm:hover{text-decoration:underline;text-underline-offset:3px}
+button.cfpg__nm:focus-visible{outline:2px solid var(--tx-accent);outline-offset:2px}
+.cfpg__sub{display:block;margin-top:1px;font-size:11.5px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.cfpg__top{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--tx-ink-3)}
+.cfpg__top b{font-weight:700;color:var(--tx-ink)}
+.cfpg__n{text-align:right !important;font-variant-numeric:tabular-nums;inline-size:56px}
+.cfpg__vh,.cfpg__vc{inline-size:22%}
+.cfpg__vk{display:block;font-size:11.5px;color:var(--tx-ink-2);font-variant-numeric:tabular-nums}
+.cfpg__vb{display:block;margin-top:4px;block-size:4px;border-radius:var(--tx-rfull);background-color:var(--tx-surface-3);overflow:hidden;max-inline-size:220px}
+.cfpg__vb > span{display:block;block-size:100%;border-radius:inherit;background-color:var(--tx-ink-3)}
+.cfpg__go,.cfpg__goh{inline-size:34px;text-align:right !important}
+.cfpg__go a{display:inline-grid;place-items:center;inline-size:28px;block-size:28px;border-radius:var(--tx-r1);color:var(--tx-ink-3)}
+.cfpg__go a:hover{background-color:var(--tx-surface-2);color:var(--tx-ink)}
+.cfpg__go a:focus-visible{outline:2px solid var(--tx-accent);outline-offset:1px}
+
+@media (max-width:1240px){
+  .cfpg__sumg{grid-template-columns:minmax(0,1fr)}
+  .cfpg__figs{border-top:1px solid var(--tx-line)}
+  .cfpg__fig:first-child{border-left:0}
+}
+@media (max-width:1100px){
+  .cfpg__row{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+  .cfpg__tb .cfpg__n,.cfpg__tb .cfpg__vh,.cfpg__tb .cfpg__vc{display:none}
+}
+
+/* ── the phone ── */
+@media (max-width:620px){
+  .cfpg .cfx-l{display:none}
+  .cfpg__tools > .seg{flex:1 1 100%}
+  .cfpg .cfx-s{display:inline}
+  .cfpg .cfpg__more{display:none !important}
+  .cfpg__all-b{display:block;inline-size:100%;padding:12px var(--w-cardpad);border:0;border-top:1px solid var(--tx-line);
+    background-color:var(--tx-canvas);font:inherit;font-size:13px;font-weight:650;color:var(--tx-ink);cursor:pointer}
+  .cfpg__all-b:focus-visible{outline:2px solid var(--tx-accent);outline-offset:-2px}
+  /* One track, equal thirds, the choice lifted out of it: separate pills sized to their words read as three
+     different weights, and a tapped pill kept its hover fill (touch leaves :hover on) so two looked chosen. */
+  .cfpg__tools > .seg,.cfpg__sort .seg{flex-wrap:nowrap;gap:2px;padding:3px;border-radius:var(--tx-r2);
+    background-color:var(--tx-surface-2);box-shadow:inset 0 0 0 1px var(--tx-line)}
+  .cfpg__tools > .seg .seg__b,.cfpg__sort .seg .seg__b{flex:1 1 0;min-width:0;justify-content:center;block-size:34px;padding-inline:6px;
+    border:0;border-radius:calc(var(--tx-r2) - 2px);background:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cfpg__tools > .seg .seg__b:hover,.cfpg__sort .seg .seg__b:hover{background:transparent}
+  .cfpg__tools > .seg .seg__b[aria-checked="true"],.cfpg__sort .seg .seg__b[aria-checked="true"]{
+    background-color:var(--tx-surface);color:var(--tx-ink);box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px var(--tx-line)}
+  .cfpg__sl{display:none}
+  [data-theme="dark"] .cfpg__tools > .seg .seg__b[aria-checked="true"],[data-theme="dark"] .cfpg__sort .seg .seg__b[aria-checked="true"]{
+    background-color:var(--tx-surface-3);box-shadow:0 0 0 1px var(--tx-line-strong)}
+  .cfpg__plot{padding-inline-end:calc(var(--w-cardpad) + 56px)}
+  .cfpg__gap{display:none}
+  .cfpg__lead{padding-bottom:14px}
+  .cfpg__t{font-size:16.5px;line-height:1.32}
+  .cfpg__chips{margin-top:10px}
+  .cfpg__figs{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cfpg__fig{padding:11px 8px 12px 12px;gap:2px}
+  .cfpg__fig dt{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cfpg__v{font-size:20px}
+  .cfpg__s{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cfpg__goal{display:none}
+  .cfpg__goalm{display:flex;align-items:center;gap:9px;padding:11px var(--w-cardpad);border-top:1px solid var(--tx-line);
+    background-color:var(--tx-canvas);color:var(--tx-ink-3);text-decoration:none;min-block-size:44px}
+  .cfpg__goalm:focus-visible{outline:2px solid var(--tx-accent);outline-offset:-2px}
+  .cfpg__goalm > svg{flex:0 0 auto}
+  .cfpg__goalt{flex:1 1 auto;min-width:0;font-size:12.5px;font-weight:600;color:var(--tx-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cfpg__goalk{font-family:var(--tx-mono);font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-ink-3);
+    margin-inline-end:4px}
+  .cfpg__hd{padding-top:13px}
+  .cfpg__aside{font-size:11px}
+  .cfpg__plot{padding-top:22px}
+  .cfpg__area{block-size:130px}
+  .cfpg__bars,.cfpg__wls{gap:5px}
+  .cfpg__val{font-size:9.5px}
+  .cfpg__wk--now .cfpg__val{inset-inline:-6px}
+  .cfpg__cap{padding-top:10px;font-size:12px}
+  .cfpg__oneb{padding-top:12px}
+  .cfpg__on{font-size:16.5px}
+  .cfpg__ftl{margin-top:11px;padding-top:10px}
+  .cfpg__say{margin-top:11px}
+  .cfpg__onel{padding-block:12px 13px;min-block-size:44px}
+  .cfpg__go a{inline-size:36px;block-size:36px}
+  .cfpg__pick{flex-basis:100%}
+  .cfpg__pick{flex:1 1 100%}
+  .cfpg__hd--all{flex-direction:column;align-items:stretch}
+  .cfpg__sort .seg{flex:1 1 auto}
+  .cfpg__sort{inline-size:100%}
+  .cfpg__still{flex-direction:column;align-items:flex-start;gap:6px}
+  .cfpg__tb thead{display:none}
+  .cfpg__tb tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:8px;row-gap:4px;
+    padding:10px calc(var(--w-cardpad) - 6px) 10px var(--w-cardpad);border-bottom:1px solid var(--tx-line)}
+  .cfpg__tb tbody tr:last-child{border-bottom:0}
+  .cfpg__tb tbody tr > *,.cfpg__tb tbody tr:hover > *,.cfpg__tb tbody tr.cfpg__row--on > *{background:none}
+  .cfpg__tb tbody tr.cfpg__row--on{background-color:var(--tx-accent-soft)}
+  .cfpg__tb tbody th,.cfpg__tb tbody td{padding:0 !important;border:0}
+  .cfpg__ex{grid-column:1 / 3}
+  .cfpg__go{grid-column:3;grid-row:1 / 3}
+  .cfpg__top{grid-column:1;grid-row:2}
+  .cfpg__cc{grid-column:2;grid-row:2;justify-self:end}
+}
+@media (prefers-reduced-motion:reduce){
+  .cfpg__bar{transition:none}
+}
+
+/* ══ THE PHONE SCREEN DOES NOT MOVE SIDEWAYS · 3 Dec 2026 ═════════════════════
+   Reported from Chrome's phone view: the whole screen could be dragged left and right.
+   `.body` is the app's one scroller and set only `overflow-y:auto`, and a box that
+   scrolls on one axis computes `auto` on the other — so anything a pixel too wide
+   anywhere in a screen (a long name, a chart label) made the page itself pannable.
+   On a phone the screen is the width of the screen, always: the sideways axis of the
+   scroller and of the document is cut off here rather than element by element. What
+   is MEANT to scroll sideways (the tab strip, a wide table's `.tblwrap`) has its own
+   `overflow-x:auto` and is untouched, and `overscroll-behavior-x` stops a swipe at
+   the end of the tab strip from handing its leftover to the page. */
+@media (max-width:900px){
+  html,body{overflow-x:clip}
+  .body{overflow-x:hidden}
+  .ph__tabs,.tblwrap{overscroll-behavior-x:contain}
+}
+
+/* THE REPORT IS ON THE PHONE TOO (3 Dec 2026, from the reference). `.cfprog__rep` was hidden ≤900px because the
+   header carried a Report button; the phone header now keeps it behind ⋮, and the Progress tab is where a trainer
+   is when they think of sending one. On a phone it sits at the end of the date line, under the full-width ranges. */
+@media (max-width:900px){
+  .cfpg .cfprog__rep{display:inline-flex}
+}
+@media (max-width:620px){
+  .cfpg__tools{column-gap:8px;row-gap:10px}
+  .cfpg__span{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cfpg .cfprog__rep{flex:0 0 auto;min-block-size:36px}
+}

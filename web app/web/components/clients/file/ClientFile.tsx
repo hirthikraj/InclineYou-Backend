@@ -300,7 +300,7 @@ export function ClientFile({
             </div>
           )}
           {tab === 'progress' && (
-            <ProgressTab clientId={client.id} progress={progress} failed={progressFailed} consented={hasConsent(client.membershipStatus)} />
+            <ProgressTab clientId={client.id} client={client} progress={progress} failed={progressFailed} consented={hasConsent(client.membershipStatus)} />
           )}
           {tab === 'assessments' && (
             <ChecksTab

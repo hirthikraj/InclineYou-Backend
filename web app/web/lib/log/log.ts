@@ -105,6 +105,8 @@ export interface LogExercise {
   equipment?: string | null;
   /** A movement the trainer invented. The one they will hunt for hardest. */
   isCustom?: boolean;
+  /** The library's `body_part` (set-history's `bodyPart`, 3 Dec 2026), or null. Progress groups by it. */
+  bodyPart?: string | null;
 }
 
 /**
@@ -1590,6 +1592,9 @@ export interface ProgressView {
    */
   movements: ProgressMovement[];
   bodyweight: { value: string; delta: string | null } | null;
+  /** The first and the last day with a set in the range, `YYYY-MM-DD`; null when there is none. */
+  firstOn: string | null;
+  lastOn: string | null;
 }
 
 /**
@@ -1629,6 +1634,22 @@ export interface ProgressMovement {
    * same 6.
    */
   lastOn: string;
+  /** The library's body part, and the region Progress says it in — null for cardio or a custom movement with none. */
+  bodyPart: string | null;
+  region: BodyRegion | null;
+}
+
+/** Where a movement works, in the three words a trainer says it with. */
+export type BodyRegion = 'lower' | 'core' | 'upper';
+
+const REGION_OF: Record<string, BodyRegion> = {
+  'upper legs': 'lower', 'lower legs': 'lower',
+  waist: 'core',
+  back: 'upper', chest: 'upper', shoulders: 'upper', 'upper arms': 'upper', 'lower arms': 'upper', neck: 'upper',
+};
+
+export function regionOf(bodyPart: string | null | undefined): BodyRegion | null {
+  return (bodyPart && REGION_OF[bodyPart]) || null;
 }
 
 function mondayOf(iso: string): string {
@@ -1766,6 +1787,8 @@ export function buildProgress(
       records: own,
       volumeKg: here.reduce((sum, s) => sum + s.volumeKg, 0),
       lastOn: here[here.length - 1].date,
+      bodyPart: input.exercises.find((e) => e.id === exerciseId)?.bodyPart ?? null,
+      region: regionOf(input.exercises.find((e) => e.id === exerciseId)?.bodyPart),
     });
   }
 
@@ -1820,6 +1843,8 @@ export function buildProgress(
       })()
     : null;
 
+  const setDays = [...new Set(sets.map((x) => dateOf.get(x.workoutSessionId) ?? ''))].filter(Boolean).sort();
+
   return {
     clientId,
     clientName,
@@ -1835,6 +1860,8 @@ export function buildProgress(
     focus,
     choices,
     movements,
+    firstOn: setDays[0] ?? null,
+    lastOn: setDays[setDays.length - 1] ?? null,
     bodyweight: bodyweight
       ? {
           value: trim1(bodyweight.value),

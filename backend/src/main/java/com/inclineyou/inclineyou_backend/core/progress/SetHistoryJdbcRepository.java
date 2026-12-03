@@ -90,11 +90,12 @@ public class SetHistoryJdbcRepository {
         var out = new LinkedHashMap<String, Exercise>();
         if (ids.isEmpty()) return out;
         jdbc.query("""
-                SELECT id::text AS id, name, equipment, origin <> 'inclineyou' AS custom
+                SELECT id::text AS id, name, equipment, origin <> 'inclineyou' AS custom, body_part
                 FROM exercise WHERE id = ANY(CAST(:ids AS uuid[])) ORDER BY name
                 """, Map.of("ids", ids.toArray(String[]::new)), rs -> {
             out.put(rs.getString("id"),
-                    new Exercise(rs.getString("name"), rs.getString("equipment"), rs.getBoolean("custom")));
+                    new Exercise(rs.getString("name"), rs.getString("equipment"), rs.getBoolean("custom"),
+                            rs.getString("body_part")));
         });
         return out;
     }
