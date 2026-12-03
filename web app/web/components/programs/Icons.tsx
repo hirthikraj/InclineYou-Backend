@@ -120,3 +120,5 @@ export const WarnIcon = ({ size = 13 }: P) => (
     <path d="M12 17h.01" />
   </Glyph>
 );
+
+export const PencilIcon = ({ size = 16 }: P) => <Glyph size={size} d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />;

@@ -70,6 +70,10 @@ import { Modal, ModalHost } from '@/web-components/ui/Modal';
 import { ChangePanel, ChangeSide, type ChangeState } from './ChangePanel';
 import { OriginPanel } from './OriginPanel';
 import { PlanRail, firstName, weekOf } from './PlanRail';
+import { PlanRead } from './PlanRead';
+import { CalendarIcon, DumbbellIcon, ListIcon } from '@/components/clients/file/shared';
+import { CheckIcon } from '@/components/programs/Icons';
+import { Tag } from '@/web-components/ui/Tag';
 
 /**
  * `/clients/:id/program/:pid` — ONE CLIENT'S OWN COPY OF A PLAN, EDITABLE.
@@ -1051,7 +1055,7 @@ export function ClientPlan({
             and one client, and nothing to switch between. Without the second
             class the phone header drew an EMPTY left half with a lone lime
             *Done* floating in it and the plan's name nowhere on the screen. */}
-        <div className="ph ph--builder ph--plan">
+        <div className={`ph ph--builder ph--plan${editing ? '' : ' ph--read'}`}>
           <div className="ph__row pg__ph">
             <div className="pg__phm">
               {/* FIRST CHILD OF `.pg__phm`, WHICH IS WHERE BOTH PROGRAM SCREENS
@@ -1071,8 +1075,23 @@ export function ClientPlan({
                   `display:contents` into a named-area grid where an unplaced
                   child would push the whole header down a row. */}
               <Crumbs className="pg__crumbs" items={crumbs} />
-              <h1 className="ph__t">{program.name}</h1>
+              <h1 className="ph__t">
+                {program.name}
+                {program.status === 'active' && (
+                  <Tag tone="acc" className="cplan__live">
+                    Live
+                  </Tag>
+                )}
+              </h1>
               <p className="ph__sub">
+                {/* THE CLIENT FIRST ON A DESK (the reference, 3 Dec 2026): their full name, and the way to their
+                    file. The phone keeps *for Divya* at the end — its header line is measured to the pixel. */}
+                <Link className="cplan__whon" href={`/clients/${client.id}/program`}>
+                  {client.name}
+                </Link>
+                <span className="pg__sep cplan__whon" aria-hidden="true">
+                  ·
+                </span>
                 <span className="pg__shape">
                   {/* THIS PERSON'S SHAPE, which is not the blueprint's. A copy
                       that runs nine weeks for one client while the blueprint
@@ -1122,38 +1141,6 @@ export function ClientPlan({
                   navigation away from a screen that now holds unsaved work, and
                   a link that can silently discard an edit does not belong beside
                   the edit. The header menu keeps it at every width. */}
-              {!editing && (
-                <>
-                  {/* THE ONE FACT THIS SCREEN HAS THAT NO OTHER SCREEN DOES, and
-                      it is a control rather than a tag because the interesting
-                      half is always the next question: *what is different?* */}
-                  {/* ONLY WHEN THERE IS A TEMPLATE TO COMPARE WITH (25 Nov 2026). With the blueprint deleted
-                      it still said *Matches the plan* — a claim about a comparison that cannot be made — and
-                      opened a panel saying so. The rail already says the source is gone. */}
-                  {origin && (
-                  <Button
-                    variant="secondary"
-                    className="pg__act--desk"
-                    onClick={() => openPanel({ kind: 'origin' })}
-                  >
-                    {diff && diff.total > 0
-                      ? `Tuned · ${diff.total} ${diff.total === 1 ? 'change' : 'changes'}`
-                      : moved
-                        ? 'The plan has moved'
-                        : 'Matches the plan'}
-                  </Button>
-                  )}
-                  {origin && (
-                    <Button
-                      variant="secondary"
-                      className="pg__act--desk"
-                      href={`/programs/${origin.id}`}
-                    >
-                      Open {origin.name}
-                    </Button>
-                  )}
-                </>
-              )}
 
               {/* NO *Your changes* BUTTON WHILE EDITING, and its absence is the
                   point. `.pg__act--desk` is a desk-only control, and on a desk
@@ -1203,12 +1190,15 @@ export function ClientPlan({
                   <div className="pg__hdscrim" role="presentation" onClick={() => setMenu(false)} />
                 )}
                 {menu && (
-                  <div className="menu" role="menu">
-                    {/* THE MODE VERB IS THE MENU'S FIRST ROW AND IS DRAWN AT
-                        EVERY WIDTH — no `--phone`. The header button beside it
-                        is desk-only, so on a phone this is the only door into
-                        editing, and a row that vanished at 901px would be a
-                        capability the two widths disagree about. */}
+                  <div className="menu cplan__menu" role="menu" aria-label="Plan actions">
+                    {/* REWORKED 3 Dec 2026. *Edit plan* is no longer a row while reading — the header button (desk)
+                        and the pinned bar (phone) are always on screen, and the menu repeated it above a lone
+                        link. It now carries what the screen does NOT: the template this copy came from, and the
+                        rest of this client's file. While editing it is the mode's own verbs, as before. */}
+                    <p className="cplan__mh">
+                      <b>{program.name}</b>
+                      <span>{client.name}</span>
+                    </p>
                     {editing ? (
                       <>
                         <button
@@ -1220,6 +1210,7 @@ export function ClientPlan({
                             openPanel({ kind: 'changes' });
                           }}
                         >
+                          <ListIcon />
                           {unsaved
                             ? `Review ${changes.total} ${changes.total === 1 ? 'change' : 'changes'}`
                             : 'Your changes'}
@@ -1230,65 +1221,73 @@ export function ClientPlan({
                           type="button"
                           onClick={() => {
                             setMenu(false);
-                            askToLeave();
+                            undo();
                           }}
+                          disabled={undoDepth === 0}
                         >
-                          Done editing
+                          <UndoIcon />
+                          Undo <kbd className="pg__chord">⌘Z</kbd>
                         </button>
-                      </>
-                    ) : (
-                      <button
-                        className="menu__i"
-                        role="menuitem"
-                        type="button"
-                        onClick={() => {
-                          setMenu(false);
-                          startEditing();
-                        }}
-                      >
-                        Edit plan
-                      </button>
-                    )}
-                    <div className="menu__sep" />
-                    <button
-                      className="menu__i menu__i--phone"
-                      role="menuitem"
-                      type="button"
-                      onClick={() => {
-                        setMenu(false);
-                        openPanel({ kind: 'origin' });
-                      }}
-                    >
-                      What is different from the plan
-                    </button>
-                    {origin && (
-                      <Link className="menu__i menu__i--phone" role="menuitem" href={`/programs/${origin.id}`}>
-                        Open {origin.name}
-                      </Link>
-                    )}
-                    {/* UNDO IS DRAWN WHILE EDITING AND NOWHERE ELSE. Reading, the
-                        stack is empty by construction and the row would be a
-                        permanently disabled control explaining nothing. */}
-                    {editing && (
-                      <>
-                        <div className="menu__sep menu__sep--phone" />
                         <button
                           className="menu__i"
                           role="menuitem"
                           type="button"
                           onClick={() => {
                             setMenu(false);
-                            undo();
+                            askToLeave();
                           }}
-                          disabled={undoDepth === 0}
                         >
-                          Undo <kbd className="pg__chord">⌘Z</kbd>
+                          <CheckIcon />
+                          Done editing
                         </button>
                       </>
+                    ) : (
+                      origin && (
+                        <>
+                          <button
+                            className="menu__i"
+                            role="menuitem"
+                            type="button"
+                            onClick={() => {
+                              setMenu(false);
+                              openPanel({ kind: 'origin' });
+                            }}
+                          >
+                            <CompareIcon />
+                            <span className="cplan__mt">
+                              Compare with the template
+                              <small>
+                                {diff && diff.total > 0
+                                  ? `Tuned · ${diff.total} ${diff.total === 1 ? 'change' : 'changes'}`
+                                  : moved
+                                    ? `${origin.name} has changed since`
+                                    : 'Matches it'}
+                              </small>
+                            </span>
+                          </button>
+                          <Link className="menu__i" role="menuitem" href={`/programs/${origin.id}`}>
+                            <TemplateIcon />
+                            <span className="cplan__mt">
+                              Open template
+                              <small>{origin.name}</small>
+                            </span>
+                          </Link>
+                        </>
+                      )
                     )}
-                    <div className="menu__sep" />
+                    {(editing || origin) && <div className="menu__sep" />}
+                    <p className="cplan__mk">{firstName(client.name)}</p>
+                    <Link className="menu__i" role="menuitem" href={`/clients/${client.id}`}>
+                      <PersonIcon />
+                      Open {firstName(client.name)}&rsquo;s file
+                    </Link>
                     <Link className="menu__i" role="menuitem" href={`/clients/${client.id}/program`}>
-                      Back to {firstName(client.name)}&rsquo;s file
+                      <DumbbellIcon />
+                      All of {firstName(client.name)}&rsquo;s plans
+                    </Link>
+                    <Link className="menu__i" role="menuitem" href={`/clients/${client.id}/sessions`}>
+                      <CalendarIcon />
+                      {firstName(client.name)}&rsquo;s sessions
                     </Link>
                   </div>
                 )}
@@ -1315,7 +1314,28 @@ export function ClientPlan({
           </p>
         )}
 
-        <div className="split">
+        {!editing && (
+          <PlanRead
+            data={data}
+            now={now}
+            from={from}
+            entries={entries}
+            rows={shown.rows}
+            repeat={shown.repeat}
+            days={days}
+            labels={labels}
+            weeks={weeks}
+            week={week}
+            setWeek={setWeek}
+            detail={detail}
+            setDetail={setDetail}
+            names={names}
+            weekBalance={weekBalance}
+            onEdit={startEditing}
+          />
+        )}
+
+        <div className={`split${editing ? '' : ' cplan__split--read'}`}>
           <PlanRail
             collapsed={editing}
             data={data}
@@ -1777,3 +1797,16 @@ export function ClientPlan({
     </>
   );
 }
+
+/* ── the header menu's own glyphs (3 Dec 2026), drawn in the 24-box stroke style of `Icons.tsx` ── */
+function MenuGlyph({ d }: { d: string }) {
+  return (
+    <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+const CompareIcon = () => <MenuGlyph d="M8 3v18M16 3v18M3 8h5M16 16h5M3 16h5M16 8h5" />;
+const TemplateIcon = () => <MenuGlyph d="M5 3h10l4 4v14H5zM15 3v4h4M9 12h6M9 16h6" />;
+const PersonIcon = () => <MenuGlyph d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />;
+const UndoIcon = () => <MenuGlyph d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />;
