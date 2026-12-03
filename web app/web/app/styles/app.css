@@ -25196,6 +25196,13 @@ button.pchk__r:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2
 @media (max-width:900px){
   body:has(.xl-panel:not(.panel--out)) .tabs{z-index:35}
 }
+/* …but the overhang did not stay in padding (3 Dec 2026): the create form's foot wraps to two rows on a phone and the
+   lime + sat beside *Create exercise*, and an exercise's detail has no foot at all, so it covered the content. While
+   a sheet is open the + is seated in the bar instead of lifted over it: smaller, flat, the same lime. Nothing
+   overhangs, so no sheet has to reserve room for it. */
+@media (max-width:900px){
+  body:has(.xl-panel:not(.panel--out)) .tabs__i--add .fab{transform:none;width:44px;height:40px;border-width:0;box-shadow:none}
+}
 
 /* A bottom sheet (`.xl-panel`) ends ABOVE the tab bar. The bar stays over any open sheet (rule above, so the raised +
    is not cut), and a sheet pinned to the bottom edge therefore had its last 55px under the bar: the foot with its
