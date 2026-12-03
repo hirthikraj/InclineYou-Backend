@@ -25479,24 +25479,56 @@ button.pchk__r:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2
 .ta__pulse-out,.ta .ta__pulse-out{fill:none;stroke:color-mix(in srgb,var(--tx-ink-3) 75%,transparent);stroke-width:3;stroke-linecap:round}
 .ta__pulse-in,.ta .ta__pulse-in{fill:none;stroke:var(--tx-accent-ink,#12150a);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
 
-/* create exercise */
-.xc-l{margin:12px 0 6px}
-.xc-l:first-child{margin-top:0}
+/* create exercise — in the library's look (3 Dec 2026): cards on the canvas, the library's pills, the muscles on the body */
+.xc-panel .panel__body{background:var(--tx-canvas)}
+.xc-panel select.ctl{width:100%}
+.xc-hd{display:flex;flex-direction:column;gap:2px;min-width:0}
+.xc-hd__sub{font-size:12px;color:var(--tx-ink-3)}
+.xc{display:flex;flex-direction:column;gap:14px}
+.xc-name{display:flex;flex-direction:column;gap:7px}
+.xc-name__l,.xc-f__l{font:600 12px var(--tx-font);color:var(--tx-ink-2)}
+.xc-name__in.ctl{height:46px;font-size:16px;font-weight:600}
+.xc-card{margin:0;border:1px solid var(--tx-line);border-radius:12px;background:var(--tx-surface);overflow:clip}
+.xc-card__hd{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 10px;padding:12px 14px;border-bottom:1px solid var(--tx-line)}
+.xc-card__hd h3{margin:0;font:600 13.5px var(--tx-font);color:var(--tx-ink)}
+.xc-card__n{font-size:11.5px;color:var(--tx-ink-3)}
+.xc-card__b{padding:14px;display:flex;flex-direction:column;gap:18px}
+.xc-f{display:flex;flex-direction:column;gap:7px;min-width:0}
+.xc-f__h{margin:0;font-size:11.5px;line-height:1.5;color:var(--tx-ink-3)}
+.xc-pills{display:flex;flex-wrap:wrap;gap:6px}
+.xc .exf-chip{height:32px;padding:0 12px;font-size:12.5px}
+
+/* the figure: the header has no rule under it, so the hint reads as the header's second line */
+.xc-map.xp-map{margin:0}
+.xc-map .xc-card__hd{border-bottom:0;padding-bottom:4px}
+.xc-map__hint{margin:0;padding:0 14px;font-size:12px;color:var(--tx-ink-3);min-height:18px}
+.xc-map .bmap{padding:6px 12px 0}
+.xc-map .exf-cardio{margin-top:6px;margin-bottom:12px}
+.xc-map .bmap + .xc-map__key{margin-top:8px}
+.xc-map__key > div{align-items:center}
+.xc-map__key dd{display:flex;flex-wrap:wrap;gap:6px;font-weight:600}
+/* `.exf-pick` is the strong lime and is declared later, hence the doubled class */
+.exf-pick.xc-also{background:var(--bm-t2);border-color:var(--tx-line-strong);color:var(--tx-ink);font-weight:500}
+.exf-pick.xc-also:hover{background:var(--bm-t3,var(--bm-t2))}
+.xc-none{font:400 12.5px var(--tx-font);color:var(--tx-ink-3)}
+
+/* steps and the other one-line lists */
 .xc-lines__l{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:6px}
 .xc-lines__l li{display:flex;align-items:center;gap:8px}
-.xc-lines__n{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--tx-surface-2);border:1px solid var(--tx-line);font-family:var(--tx-mono);font-size:11px;font-weight:600;color:var(--tx-ink-2)}
+.xc-lines__n{flex:0 0 22px;height:22px;display:grid;place-items:center;font:600 11px var(--tx-mono);color:var(--tx-ink-3)}
+.xc-lines__n[data-num]{border-radius:50%;background:var(--tx-accent-soft);color:var(--tx-accent-text)}
 .xc-lines__l .ctl{flex:1;min-width:0}
-.xc-more{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin:4px 0 14px;padding:0 2px;background:none;border:0;border-top:1px solid var(--tx-line);border-bottom:1px solid var(--tx-line);color:var(--tx-ink-2);font:inherit;font-weight:600;font-size:13.5px;cursor:pointer}
-.xc-more span{font-family:var(--tx-mono);color:var(--tx-ink-3)}
-.xc-more:focus-visible{outline:2px solid var(--tx-accent-text);outline-offset:2px}
-.xc-panel select.ctl{width:100%}
 @media (max-width:900px){.xc-lines__l .btn{min-width:40px;min-height:40px}}
 
-/* a bullet list line is a dot beside the field, not a dot inside a ring; only numbered steps keep the ring */
-.xc-lines__n:where(:not([data-num])){flex:0 0 22px;border:0;background:none}
-.xc-lines__n[data-num]{}
-.xc-grp + .xc-grp{margin-top:2px}
-.xc-grp .xc-l{margin-top:10px}
+/* more detail: a card that opens, the summary saying what is inside */
+.xc-more summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;cursor:pointer;list-style:none}
+.xc-more summary::-webkit-details-marker{display:none}
+.xc-more summary > span{display:flex;flex-direction:column;gap:2px;font:600 13.5px var(--tx-font);color:var(--tx-ink)}
+.xc-more summary small{font:400 11.5px var(--tx-font);color:var(--tx-ink-3)}
+.xc-more summary svg{flex:none;color:var(--tx-ink-3);transition:transform var(--tx-t-fast) var(--tx-ease)}
+.xc-more[open] summary{border-bottom:1px solid var(--tx-line)}
+.xc-more[open] summary svg{transform:rotate(90deg)}
+.xc-more summary:focus-visible{outline:2px solid var(--tx-accent-text);outline-offset:-2px;border-radius:12px}
 
 /* ═══ SETTINGS · ACCOUNT — two by two ═══════════════════════════════════════════ */
 .acxw{container:acx / inline-size;width:100%}
