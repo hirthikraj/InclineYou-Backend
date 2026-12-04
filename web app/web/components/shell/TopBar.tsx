@@ -70,6 +70,8 @@ export function TopBar({
   titleHref,
   subtitle,
   onSearch,
+  backLabel,
+  phoneAction,
 }: {
   crumb: string;
   /**
@@ -127,6 +129,13 @@ export function TopBar({
    * because a screen remembered. Pass it only to open something else.
    */
   onSearch?: () => void;
+  /**
+   * The back link's accessible name, when its words are the SCREEN rather than the destination (Payment setup, 4 Dec
+   * 2026: *‹ Payment setup / Money goes straight to you* goes back to Payments). Without it the words are the name.
+   */
+  backLabel?: string;
+  /** One control for the phone's bar, before the bell (Payment setup's *Preview*). Not drawn on a desk. */
+  phoneAction?: React.ReactNode;
 }) {
   const openPalette = usePaletteOpener();
   const search = onSearch ?? openPalette;
@@ -154,7 +163,7 @@ export function TopBar({
    * pass: a control that cannot do its job should not be on the screen.
    */
   return (
-    <header className="top">
+    <header className={phoneAction ? "top top--pact" : "top"}>
       {/*
         THE WORKSPACE SWITCHER, IN THE SLOT THE BREADCRUMB HELD.
 
@@ -236,9 +245,14 @@ export function TopBar({
         drawing.
       */}
       {titleHref ? (
-        <Link className="top__title top__title--back" href={titleHref}>
+        <Link className={`top__title top__title--back${subtitle ? ' top__title--sub' : ''}`} href={titleHref} aria-label={backLabel}>
           <ChevronLeft size={14} />
-          {title ?? screenTitle(crumb)}
+          {subtitle ? (
+            <span className="top__tw">
+              <span className="top__tt">{title ?? screenTitle(crumb)}</span>
+              <span className="top__ts">{subtitle}</span>
+            </span>
+          ) : (title ?? screenTitle(crumb))}
         </Link>
       ) : (
         <p className={`top__title${shownSub ? ' top__title--sub' : ''}`} aria-hidden="true">
@@ -319,6 +333,7 @@ export function TopBar({
           surface from anywhere. `BellMenu` draws nothing outside the shell, so the wrapper is rendered only where it holds one. */}
       {workspace && (
         <div className="top__acts">
+          {phoneAction && <span className="top__pact">{phoneAction}</span>}
           <BellMenu />
           <PhoneAccountButton />
         </div>

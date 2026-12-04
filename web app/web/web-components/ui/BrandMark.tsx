@@ -41,9 +41,10 @@ function UpiSvg() {
 
 function RazorpaySvg() {
   /* The mark alone: at a 64px tile a wordmark is ~9px type nobody can read, and the
-     name is always written beside the tile anyway. */
+     name is always written beside the tile anyway. The box is cropped to the slash (3 Dec 2026): on the UPI
+     mark's 64×28 canvas it drew a sliver in the middle of the tile, too small to read as Razorpay. */
   return (
-    <svg viewBox="0 0 64 28" aria-hidden="true" focusable="false">
+    <svg viewBox="16 0 36 29" aria-hidden="true" focusable="false">
       {/* The slash: a light-blue blade and a navy foot. */}
       <polygon points="30,26 38,2 47,2 40,15" fill="#3395FF" />
       <polygon points="21,27 28,15 34,15 29,27" fill="#072654" />

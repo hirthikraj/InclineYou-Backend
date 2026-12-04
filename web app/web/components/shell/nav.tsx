@@ -11,7 +11,7 @@ import {
  * The sidebar has three levels and each has a limit. Ask, in order:
  *
  *   1. Is it SET ONCE (an ID, a wording, a rule)? → Settings, or a button on the
- *      page it governs (Payment setup is the Payments header's button). Never a row.
+ *      page it governs. Never a row — unless the owner makes it a page (Payment setup, 4 Dec 2026).
  *   2. Is it a SLICE of a page that exists (All · Pending · Collected)? → a tab or
  *      chip on that page. Never a row.
  *   3. Is it a new PLACE that answers a section's question? → a page in `pages`.
@@ -323,15 +323,17 @@ export const PRIMARY: Destination[] = [
       { key: 'overview', icon: <Grid size={17} />, label: 'Overview', href: '/business', hint: 'What came in, what is owed, what is ending' },
       /* *Transactions* until 23 Nov 2026; renamed for what it answers — every rupee by state, starting with what clients
          say they have paid (V50). `/business/transactions` redirects. */
-      { key: 'transactions', icon: <Rupee size={17} />, label: 'Payments', href: '/business/payments', also: ['/business/payment-setup'], hint: 'Every payment, and the ones to confirm' },
+      { key: 'transactions', icon: <Rupee size={17} />, label: 'Payments', href: '/business/payments', hint: 'Every payment, and the ones to confirm' },
       { key: 'packages', icon: <Stack size={17} />, label: 'Packages', href: '/business/packages', hint: 'Your price list' },
       /* Only for a trainer with a gym: the split on the gym's money and what the gym
          owes them. `NavFlags.tsx` hides the row; the route stays reachable. */
       { key: 'gym', icon: <Wallet size={17} />, label: 'Gym share', href: '/business/gym', needs: 'gym', hint: 'What you and the gym owe each other' },
       { key: 'reports', icon: <Chart size={17} />, label: 'Reports', href: '/business/reports', hint: 'Your year, in numbers' },
-      /* *Payment setup* left this list on 1 Dec 2026. It is a setting — set once, read rarely — not a place a trainer
-         goes, so it is a button on the Payments page header and a link from Settings → Business and Account. Its
-         route is unchanged, and `also` below keeps *Payments* lit while it is open. */
+      /* *Payment setup* left this list on 1 Dec 2026 (a setting, set once) and came back on 4 Dec 2026 by the owner's
+         call: it is now a page of its own — the UPI ID, the gym till, the rules and what the client sees — and a
+         trainer goes back to it to show a client the code. Last, after the places money is read. The Payments
+         header keeps its *Payment setup* button too. */
+      { key: 'payment-setup', icon: <Gear size={17} />, label: 'Payment setup', href: '/business/payment-setup', hint: 'How clients pay you' },
     ],
   },
 ];

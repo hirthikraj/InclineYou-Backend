@@ -599,3 +599,38 @@ export async function getReportsStart(): Promise<{
   const [me, practice] = await Promise.all([get<MeWire>('/v1/me'), getPractice(12)]);
   return { now, setupComplete: me.setupCompletedAt !== null, practice };
 }
+
+/**
+ * PAYMENT SETUP'S LIVE PARTS (3 Dec 2026) — what the page quotes from the book rather than inventing:
+ *   · `prices` — the price list's live amounts, the till's *Quick* amounts (what a client is most often charged);
+ *   · `owing` — the client who owes most and longest (not a gym client: their money is the gym's), whose portal the
+ *     preview draws; null when nobody owes, and the preview then uses the editor's obvious sample;
+ *   · `renewal` — the first pack about to run out, for the Autopay card's one line.
+ */
+export interface PaySetupSide {
+  prices: number[];
+  owing: { name: string; total: number; pack: string | null; due: string | null } | null;
+  renewal: { name: string; amount: number } | null;
+  trainerName: string | null;
+}
+
+export async function getPaySetupSide(): Promise<PaySetupSide> {
+  const [side, packs, me] = await Promise.all([
+    getPaymentsSide(),
+    get<ListEnvelope<{ amount: string; status: string; orderIndex: number }>>('/v1/packs').catch(() => ({ items: [] })),
+    get<MeWire>('/v1/me'),
+  ]);
+  const prices = [...new Set(packs.items
+    .filter((p) => p.status !== 'inactive')
+    .sort((a, b) => a.orderIndex - b.orderIndex)
+    .map((p) => n(p.amount))
+    .filter((a) => a > 0))].slice(0, 4);
+  const o = side.owed.find((r) => !r.gym && !r.clientDeleted) ?? null;
+  const r = side.renewals[0] ?? null;
+  return {
+    prices,
+    owing: o ? { name: o.clientName, total: o.total, pack: o.packs[0] ?? null, due: o.oldestDue } : null,
+    renewal: r ? { name: r.clientName, amount: r.amount } : null,
+    trainerName: me.name ?? null,
+  };
+}

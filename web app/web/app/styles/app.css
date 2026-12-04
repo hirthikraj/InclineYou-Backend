@@ -27324,42 +27324,6 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
   .clq__acts{flex:1 1 100%}
   .clq__acts > .tag{margin-right:auto}
 }
-/* Payment setup: the ₹1 test code beside its two sentences, and the big collect code centred for the client to scan. The
-   code always sits on white — a QR on the dark surface is a QR a phone camera cannot read. */
-.pst__test{display:flex;align-items:center;gap:16px}
-.pst__test p{margin:0}
-.pst__retest{display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:var(--tx-ink-2)}
-.pst__retest p{margin:0}
-.pst__qr,.pst__collect .qr{flex:0 0 auto;background-color:#fff;padding:8px;border-radius:var(--tx-r3);line-height:0}
-.pst__collect{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
-.pst__save{display:flex;justify-content:flex-end;margin-top:8px}
-/* Ways clients pay you (25 Nov 2026): one card a payment method, led by its mark. One column at a
-   readable measure — a method is read top to bottom, and two methods side by side read as peers of the
-   rule that used to share their grid. */
-.pst{display:flex;flex-direction:column;gap:12px;max-width:880px}
-.pst__h{margin:10px 0 0;font-size:13.5px;font-weight:650;color:var(--tx-ink-2)}
-.pst__h:first-of-type{margin-top:0}
-.pst__mhd{display:flex;align-items:center;gap:14px}
-.pst__mt{flex:1;min-width:0}
-.pst__mt h3{margin:0;font-size:15px;font-weight:700}
-.pst__mt p{margin:2px 0 0;font-size:13px;color:var(--tx-ink-2);line-height:1.45}
-.pst__mhd > .tag{flex:0 0 auto}
-.pst__mb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 28px;align-items:start;margin-top:16px;padding-top:16px;border-top:1px solid var(--tx-line)}
-.pst__mb--soon{grid-template-columns:minmax(0,1fr) auto;align-items:end}
-.pst__sub{margin-top:16px;padding-top:16px;border-top:1px solid var(--tx-line)}
-.pst__sub h4{margin:0 0 10px;font-size:13.5px;font-weight:650}
-.pst__till{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 28px;align-items:start}
-.pst__steps{margin:0;padding:0;list-style:none;counter-reset:pst;display:grid;gap:8px}
-.pst__steps li{counter-increment:pst;display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:13px;color:var(--tx-ink-2);line-height:1.45}
-.pst__steps li::before{content:counter(pst);width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--tx-surface-3);color:var(--tx-ink-2);font-family:var(--tx-mono);font-size:11px;font-weight:600}
-.pst__steps b{color:var(--tx-ink);font-weight:600}
-@media (max-width:700px){
-  .pst__mb,.pst__till,.pst__mb--soon{grid-template-columns:minmax(0,1fr)}
-  .pst__mb--soon .btn{justify-self:start}
-  .pst__mhd{align-items:flex-start;gap:12px}
-  .pst__mhd .brandmark{width:52px;height:34px}
-}
-@media (max-width:420px){.pst__test{align-items:flex-start}}
 
 /* A payment rail's mark (`c-brandmark`): always on a white tile, in both themes, because the colours
    belong to another company and are only right on the ground they were drawn for. */
@@ -34243,6 +34207,12 @@ a.pgl__who:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
 .bov{display:flex;flex-direction:column;gap:18px;padding-bottom:40px}
 .bov > .clq__at{margin:0}
 .bov-card{margin:0;border:1px solid var(--tx-line);border-radius:12px;background:var(--tx-surface);overflow:clip}
+/* NEVER SHRINK (4 Dec 2026, reported on iOS 26 Chrome). `.bov` is a flex column ON the page's fixed-height scroller,
+   so its cards are flex items in a box shorter than they are. A flex item's floor is its content only while its
+   overflow is visible; WebKit treats `overflow:clip` as not visible and let every card shrink to its border — a page
+   of single lines, with only *Who owes you* (whose rows are their own cards on a phone) drawn. Chrome keeps the floor
+   for `clip`, which is why the desk and its device mode never showed it. The column scrolls; nothing in it shrinks. */
+.bov > *,.bov .pay-grid > *,.bov .pay-grid__side > *,.psx-main > *{flex-shrink:0}
 .bov-card__hd{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--tx-line)}
 .bov-card__t{margin:0;font:650 15px/1.3 var(--tx-font);letter-spacing:-.01em;color:var(--tx-ink)}
 .bov-card__sub{margin:4px 0 0;font-size:12.5px;line-height:1.5;color:var(--tx-ink-3)}
@@ -34591,3 +34561,184 @@ a.pay-owe__n:hover{text-decoration:underline;text-underline-offset:2px}
 .rpx-wait{padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--tx-ink) 5%,var(--tx-surface))}
 .rpx .exf-chip[aria-checked="true"]{background:var(--tx-ink);color:var(--tx-surface);border-color:var(--tx-ink)}
 .rpx .rpx-amt__in,.rpx .rpx-amt__in:focus,.rpx .rpx-amt__in:focus-visible{border:0;outline:0;box-shadow:none;background:none;border-radius:0}
+
+/* ═══ BUSINESS → PAYMENT SETUP, from the reference (3 Dec 2026) ═══════════════════════════════════════════════════════
+   Cards on the canvas like Payments: *Ways clients pay you* and *Rules* down the left, *What your client sees* — a phone
+   holding the portal's balance card or the reminder — held beside them. The four status pills sit where the Payments
+   page keeps its primary. A row whose setting the product does not store says its state (`.psx-on`), never a switch. */
+.psx{--psx-grey:color-mix(in srgb,var(--tx-ink) 5%,var(--tx-surface))}
+.psx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:20px;align-items:start;max-width:1180px}
+.psx-main{display:flex;flex-direction:column;gap:12px;min-width:0}
+.psx-side{position:sticky;top:12px;min-width:0}
+.psx-lbl{margin:10px 0 -2px;font:650 11px/1.2 var(--tx-font);letter-spacing:.07em;text-transform:uppercase;color:var(--tx-ink-3)}
+.psx-lbl:first-of-type{margin-top:0}
+
+.psx-pills{--psx-grey:color-mix(in srgb,var(--tx-ink) 5%,var(--tx-surface));display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.psx-pills li{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;
+  background:var(--psx-grey,var(--tx-surface-2));font-size:11.5px;font-weight:600;color:var(--tx-ink-2);white-space:nowrap}
+.psx-pills i{width:6px;height:6px;border-radius:50%;background:var(--tx-line-strong)}
+.psx-pills .is-on{background:var(--tx-ok-soft);color:var(--tx-ok)}
+.psx-pills .is-on i{background:currentColor}
+.psx-pills .is-soon{background:var(--tx-info-soft);color:var(--tx-info)}
+.psx-pills .is-soon i{background:currentColor}
+
+.psx-card{display:flex;flex-direction:column}
+.psx-m{display:flex;align-items:center;gap:12px;padding:14px 16px}
+.psx-m--rule{border-top:1px solid var(--tx-line)}
+.psx-m__t{flex:1;min-width:0}
+.psx-m__t h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;font:650 14px/1.3 var(--tx-font);color:var(--tx-ink)}
+.psx-m__t p{margin:2px 0 0;font-size:12.5px;line-height:1.5;color:var(--tx-ink-3)}
+.psx-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;border:1px solid var(--tx-line);
+  background:var(--psx-grey);color:var(--tx-ink-2)}
+.psx-ic--brand{width:44px;background:#fff}  /* a rail's mark stays on white in both themes (`.brandmark`) */
+.psx-ic--brand .brandmark{width:34px;height:24px;padding:0;border:0;background:none}
+.psx-on{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--tx-ink-2);white-space:nowrap}
+.psx-on::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--tx-ok)}
+.psx-on--plain{height:26px;padding:0 10px;border:1px solid var(--tx-line);border-radius:999px;background:var(--psx-grey)}
+
+.psx-upi{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px 28px;padding:14px 16px 16px;border-top:1px solid var(--tx-line)}
+.psx-upi__id .ctl,.psx-upi__id input{font-family:var(--tx-mono);font-size:13px}
+.psx-upi__save{display:flex;gap:8px;margin-top:8px}
+.psx-upi__chk h4,.psx-till h4{margin:0 0 4px;font:650 13px/1.3 var(--tx-font);color:var(--tx-ink)}
+.psx-upi__chk > p{margin:0 0 10px;font-size:12.5px;line-height:1.5;color:var(--tx-ink-3)}
+.psx-test{display:flex;gap:12px;align-items:flex-start}
+.psx-test p{margin:0 0 6px;font-size:12.5px;line-height:1.5;color:var(--tx-ink-2)}
+.psx-qr{flex:none;display:inline-block;padding:6px;border-radius:10px;background:#fff;line-height:0;border:1px solid var(--tx-line)}
+
+.psx-till{display:grid;grid-template-columns:minmax(0,1fr) 196px;gap:20px;margin:0 16px 16px;padding:14px;border:1px solid var(--tx-line);border-radius:10px}
+.psx-till__d{margin:0 0 10px;font-size:12.5px;line-height:1.5;color:var(--tx-ink-3)}
+.psx-till__d:last-child{margin:10px 0 0}
+.psx-till__d b{color:var(--tx-ink);font-weight:650}
+.psx-till .fld{max-width:240px}
+.psx-quick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:var(--tx-ink-3)}
+.psx-quick .exf-chip{height:26px;padding:0 10px;font-size:12px;font-variant-numeric:tabular-nums}
+.psx-quick .exf-chip[aria-pressed="true"]{background:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-surface)}
+.psx-code{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px 12px;border-radius:10px;
+  background:var(--psx-grey);text-align:center}
+.psx-code__ph{display:grid;place-items:center;width:120px;height:120px;border-radius:10px;background:var(--tx-surface);
+  color:color-mix(in srgb,var(--tx-ink) 16%,transparent)}
+.psx-code__amt{font:700 17px/1.2 var(--tx-font);font-variant-numeric:tabular-nums;color:var(--tx-ink)}
+.psx-code p{margin:0 0 4px;font-size:11.5px;line-height:1.4;color:var(--tx-ink-3);overflow-wrap:anywhere}
+
+.psx-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:0 16px 14px;list-style:none;counter-reset:psx}
+.psx-steps li{counter-increment:psx;display:flex;flex-direction:column;gap:3px;padding:12px;border-radius:10px;background:var(--psx-grey);font-size:12px;line-height:1.45;color:var(--tx-ink-3)}
+.psx-steps li::before{content:counter(psx);display:grid;place-items:center;width:20px;height:20px;margin-bottom:4px;border-radius:50%;
+  border:1px solid var(--tx-line-strong);background:var(--tx-surface);font:600 10.5px/1 var(--tx-mono);color:var(--tx-ink-2)}
+.psx-steps b{font-weight:650;font-size:12.5px;color:var(--tx-ink)}
+.psx-auto__f{margin:0;padding:12px 16px;border-top:1px solid var(--tx-line);font-size:12.5px;color:var(--tx-ink-2)}
+
+.psx-r{display:flex;align-items:center;gap:16px;padding:14px 16px}
+.psx-r + .psx-r{border-top:1px solid var(--tx-line)}
+.psx-r__t{flex:1;min-width:0}
+.psx-r__t h3{margin:0;font:650 13.5px/1.35 var(--tx-font);color:var(--tx-ink)}
+.psx-r__t p{margin:3px 0 0;font-size:12.5px;line-height:1.5;color:var(--tx-ink-3)}
+.psx-r__t b{color:var(--tx-ink-2);font-weight:650}
+.psx-r .switch{flex:none}
+
+.psx-see__hd{padding:14px 16px 12px;border-bottom:1px solid var(--tx-line)}
+.psx-seg{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-top:10px;padding:3px;border-radius:9px;background:var(--psx-grey)}
+.psx-seg button{height:28px;border:0;border-radius:7px;background:none;font:600 12px/1 var(--tx-font);color:var(--tx-ink-3);cursor:pointer}
+.psx-seg button[aria-selected="true"]{background:var(--tx-surface);color:var(--tx-ink);box-shadow:0 1px 2px color-mix(in srgb,var(--tx-ink) 12%,transparent)}
+.psx-seg button:focus-visible{outline:2px solid var(--tx-focus);outline-offset:1px}
+.psx-see__b{padding:16px}
+.psx-phone{display:flex;flex-direction:column;gap:8px;max-width:270px;margin:0 auto;padding:16px 12px 14px;border:5px solid var(--tx-ink);border-radius:22px;background:var(--tx-canvas)}
+.psx-phone__k{margin:0 2px 2px;font-size:11px;color:var(--tx-ink-3)}
+.psx-owe{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--tx-warn) 30%,transparent);background:var(--tx-warn-soft)}
+.psx-owe__k{font-size:10px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-warn)}
+.psx-owe b{font:700 22px/1.15 var(--tx-font);font-variant-numeric:tabular-nums;color:var(--tx-ink)}
+.psx-owe__s{font-size:11px;line-height:1.4;color:var(--tx-ink-2)}
+.psx-phone__btn{display:grid;place-items:center;height:32px;border-radius:8px;border:1px solid var(--tx-line-strong);background:var(--tx-surface);font-size:12px;font-weight:600;color:var(--tx-ink)}
+.psx-phone__btn--pri{border-color:var(--tx-ink);background:var(--tx-ink);color:var(--tx-surface)}
+.psx-phone__to{margin-top:-2px;text-align:center;font-size:10.5px;color:var(--tx-ink-3);overflow-wrap:anywhere}
+.psx-phone__note{margin:0;padding:8px 10px;border-radius:8px;background:var(--psx-grey);font-size:11px;line-height:1.45;color:var(--tx-ink-3)}
+/* The WhatsApp chat: the app's own look (header, wallpaper, the sent bubble), drawn in its colours in both themes,
+   because it is a picture of another app's screen and not a part of ours. */
+.psx-phone--wa{gap:0;min-height:320px;padding:0;overflow:hidden;background:#EFE7DE}
+.psx-wa__hd{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #E3DCD3}
+.psx-wa__av{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid #DDD5CB;background:#fff;
+  font:700 9.5px/1 var(--tx-font);color:#3B3B3B}
+.psx-wa__hd b{font-size:12px;font-weight:650;color:#1F1F1F;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.psx-wa__chat{flex:1;padding:12px 10px 16px}
+.psx-wa{position:relative;margin:0 0 0 18px;padding:8px 10px 6px;border-radius:9px 2px 9px 9px;background:#DCF8C6;
+  font-size:12px;line-height:1.5;color:#1F1F1F;white-space:pre-line;overflow-wrap:anywhere;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.psx-wa__when{display:block;margin-top:2px;text-align:right;font-size:9.5px;line-height:1.2;color:#667781;white-space:nowrap}
+.psx-phone--wa .psx-phone__note{margin:0;background:#fff}
+.psx-see__f{margin:12px 0 0;font-size:12px;line-height:1.5;color:var(--tx-ink-3)}
+.psx-see__a{font-weight:600;color:var(--tx-accent-text);text-decoration:underline;text-underline-offset:3px}
+
+.psx-full{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--tx-ink) 55%,transparent)}
+.psx-full__in{display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px;border-radius:16px;background:var(--tx-surface);text-align:center}
+.psx-full__in .psx-qr{padding:0;border:0}
+.psx-full__in .psx-qr svg,.psx-full__in .psx-qr canvas{max-width:min(300px,70vw);height:auto}
+.psx-full__in b{font:700 28px/1.1 var(--tx-font);font-variant-numeric:tabular-nums}
+.psx-full__in p{margin:0 0 6px;color:var(--tx-ink-3);font-size:13px}
+
+@media (max-width:1100px){
+  .psx-grid{grid-template-columns:minmax(0,1fr)}
+  .psx-side{position:static}
+}
+.psx-narrow,.psx-codebar,.top__pact{display:none}
+.psx-see__top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+/* The phone's preview sheet, over everything (it lives on `document.body`). */
+.psx-sheet{position:fixed;inset:0;z-index:200;display:flex;align-items:flex-end;background:color-mix(in srgb,var(--tx-ink) 40%,transparent)}
+.psx-sheet__in{width:100%;max-height:90dvh;overflow:auto;border-radius:16px 16px 0 0;background:var(--tx-surface);
+  padding-bottom:env(safe-area-inset-bottom)}
+.psx-sheet__in .psx-see{border:0;border-radius:0}
+.psx-full{z-index:210}
+
+/* ── THE PHONE (4 Dec 2026, from the mobile reference) ─────────────────────────────────────────────────────────────────
+   The bar says *‹ Payment setup* over *Money goes straight to you* (back to Payments) with *Preview* at its end, which
+   opens *What your client sees* as a sheet. The cards stack; the till goes grey and edge to edge inside the UPI card,
+   its quick amounts four across, and until there is an amount the code is a bar saying so. Autopay's steps become a
+   numbered list, and the reminder's timing a chosen row. */
+@media (max-width:900px){
+  .psx-wide{display:none}
+  .psx-narrow{display:inline}
+  .top__pact{display:inline-flex;align-items:center;margin-right:2px}
+  .top__pact .btn{height:34px;padding:0 14px}
+  .top__title--back.top__title--sub{flex-direction:row;align-items:center;gap:4px}
+  .top--pact > .omni{display:none}
+  .psx-wide-pill{display:none !important}
+  .ph__sub:has(> .psx-wide:only-child){display:none}
+  .psx-till input{text-align:left}
+  .top__tw{display:flex;flex-direction:column;min-width:0;line-height:1.1}
+
+  .body.psx{padding-top:4px}
+  .psx-grid{gap:0}
+  .psx-main{gap:10px}
+  .psx-lbl{margin:12px 2px 0}
+  .ph--biz .psx-pills{display:flex}
+  .ph__acts:has(> .psx-pills){width:100%;justify-content:flex-start;margin-left:0}
+
+  .psx-m,.psx-r{align-items:flex-start}
+  .psx-upi{grid-template-columns:minmax(0,1fr);gap:12px}
+  .psx-upi__id input{height:48px;font-size:15px}
+  .psx-upi__chk .btn{width:100%;height:44px;justify-content:center}
+  .psx-test{flex-direction:column;align-items:center;text-align:center}
+
+  .psx-till{grid-template-columns:minmax(0,1fr);gap:12px;margin:0;padding:14px 16px 16px;border:0;border-top:1px solid var(--tx-line);border-radius:0;background:var(--psx-grey)}
+  .psx-till h4{font-size:14px}
+  .psx-till .fld{max-width:none}
+  .psx-till .fld__l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .psx-till .affix input,.psx-till input{height:48px;font-size:16px}
+  .psx-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .psx-quick .exf-chip{height:38px;padding:0 4px;justify-content:center;font-size:12.5px;border-radius:9px;background:var(--tx-surface)}
+  .psx-codebar{display:grid;place-items:center;min-height:44px;margin:10px 0 0;border-radius:9px;
+    background:color-mix(in srgb,var(--tx-ink) 7%,var(--tx-surface));font-size:13px;font-weight:600;color:var(--tx-ink-3)}
+  .psx-code:not(.is-live){display:none}
+  .psx-code{background:var(--tx-surface);border:1px solid var(--tx-line)}
+
+  .psx-steps{grid-template-columns:minmax(0,1fr);gap:10px;padding:0 16px 16px}
+  .psx-steps li{display:block;position:relative;padding:0 0 0 32px;background:none;font-size:13px;line-height:1.5;color:var(--tx-ink-3)}
+  .psx-steps li::before{position:absolute;left:0;top:0;margin:0;width:22px;height:22px;border:0;background:var(--psx-grey)}
+  .psx-steps b{font-size:13px}
+  .psx-steps b::after{content:". "}
+
+  .psx-r--stack{flex-direction:column;align-items:stretch;gap:10px}
+  .psx-r--stack .psx-on--plain{justify-content:flex-start;gap:10px;height:46px;padding:0 14px;border-radius:10px;
+    border:1.5px solid var(--tx-ok);background:var(--tx-ok-soft);font-size:13.5px;color:var(--tx-ink)}
+  .psx-r--stack .psx-on--plain::before{width:10px;height:10px;box-shadow:0 0 0 3px var(--tx-surface),0 0 0 5px var(--tx-ok)}
+
+  .psx-side{display:none}
+}
+
