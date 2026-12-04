@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 
 import { api, ApiError } from '@/lib/http/client';
 import { clearJoinSitting, getJoinSitting, setJoinSitting } from './cookie';
-import type { JoinAnswer, JoinLinkWire, JoinLinkWrite, JoinRequestWire } from './types';
+import { JOIN_LIMITS, type JoinAnswer, type JoinLinkWire, type JoinLinkWrite, type JoinRequestWire } from './types';
 
 /* ── the trainer ──────────────────────────────────────────────────────────── */
 
@@ -21,6 +21,48 @@ export async function saveJoinLink(write: JoinLinkWrite): Promise<SaveResult> {
     if (!(error instanceof ApiError)) throw error;
     if (error.problem.code === 'JOIN_SLUG_TAKEN') return { ok: false, field: 'slug', message: 'That link is taken. Try another.' };
     return { ok: false, ...failure(error, 'Your changes'), field: error.problem.detail?.startsWith('slug') ? 'slug' : undefined };
+  }
+}
+
+export type JoinPackResult = { ok: true; packIds: string[]; openedNoPlan: boolean } | { ok: false; message: string };
+
+/**
+ * The price list's *On join page* switch (4 Dec 2026): one pack on or off the join page's plans, and nothing else.
+ *
+ * jl-a2 takes the whole form, so this reads the link as it stands NOW and writes it back with one id added or taken
+ * out — never a copy the price list loaded minutes ago, which would put back whatever the trainer changed on the join
+ * link's own screen since. It refuses to make a link (no join page yet is not something a switch on a pack should
+ * create), and taking the last plan off a page that requires one opens it to joining without a plan, the same rule
+ * the join link's own Save follows — and says so, because otherwise the page would accept nobody at all.
+ */
+export async function setPackOnJoinPage(packId: string, on: boolean): Promise<JoinPackResult> {
+  try {
+    const link = await api<JoinLinkWire>('/v1/join-link');
+    if (!link.exists) return { ok: false, message: 'Set up your join page first, under Clients → Join link.' };
+    const has = link.packIds.includes(packId);
+    if (has === on) return { ok: true, packIds: link.packIds, openedNoPlan: false };
+    if (on && link.packIds.length >= JOIN_LIMITS.plans) {
+      return { ok: false, message: `Your join page already shows ${JOIN_LIMITS.plans} plans, the most it can. Take one off first.` };
+    }
+    const packIds = on ? [...link.packIds, packId] : link.packIds.filter((id) => id !== packId);
+    const openedNoPlan = packIds.length === 0 && !link.allowNoPlan;
+    const write: JoinLinkWrite = {
+      slug: link.slug,
+      takingJoins: link.takingJoins,
+      welcomeLine: link.welcomeLine,
+      questions: link.questions,
+      packIds,
+      allowNoPlan: link.allowNoPlan || openedNoPlan,
+      welcomeMessage: link.welcomeMessage,
+      checkInTemplateId: link.checkInTemplateId,
+    };
+    const saved = await api<JoinLinkWire>('/v1/join-link', { method: 'PUT', body: write });
+    revalidatePath('/clients/join-link');
+    revalidatePath('/business/packages');
+    return { ok: true, packIds: saved.packIds, openedNoPlan };
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return { ok: false, ...failure(error, 'Changing the join page') };
   }
 }
 

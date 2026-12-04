@@ -1,5 +1,6 @@
 import { PackagesPage } from '@/components/business/PackagesPage';
 import { Unavailable } from '@/components/today/Unavailable';
+import { getJoinPackIds } from '@/lib/join/api';
 import { requirePacks } from '@/lib/packs/guard';
 
 /**
@@ -17,7 +18,7 @@ export default async function Page(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const q = await props.searchParams;
-  const packs = await requirePacks();
+  const [packs, joinPackIds] = await Promise.all([requirePacks(), getJoinPackIds()]);
 
   if (!packs.ok) {
     return (
@@ -28,5 +29,5 @@ export default async function Page(props: {
     );
   }
 
-  return <PackagesPage data={packs.data} fromNewClient={q.from === 'new-client'} startOnGym={q.list === 'gym'} />;
+  return <PackagesPage data={packs.data} joinPackIds={joinPackIds} fromNewClient={q.from === 'new-client'} startOnGym={q.list === 'gym'} />;
 }

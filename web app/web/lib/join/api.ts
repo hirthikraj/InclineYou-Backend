@@ -70,6 +70,19 @@ export async function getJoinLinkData(): Promise<JoinLinkData> {
   }
 }
 
+/**
+ * Which packs the join page offers — for the price list's *On join page* switches. Null when there is no join page
+ * yet, or it could not be read: the switches are then not drawn, rather than drawn off and wrong.
+ */
+export async function getJoinPackIds(): Promise<string[] | null> {
+  try {
+    const link = await api<JoinLinkWire>('/v1/join-link');
+    return link.exists ? link.packIds : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface JoinRequestsData {
   list: JoinRequestListWire;
   link: Pick<JoinLinkWire, 'exists' | 'takingJoins' | 'url'>;

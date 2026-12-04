@@ -51,6 +51,12 @@ export interface PriceListPack {
 export interface LivePackage {
   id: string;
   clientId: string;
+  /** The price-list entry it was sold from; null when it was sold off-list. */
+  packId: string | null;
+  /** `status = 'active'` (a paused pack is still running). `scope=current` also answers closed packs with money owed. */
+  running: boolean;
+  /** A single session's sale: never a pack anybody is "on", never a renewal. */
+  single: boolean;
   sessionsRemaining: number | null;
   sessionsTotal: number | null;
 }
@@ -105,6 +111,8 @@ export interface EndingRow {
   remaining: number;
   total: number | null;
   detail: string;
+  /** The price-list entry it renews into, while that entry is still on sale: what renewing costs today. */
+  renewal: { packId: string; name: string; amount: number } | null;
 }
 
 export interface PacksView {
@@ -188,11 +196,14 @@ export function buildPacks(input: {
   const showsOwn = true;
   const showsGym = input.gymName !== null || rows.some((r) => r.owner === 'gym');
 
+  const onSale = new Map(rows.filter((r) => r.active).map((r) => [r.id, r]));
   const ending: EndingRow[] = input.live
-    .filter((p) => (p.sessionsRemaining ?? 0) > 0 && (p.sessionsRemaining ?? 0) <= PACK_ENDING_AT)
+    .filter((p) => p.running && !p.single && (p.sessionsRemaining ?? 0) > 0 && (p.sessionsRemaining ?? 0) <= PACK_ENDING_AT)
     .map((p) => {
       const left = p.sessionsRemaining ?? 0;
+      const pack = p.packId ? onSale.get(p.packId) : undefined;
       return {
+        renewal: pack ? { packId: pack.id, name: pack.name, amount: pack.amount } : null,
         packageId: p.id,
         clientId: p.clientId,
         name: input.clientNames.get(p.clientId) ?? 'Someone',
@@ -270,4 +281,92 @@ export function pricingNote(rows: PackRow[]): string | null {
   return `Your ${short.sessions}-session pack is ${rupees(shortPer)} a session against ${rupees(
     longPer,
   )} on the ${long.sessions} — the wrong way round. A shorter pack should cost more per session.`;
+}
+
+/* ───────────────────────── the price list's reference layout (4 Dec 2026) ───────────────────────── */
+
+/** The four figures over the price list. Every one is a count the server made or a sum of them. */
+export interface PackStats {
+  /** Distinct clients with a pack running now (single-session sales are not packs), and how many packs they are spread over. */
+  onPack: number;
+  acrossPacks: number;
+  /** Every package ever sold from the price list, both lists, retired packs included. */
+  sold: number;
+  /** The pack on sale that has sold most; null while nothing has sold. */
+  best: PackRow | null;
+  renewalsDue: number;
+  /** What the packs ending soon bring in if each renews at today's price; null when none can be priced. */
+  renewalValue: number | null;
+  neverSold: number;
+}
+
+export function packStats(view: PacksView, live: LivePackage[], all: PackRow[]): PackStats {
+  const running = live.filter((p) => p.running && !p.single);
+  const onSale = [...view.selling, ...view.gymSelling];
+  const best = onSale.reduce<PackRow | null>((top, r) => (r.sold > 0 && (!top || r.sold > top.sold) ? r : top), null);
+  const priced = view.ending.filter((e) => e.renewal);
+  return {
+    onPack: new Set(running.map((p) => p.clientId)).size,
+    acrossPacks: new Set(running.map((p) => p.packId).filter(Boolean)).size,
+    sold: all.reduce((s, r) => s + r.sold, 0),
+    best,
+    renewalsDue: view.ending.length,
+    renewalValue: priced.length ? priced.reduce((s, e) => s + (e.renewal as { amount: number }).amount, 0) : null,
+    neverSold: onSale.filter((r) => r.sold === 0).length,
+  };
+}
+
+/**
+ * A bigger pack that does not cost less a session than the next smaller one of the same service — buying up saves the
+ * client nothing. Only the trainer's own prices (a gym's counter is not theirs to change), and only within one service:
+ * a home visit is a different thing from a session on the floor, and may rightly cost more.
+ *
+ * The suggestion is a round ₹10 a session about 4% under the smaller pack's rate, times the sessions — a starting
+ * point the trainer can type over, never applied by itself.
+ */
+export interface PerSessionFlag {
+  smaller: PackRow;
+  same: boolean;
+  suggestPer: number;
+  suggestPrice: number;
+}
+
+export function perSessionFlags(rows: PackRow[]): Map<string, PerSessionFlag> {
+  const flags = new Map<string, PerSessionFlag>();
+  const bySvc = new Map<string, PackRow[]>();
+  for (const r of rows) {
+    if (r.owner !== 'trainer' || r.basis !== 'sessions' || r.perSession == null || (r.sessions ?? 0) < 2) continue;
+    bySvc.set(r.service, [...(bySvc.get(r.service) ?? []), r]);
+  }
+  for (const list of bySvc.values()) {
+    list.sort((a, b) => (a.sessions as number) - (b.sessions as number));
+    for (let i = 1; i < list.length; i++) {
+      const small = list[i - 1];
+      const big = list[i];
+      if ((big.sessions as number) <= (small.sessions as number)) continue;
+      const sp = small.perSession as number;
+      const bp = big.perSession as number;
+      if (bp < sp) continue;
+      const per = Math.max(10, Math.floor((sp * 0.96) / 10) * 10);
+      flags.set(big.id, { smaller: small, same: bp === sp, suggestPer: per, suggestPrice: per * (big.sessions as number) });
+    }
+  }
+  return flags;
+}
+
+/** One pack's share of everything the price list has earned: sold × today's price (the trainer's part, on a gym pack). */
+export interface EarnRow {
+  row: PackRow;
+  value: number;
+  share: number;
+}
+
+export function earnings(all: PackRow[]): EarnRow[] {
+  const rows = all
+    .filter((r) => r.sold > 0)
+    .map((r) => ({ row: r, value: r.sold * (r.split ? r.split.trainer : r.amount) }))
+    .filter((e) => e.value > 0)
+    .sort((a, b) => b.value - a.value);
+  const total = rows.reduce((s, e) => s + e.value, 0);
+  return rows.map((e) => ({ ...e, share: total > 0 ? e.value / total : 0 }));
 }

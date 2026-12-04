@@ -80,12 +80,15 @@ const monthsBetween = (a: string, b: string) => {
 const dayLong = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** The terms in a few words — the deal card's history. */
-function termsLine(a: Arrangement, pct: number | null): string {
-  const share = pct !== null ? `${pct}% of gym packs` : 'Your share of gym packs';
-  if (a.baseKind === 'minimum') return `${share}, at least ${rupees(a.baseAmount)} a month`;
-  if (a.baseKind === 'basic') return `${share}, plus ${rupees(a.baseAmount)} a month`;
-  return `${share} only`;
+/**
+ * The terms in a few words — the deal card's history. Only what the terms HOLD: a base and its months. The percentage
+ * is the gym price list's split as it is today (`uniformPercent`), and nothing records what it was when older terms
+ * ran, so a past row that said "60% of gym packs" would be stating a split the trainer may never have had (4 Dec 2026).
+ */
+function termsLine(a: Arrangement): string {
+  if (a.baseKind === 'minimum') return `At least ${rupees(a.baseAmount)} a month`;
+  if (a.baseKind === 'basic') return `Your share, plus ${rupees(a.baseAmount)} a month`;
+  return 'Your share of gym packs only';
 }
 
 function spanLabel(a: Arrangement, running: boolean): string {
@@ -408,7 +411,7 @@ export function GymPage({ start }: { start: GymPageData }) {
             return (
               <li key={a.id}>
                 <span className="gsh-hist__when">{spanLabel(a, isRunning)}</span>
-                <span className="gsh-hist__what">{termsLine(a, pct)}</span>
+                <span className="gsh-hist__what">{termsLine(a)}</span>
                 {isRunning && <span className="tag tag--ok gsh-hist__tag">Now</span>}
               </li>
             );

@@ -25021,7 +25021,8 @@ button.pchk__r:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2
 .pkx-grid > li{min-width:0;display:flex}
 
 .pkx-c{flex:1;display:flex;flex-direction:column;gap:6px;padding:14px;background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:var(--tx-r3)}
-.pkx-c[data-theirs]{background:var(--tx-surface-2)}
+/* A gym pack is drawn like the trainer's own (4 Dec 2026, the owner's call): the tab already says whose list it is, and the
+   You keep / Gym keeps box says the rest — a grey card on its own tab told nobody anything. */
 .pkx-c__hd{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .pkx-c__n{margin:0;font-size:15px;font-weight:700;line-height:1.3;min-width:0;overflow-wrap:anywhere}
 .pkx-c__t{margin:0;font-size:12.5px;color:var(--tx-ink-3)}
@@ -35060,3 +35061,273 @@ button.gsh-chip svg{flex:none;color:var(--tx-ink-3)}
     background:linear-gradient(to bottom,transparent,var(--tx-canvas) 34%)}
   .gsh-foot .btn{width:100%;height:48px;border-color:var(--tx-ink);font-size:14.5px}
 }
+
+/* ══ PACKAGES FROM THE REFERENCE (4 Dec 2026) ═══════════════════════════════════
+   `Packages.tsx` / `PackCard.tsx` / `PackSide.tsx`. One colour per SERVICE, used on the card's top edge, its group's
+   dot, the filter chip and its bar in *What a session costs*, so a card met in *Most sold* order still says where it
+   is delivered. A flagged price (a bigger pack no cheaper a session) is the warning tone, never red. */
+[data-theme="light"]{--pkx-floor:#3E6CCF;--pkx-home:#1C8273;--pkx-remote:#7A4FD0;--pkx-prog:#5C6470;
+  --pkx-e1:#3F5A0C;--pkx-e2:#6E951F;--pkx-e3:#9CC24A;--pkx-e4:#C3DD8A;--pkx-e5:#DDE9BE;--pkx-e6:#B9B2A4}
+[data-theme="dark"]{--pkx-floor:#6F9BFF;--pkx-home:#3FC7B0;--pkx-remote:#AE8BFF;--pkx-prog:#9BA3AF;
+  --pkx-e1:#C6F24E;--pkx-e2:#9CC23A;--pkx-e3:#74922B;--pkx-e4:#52671F;--pkx-e5:#3A4917;--pkx-e6:#5B616B}
+.pkx-svc--floor{--svc:var(--pkx-floor)}
+.pkx-svc--home_visit{--svc:var(--pkx-home)}
+.pkx-svc--remote{--svc:var(--pkx-remote)}
+.pkx-svc--programming{--svc:var(--pkx-prog)}
+.pkx-dot{flex:0 0 auto;display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--svc,var(--tx-ink-3))}
+
+/* the header: the list switch and New pack sit in its actions */
+.pkx-ph .pkx__tools{display:flex;align-items:center;gap:12px;margin:0;justify-content:flex-end;flex-wrap:wrap}
+.pkx-ph .pkx__new span{font-size:16px;line-height:1;margin-right:2px}
+
+/* the four figures */
+.pkx-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--tx-line);border-radius:12px;background:var(--tx-surface);overflow:clip}
+.pkx-stats__c{padding:14px 16px 15px;min-width:0}
+.pkx-stats__c + .pkx-stats__c{border-left:1px solid var(--tx-line)}
+.pkx-stats__v{margin:6px 0 0;font:750 26px/1.1 var(--tx-brand);letter-spacing:-.025em;color:var(--tx-ink);font-variant-numeric:tabular-nums;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pkx-stats__v--name{font-size:22px;line-height:1.2}
+.pkx-stats__c .bov-fig__d{margin-top:6px}
+.pkx-stats__c--warn .pkx-stats__v{color:var(--tx-warn)}
+
+.pkx-ph + .body .pkx,.body > .pkx{margin-top:18px}
+.body .pkx-stats + .msg + .pkx{margin-top:14px}
+.pkx{grid-template-columns:minmax(0,1fr) 340px;gap:20px}
+@media (max-width:1180px){.pkx{grid-template-columns:minmax(0,1fr)}}
+.pkx__side{display:flex;flex-direction:column;gap:14px}
+@media (min-width:1181px){.pkx__side{position:sticky;top:12px}}
+
+/* chips and the sort */
+.pkx-bar{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin:0 0 16px}
+.pkx-chips2{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.pkx-fc{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 12px;border-radius:var(--tx-rfull);
+  background:var(--tx-surface);border:1px solid var(--tx-line-strong);color:var(--tx-ink-2);font:inherit;font-size:13px;font-weight:550;cursor:pointer}
+.pkx-fc span{font-size:12px;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.pkx-fc:hover{background-color:var(--tx-field-hover)}
+.pkx-fc[aria-pressed="true"],.pkx-fc[aria-pressed="true"]:hover{background:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-surface)}
+.pkx-fc[aria-pressed="true"] span{color:color-mix(in srgb,var(--tx-surface) 70%,transparent)}
+.pkx-fc:focus-visible{outline:2px solid var(--tx-accent-text);outline-offset:2px}
+.pkx-sort{display:flex;align-items:center;gap:8px;margin-left:auto}
+.pkx-sort__k{font-size:12px;color:var(--tx-ink-3)}
+
+/* groups */
+.pkx-g__t{gap:8px;font-size:14px;font-weight:700;margin-bottom:10px}
+.pkx-g__t .pkx-g__n{margin:0;font-size:12.5px;font-weight:450;color:var(--tx-ink-3)}
+.pkx-grid{grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:14px}
+
+/* the card */
+.pkx-c{position:relative;gap:4px;padding:16px 16px 12px;border-radius:12px;overflow:clip}
+.pkx-c::before{content:'';position:absolute;inset:0 0 auto;height:3px;background:var(--svc,var(--tx-line-strong))}
+.pkx-c--floor{--svc:var(--pkx-floor)}
+.pkx-c--home_visit{--svc:var(--pkx-home)}
+.pkx-c--remote{--svc:var(--pkx-remote)}
+.pkx-c--programming{--svc:var(--pkx-prog)}
+.pkx-c__best{flex:0 0 auto;padding:3px 8px;border-radius:var(--tx-rfull);background:var(--tx-ink);color:var(--tx-surface);
+  font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;line-height:1.3}
+.pkx-c__p{margin:10px 0 2px;align-items:baseline}
+.pkx-c__amt{font-family:var(--tx-brand);font-size:26px;font-weight:750;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pkx-c__flag{margin:8px 0 2px;padding:9px 11px;border-radius:8px;background:var(--tx-warn-soft);
+  color:color-mix(in srgb,var(--tx-warn) 82%,var(--tx-ink));font-size:12.5px;line-height:1.45}
+.pkx-c__use{display:grid;grid-template-columns:1fr auto;gap:5px 10px;margin-top:auto;padding-top:12px;font-size:12.5px;color:var(--tx-ink-3)}
+.pkx-c__use b{color:var(--tx-ink);font-weight:650}
+.pkx-c__bar{grid-column:1 / -1;display:block;height:4px;border-radius:4px;background:var(--tx-surface-3);overflow:hidden}
+.pkx-c__bar > i{display:block;height:100%;border-radius:inherit;background:color-mix(in srgb,var(--svc) 55%,var(--tx-surface-3))}
+.pkx-c.is-best .pkx-c__bar > i{background:var(--svc)}
+.pkx-c__ft{margin-top:12px;padding-top:12px}
+.pkx-c__join{display:inline-flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;color:var(--tx-ink-2);cursor:pointer}
+.pkx-c__ask{margin-top:12px}
+
+/* the right column */
+.pkx-side .bov-card__hd{padding:14px 16px 12px}
+.pkx-side__c{font-weight:500;color:var(--tx-ink-3)}
+.pkx-side__note{margin:0 16px 16px;padding:10px 12px;border-radius:8px;background:var(--tx-surface-2);font-size:12.5px;line-height:1.5;color:var(--tx-ink-2)}
+.pkx-side__note--warn{background:var(--tx-warn-soft);color:color-mix(in srgb,var(--tx-warn) 82%,var(--tx-ink))}
+.pkx-side__foot{margin:0;padding:11px 16px;border-top:1px solid var(--tx-line)}
+.pkx-side__foot .bov-link{margin-left:0}
+
+.pkx-cost{list-style:none;margin:0;padding:14px 16px 12px;display:flex;flex-direction:column;gap:11px}
+.pkx-cost__r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;font-size:12.5px}
+.pkx-cost__n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx-ink-2)}
+.pkx-cost__v{font-family:var(--tx-mono);font-size:12.5px;font-weight:600;color:var(--tx-ink)}
+.pkx-cost__bar{grid-column:1 / -1;display:block;height:8px;border-radius:4px;background:var(--tx-surface-3);overflow:hidden}
+.pkx-cost__bar > i{display:block;height:100%;border-radius:inherit;background:var(--svc)}
+.pkx-cost__r.is-flag .pkx-cost__bar > i{background:var(--tx-warn)}
+.pkx-cost__r.is-flag .pkx-cost__v{color:var(--tx-warn)}
+
+.pkx-end{list-style:none;margin:0;padding:0}
+.pkx-end__r{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--tx-line)}
+.pkx-end__r:first-child{border-top:0}
+.pkx-end__who{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pkx-end__n{font-size:13.5px;font-weight:650;color:var(--tx-ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pkx-end__n:hover{text-decoration:underline;text-underline-offset:3px}
+.pkx-end__s{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--tx-ink-3)}
+.pkx-pips{display:inline-flex;gap:2px;flex:0 1 auto;min-width:0}
+.pkx-pips > i{width:4px;height:9px;border-radius:1px;background:var(--tx-line-strong)}
+.pkx-pips > i.is-left{background:var(--tx-warn)}
+.pkx-end__r > .btn{flex:0 0 auto}
+
+.pkx-earn{padding:14px 16px 14px}
+.pkx-earn__bar{display:flex;gap:2px;height:12px;border-radius:4px;overflow:hidden}
+.pkx-earn__bar > i{display:block;min-width:3px}
+.pkx-earn__key{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.pkx-earn__key li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 72px;align-items:center;gap:8px;font-size:12.5px}
+.pkx-earn__key li > i{width:10px;height:10px;border-radius:2px}
+.pkx-earn__n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx-ink-2)}
+.pkx-earn__p{color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+.pkx-earn__v{text-align:right;font-family:var(--tx-mono);font-weight:600;color:var(--tx-ink)}
+
+@media (max-width:900px){
+  .pkx-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pkx-stats__c:nth-child(3){border-left:0}
+  .pkx-stats__c:nth-child(n+3){border-top:1px solid var(--tx-line)}
+  .pkx-stats__v{font-size:21px}
+  .pkx-stats__v--name{font-size:17px}
+  .pkx-bar{flex-direction:column;flex-wrap:nowrap;align-items:stretch}
+  .pkx-chips2{flex-wrap:nowrap;overflow-x:auto;margin:0 calc(-1 * var(--w-bodygut,12px));padding:2px var(--w-bodygut,12px);scrollbar-width:none}
+  .pkx-chips2::-webkit-scrollbar{display:none}
+  .pkx-fc{flex:0 0 auto;min-height:40px}
+  .pkx-sort{margin-left:0}
+  .pkx-sort .seg{flex:1}
+  .pkx-sort .seg__b{flex:1;justify-content:center}
+  .pkx-c__join{min-height:40px}
+  .pkx-ph .pkx__tools{justify-content:flex-start}
+  .pkx-ph .ph__row{flex-wrap:wrap}
+  .pkx-ph .ph__id{flex:1 1 100%}
+  .pkx-ph .ph__acts{flex:1 1 100%;justify-content:flex-start}
+  .pkx-sort .seg{min-width:0;flex-wrap:nowrap}
+  .pkx-sort .seg__b{flex:1 1 0;min-width:0;padding-inline:6px;white-space:nowrap}
+}
+
+/* ── THE PACK DIALOG, FROM THE REFERENCE (4 Dec 2026) — `PackPanel.tsx` at a desk ──────────────────────────────
+   Centred over the whole window, the questions on the left and *How clients see it* on the right. Fixed, not the
+   `.modal`'s absolute: the reference dims the rail too, and a form this tall must not scroll the page behind it. */
+.pkm-scrim{position:fixed;inset:0;z-index:60;border:0;padding:0;background:var(--tx-scrim);animation:tx-fade var(--tx-t-base) var(--tx-ease)}
+.pkm{position:fixed;left:50%;top:50%;z-index:61;transform:translate(-50%,-50%);width:min(860px,calc(100vw - 48px));
+  max-height:calc(100dvh - 48px);display:flex;flex-direction:column;background:var(--tx-surface);
+  border:1px solid var(--tx-line-strong);border-radius:14px;box-shadow:var(--tx-e3);overflow:hidden;
+  animation:tx-pop-c var(--tx-t-base) var(--tx-ease)}
+.pkm:focus{outline:none}
+.pkm--out{animation:none;opacity:0;transform:translate(-50%,-48%);pointer-events:none;
+  transition:opacity var(--tx-t-fast) var(--tx-ease-exit),transform var(--tx-t-fast) var(--tx-ease-exit)}
+.pkm__hd{display:flex;align-items:center;gap:8px;padding:14px 14px 14px 22px;border-bottom:1px solid var(--tx-line)}
+.pkm__t{margin:0;margin-right:auto;font:750 17px/1.3 var(--tx-brand);letter-spacing:-.015em}
+.pkm__body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;overflow:hidden}
+.pkm-form{overflow-y:auto;padding:18px 22px 22px;display:flex;flex-direction:column;gap:16px}
+.pkm__foot{display:flex;align-items:center;gap:8px;padding:12px 16px 12px 22px;border-top:1px solid var(--tx-line)}
+.pkm-foot__n{margin:0 auto 0 0;font-size:12.5px;color:var(--tx-ink-3)}
+
+.pkm-l{margin:0 0 8px}
+.pkm-q{min-width:0}
+.pkm-f{margin:0}
+.pkm-f .affix,.pkm-f > .ctl{width:100%}
+.pkm-opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pkm-opts--2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pkm-o{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:60px;padding:10px 11px;text-align:left;
+  background:var(--tx-surface);border:1px solid var(--tx-line-strong);border-radius:10px;color:var(--tx-ink);font:inherit;cursor:pointer}
+.pkm-o b{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:650;line-height:1.25}
+.pkm-o span{font-size:11.5px;line-height:1.35;color:var(--tx-ink-3)}
+.pkm-o:hover{background-color:var(--tx-field-hover)}
+.pkm-o[aria-checked="true"],.pkm-o[aria-checked="true"]:hover{border-color:var(--tx-accent-text);background:var(--tx-accent-soft);
+  box-shadow:inset 0 0 0 1px var(--tx-accent-text)}
+.pkm-o:focus-visible,.pkm-seg button:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+
+.pkm-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;padding:3px;border-radius:10px;background:var(--tx-surface-3)}
+.pkm-seg button{min-height:34px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--tx-ink-2);
+  font:inherit;font-size:13px;font-weight:550;cursor:pointer}
+.pkm-seg button[aria-checked="true"]{background:var(--tx-surface);color:var(--tx-ink);font-weight:650;box-shadow:var(--tx-e1)}
+
+.pkm-prev{border-left:1px solid var(--tx-line);background:var(--tx-surface-2);padding:18px 18px 22px;overflow-y:auto}
+.pkm-prev__k{margin:0 0 10px;font:650 10.5px var(--tx-font);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-ink-3)}
+.pkm-card{position:relative;display:flex;flex-direction:column;gap:3px;padding:16px 16px 14px;border:1px solid var(--tx-line);
+  border-radius:12px;background:var(--tx-surface);overflow:clip}
+.pkm-card::before{content:'';position:absolute;inset:0 0 auto;height:3px;background:var(--svc)}
+.pkm-card__n{font-size:14.5px;font-weight:700;overflow-wrap:anywhere}
+.pkm-card__t{font-size:12px;color:var(--tx-ink-3)}
+.pkm-card__a{margin-top:8px;font:750 22px/1.1 var(--tx-brand);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.pkm-prev__note{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:var(--tx-surface-3);font-size:12.5px;line-height:1.5;color:var(--tx-ink-2)}
+.pkm-prev__note.is-ready{background:var(--tx-accent-soft);color:var(--tx-accent-text)}
+
+@media (max-width:900px){
+  .pkm__body{grid-template-columns:minmax(0,1fr);overflow-y:auto}
+  .pkm-form{overflow:visible}
+  .pkm-prev{border-left:0;border-top:1px solid var(--tx-line);overflow:visible}
+}
+/* In the phone's screen sheet the questions and the preview simply stack. */
+.pkx-sheet .pkm-form{padding:0;overflow:visible}
+.pkx-sheet .pkm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pkx-sheet .pkm-prev{margin:22px 0 0;padding:16px;border:1px solid var(--tx-line);border-radius:12px}
+.pkx-sheet .pkm-foot__n{margin:14px 0 0}
+.pkx-sheet .pkm-seg button{min-height:42px}
+.pkm .ctl--num,.pkx-sheet .ctl--num{text-align:left}
+
+/* ══ PACKAGES ON A PHONE, FROM THE REFERENCE (4 Dec 2026) ══════════════════════════════════════════════════════════
+   The top bar is the header (back to Business, *Packages*, its line), so the page's own `.ph` goes; the two lists
+   are tabs under it; the per-session check is a banner that opens the bars in place; the cards are compact, with the
+   service colour down the left edge, the price on the right and *Edit* in the ⋯; New pack is pinned at the foot. */
+.pkx-ptabs,.pkx-pnote,.pkx-mob{display:none}
+@media (max-width:620px){
+  .pkx-ph,.pkx-dsk{display:none}
+  .pkx-mob{display:inline}
+  .pkx-ptabs{display:grid;grid-template-columns:1fr 1fr;margin:0 calc(-1 * var(--w-bodygut,12px)) 14px;border-bottom:1px solid var(--tx-line)}
+  .pkx-ptabs button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:46px;padding:0 10px;
+    border:0;border-bottom:2px solid transparent;background:none;font:inherit;font-size:14.5px;font-weight:600;color:var(--tx-ink-3);cursor:pointer}
+  .pkx-ptabs button[aria-selected="true"]{color:var(--tx-ink);border-bottom-color:var(--tx-ink)}
+  .pkx-ptabs button > span{font-weight:500;color:var(--tx-ink-3)}
+  .pkx-ptabs button > .pkx-ptabs__n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;font-weight:inherit}
+  .pkx-ptabs button:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2px}
+
+  .pkx-stats__c .bov-fig__d{font-size:12px}
+  .pkx-pnote{display:block;margin-top:14px;padding:13px 14px;border:1px solid color-mix(in srgb,var(--tx-warn) 35%,var(--tx-line));
+    border-radius:12px;background:var(--tx-warn-soft);color:color-mix(in srgb,var(--tx-warn) 82%,var(--tx-ink))}
+  .pkx-pnote p{display:flex;gap:10px;margin:0;font-size:13.5px;line-height:1.5}
+  .pkx-pnote svg{flex:0 0 auto;margin-top:2px}
+  .pkx-pnote__more{display:inline;min-height:0;padding:0;border:0;background:none;font:inherit;font-weight:700;color:inherit;
+    text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .pkx-pnote .pkx-cost{padding:14px 0 2px}
+  .pkx-pnote .pkx-cost__n{color:inherit}
+  .pkx-side--cost,.pkx-sort{display:none}
+  .pkx-bar{margin-bottom:12px}
+  .pkx-g__t{flex-wrap:wrap;row-gap:2px}
+  .pkx-grid{gap:10px}
+
+  .pkx-c{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px;padding:14px 14px 0 17px;align-items:baseline}
+  .pkx-c::before{inset:0 auto 0 0;width:3px;height:auto}
+  .pkx-c__hd,.pkx-c__p{display:contents}
+  .pkx-c__n{grid-column:1;grid-row:1;font-size:16px}
+  .pkx-c__t{grid-column:1;grid-row:2;font-size:13px}
+  .pkx-c__amt{grid-column:2;grid-row:1;justify-self:end;font-size:21px}
+  .pkx-c__per{grid-column:2;grid-row:2;justify-self:end;text-align:right;font-size:12px}
+  .pkx-c.is-flag .pkx-c__per{color:var(--tx-warn);font-weight:650}
+  .pkx-c__s,.pkx-c__flag,.pkx-c__use,.pkx-c__ft,.pkx-c__ask{grid-column:1 / -1}
+  .pkx-c__flag{margin-top:8px}
+  .pkx-c__use{display:flex;align-items:center;gap:0;margin-top:8px;padding-top:0;font-size:13px}
+  .pkx-c__use > .pkx-c__bar{flex:1;min-width:24px;height:5px;margin-left:12px}
+  .pkx-c__use .pkx-c__best{margin-left:10px;display:inline-block}
+  .pkx-c__ft{margin:12px -14px 0 -17px;padding:4px 6px 4px 17px}
+  .pkx-c__ask{margin-bottom:14px}
+
+  .pkx-earn__key li{grid-template-columns:10px minmax(0,1fr) auto}
+  .pkx-earn__v{display:none}
+
+  /* Clear of the tab bar and its raised +, as Gym share's foot is: the content edge, not the padding edge. */
+  .pkx__bar{bottom:0;margin:8px 0 0;padding:14px 12px;
+    background:linear-gradient(to bottom,transparent,var(--tx-canvas) 34%);border-top:0}
+  .pkx__bar .btn{height:48px;border-color:var(--tx-ink);font-size:14.5px}
+  .pkx__bar .btn span{font-size:18px;line-height:1;margin-right:4px}
+}
+
+/* ── the two price lists as a slider (4 Dec 2026, the reference) ─────────────────────────────────────────────────
+   Two equal halves on one track, and a thumb that slides to the list on screen. Equal halves so the thumb's travel
+   is exactly its own width; a long gym name is cut with an ellipsis (its full name is the button's title). */
+.pkx-slide{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:10px;background:var(--tx-surface-3)}
+.pkx-slide__thumb{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:8px;
+  background:var(--tx-surface);box-shadow:var(--tx-e1);transition:transform var(--tx-t-base) var(--tx-ease)}
+.pkx-slide[data-on="gym"] .pkx-slide__thumb{transform:translateX(100%)}
+.pkx-slide button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;max-width:240px;
+  min-height:32px;padding:0 14px;border:0;background:none;font:inherit;font-size:13px;font-weight:550;color:var(--tx-ink-3);
+  white-space:nowrap;cursor:pointer;transition:color var(--tx-t-fast) var(--tx-ease)}
+.pkx-slide button[aria-checked="true"]{color:var(--tx-ink);font-weight:650}
+.pkx-slide button:focus-visible{outline:2px solid var(--tx-focus);outline-offset:1px;border-radius:8px}
+.pkx-slide__l{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pkx-slide__c{flex:0 0 auto;font-weight:500;color:var(--tx-ink-3);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.pkx-slide__thumb,.pkx-slide button{transition:none}}

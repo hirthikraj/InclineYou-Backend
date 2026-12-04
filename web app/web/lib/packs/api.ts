@@ -88,8 +88,12 @@ export interface PackWire {
 interface PackageWire {
   id: string;
   clientId: string;
+  packId: string | null;
+  status: string;
   sessionsTotal: number | null;
   sessionsRemaining: number | null;
+  /** Set on a single session's sale, which is not a pack anybody is "on". */
+  sessionId: string | null;
 }
 
 interface ClientWire {
@@ -157,6 +161,9 @@ export const getPacksData = cache(async (): Promise<PacksData> => {
     live: live.map((p): LivePackage => ({
       id: p.id,
       clientId: p.clientId,
+      packId: p.packId ?? null,
+      running: p.status === 'active',
+      single: p.sessionId != null,
       sessionsRemaining: p.sessionsRemaining ?? null,
       sessionsTotal: p.sessionsTotal ?? null,
     })),
