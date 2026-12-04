@@ -351,6 +351,8 @@ export interface PracticeMonth {
   billed: number;
   collected: number;
   takeHome: number;
+  /** 4 Dec 2026: the part of `takeHome` from gym clients; 0 from an older backend. */
+  takeHomeGym: number;
 }
 
 export interface PracticeTopClient {
@@ -375,4 +377,19 @@ export interface Practice {
     takeHome: number;
   };
   topClients: PracticeTopClient[];
+  /* ── 4 Dec 2026, the Reports page from the reference. Each is null from a backend that predates it, and the
+     card it feeds is then not drawn. ── */
+  /** The last `weeks` whole weeks before today: booked hours by ISO weekday (1 = Monday) and starting hour. */
+  week: { weeks: number; from: string; to: string; cells: { weekday: number; hour: number; weeksBooked: number; sessions: number }[] } | null;
+  /** The last `days` days: kept, no-shows and client cancels (no time of cancelling is stored, so no *late*). */
+  attendance: {
+    days: number; kept: number; noShows: number; clientCancelled: number;
+    byWeekday: { weekday: number; kept: number; noShows: number; clientCancelled: number }[];
+  } | null;
+  /** Packs that ended in the last `days` days, and what their clients did next. */
+  packEndings: { days: number; ended: number; renewed: number; left: number } | null;
+  /** Clients added in the span, prospects too, by lead source (null = not recorded). */
+  sources: { source: string | null; clients: number; trained: number; paying: number; earned: number }[] | null;
+  /** Every client with a session or a payment in the span — `topClients` without the cap. */
+  clients: (PracticeTopClient & { gym: boolean })[] | null;
 }

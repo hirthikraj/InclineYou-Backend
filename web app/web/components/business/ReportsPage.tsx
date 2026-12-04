@@ -2,15 +2,16 @@
 
 import { useMemo } from 'react';
 
-import { buildReport } from '@/lib/business/report';
+import { buildReport, windowStart } from '@/lib/business/report';
 import { csvFilename, downloadCsv } from '@/lib/money/csv';
-import type { Practice } from '@/lib/business/types';
+import type { ReportsStart } from '@/lib/business/api';
 import { TopBar } from '@/components/shell/TopBar';
-import { ReportsTab } from './ReportsTab';
+import { MONTH_LONG, ReportsBoard } from './ReportsBoard';
 import { BizHeader } from './BizHeader';
 
 /**
- * `/business/reports` — the practice's year, drawn from one response.
+ * `/business/reports` — the practice's year, drawn from one response and a few live reads beside it (redrawn from
+ * the reference, 4 Dec 2026: `ReportsBoard`).
  *
  * It used to be the expensive page in the section: a year of the diary, every
  * workout log and the whole payments book pulled in to be folded in the browser.
@@ -19,8 +20,8 @@ import { BizHeader } from './BizHeader';
  * ratios of figures the server already added up. `lib/business/report.ts` says
  * what that cost the page, figure by figure.
  */
-export function ReportsPage({ practice }: { practice: Practice }) {
-  const report = useMemo(() => buildReport(practice), [practice]);
+export function ReportsPage({ start }: { start: ReportsStart }) {
+  const report = useMemo(() => buildReport(start.practice), [start.practice]);
 
   /* THE EXPORT IS THE PAGE'S, NOT A CARD'S. It was a small *CSV* on the revenue
      card and wrote all twelve months of every series, so the label and the place
@@ -45,20 +46,25 @@ export function ReportsPage({ practice }: { practice: Practice }) {
     );
   };
 
+  const from = report.months[windowStart(report)];
+
   return (
     <>
-      <TopBar crumb="Business / Reports" title="Business" />
+      <TopBar crumb="Business / Reports" title="Reports" subtitle="How your business is doing" titleHref="/business" backLabel="Back to Business" />
       <main className="main" id="main-content">
         <BizHeader
+          className="rpx-ph"
           title="Reports"
-          subtitle="How the practice is doing, over the last twelve months"
+          subtitle={report.isEmpty || !from
+            ? 'How your training business is doing, and what to do next'
+            : `How your training business is doing since ${MONTH_LONG[from.month - 1]} ${from.year}, and what to do next`}
           showPeriod={false}
           onExport={report.isEmpty ? undefined : exportMonths}
           exportLabel="Export CSV"
         />
 
         <div className="body">
-          <ReportsTab report={report} />
+          <ReportsBoard report={report} start={start} />
         </div>
       </main>
     </>

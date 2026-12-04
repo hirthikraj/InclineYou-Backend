@@ -163,3 +163,11 @@ export function wholeMonthAverage(values: number[], months: ReportMonth[]): numb
   if (whole.length === 0) return 0;
   return Math.round(whole.reduce((s, v) => s + v, 0) / whole.length);
 }
+
+/** Where the Reports page's charts open (4 Dec 2026): the first month with money or sessions in it, never fewer
+ *  than six months drawn. The page's subtitle says *since* this month, so it is worked out once, here. */
+export function windowStart(r: PracticeReport): number {
+  const any = (i: number) => [r.takeHome, r.billed, r.collected, r.delivered, r.active].some((s) => (s[i] ?? 0) !== 0);
+  const first = r.months.findIndex((_, i) => any(i));
+  return Math.max(0, Math.min(first === -1 ? 0 : first, r.months.length - 6));
+}

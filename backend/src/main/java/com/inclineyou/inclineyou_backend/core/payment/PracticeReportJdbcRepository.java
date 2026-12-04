@@ -1,6 +1,11 @@
 package com.inclineyou.inclineyou_backend.core.payment;
 
+import com.inclineyou.inclineyou_backend.core.payment.dto.ClientEarning;
+import com.inclineyou.inclineyou_backend.core.payment.dto.LeadSourceRow;
 import com.inclineyou.inclineyou_backend.core.payment.dto.MonthAmounts;
+import com.inclineyou.inclineyou_backend.core.payment.dto.PackEndings;
+import com.inclineyou.inclineyou_backend.core.payment.dto.PracticeAttendance;
+import com.inclineyou.inclineyou_backend.core.payment.dto.PracticeWeek;
 import com.inclineyou.inclineyou_backend.core.payment.dto.MonthCount;
 import com.inclineyou.inclineyou_backend.core.payment.dto.Retention;
 import com.inclineyou.inclineyou_backend.core.payment.dto.SessionMonth;
@@ -134,5 +139,115 @@ public class PracticeReportJdbcRepository {
                 LIMIT 10
                 """, s.params(), (rs, i) -> new TopClient(rs.getString("id"), rs.getString("name"), rs.getInt("sessions"),
                 Money.format(rs.getBigDecimal("collected")), Money.format(rs.getBigDecimal("yours"))));
+    }
+
+    /* ── 4 Dec 2026: the Reports page from the reference. Each read below is over its own window, named by the
+       caller; none of them changes a figure above. ── */
+
+    private Map<String, Object> window(Span s, Instant from, Instant to) {
+        var p = s.params();
+        p.put("wFrom", Timestamp.from(from));
+        p.put("wTo", Timestamp.from(to));
+        return p;
+    }
+
+    /** The trainer's part of what gym clients paid, by month (the rest of {@code takeHome} is their own clients'). */
+    public List<MonthAmounts> gymTakeHomeByMonth(Span s) {
+        return jdbc.query("""
+                SELECT to_char(y.paid_at AT TIME ZONE :tz, 'YYYY-MM') AS m, sum(coalesce(sh.share, y.amount)) AS take_home
+                FROM payment y JOIN client c ON c.id = y.client_id
+                LEFT JOIN payment_trainer_share sh ON sh.payment_id = y.id
+                WHERE y.trainer_id = :tid::uuid AND y.deleted_at IS NULL AND y.status = 'paid' AND c.client_type = 'gym'
+                  AND y.paid_at >= :fromAt AND y.paid_at < :toAt GROUP BY 1
+                """, s.params(), (rs, i) -> new MonthAmounts(rs.getString("m"), rs.getBigDecimal("take_home"), null));
+    }
+
+    /** Booked (not cancelled) trainer sessions in [from, to), by ISO weekday and starting hour in the workspace's zone. */
+    public List<PracticeWeek.Cell> weekCells(Span s, Instant from, Instant to) {
+        return jdbc.query("""
+                SELECT extract(isodow FROM scheduled_at AT TIME ZONE :tz)::int AS wd,
+                       extract(hour FROM scheduled_at AT TIME ZONE :tz)::int AS hr,
+                       count(DISTINCT floor(extract(epoch FROM scheduled_at - CAST(:wFrom AS timestamptz)) / 604800)) AS weeks,
+                       count(*) AS n
+                FROM scheduled_session
+                WHERE trainer_id = :tid::uuid AND deleted_at IS NULL AND logged_by = 'trainer'   -- R107
+                  AND status <> 'cancelled' AND scheduled_at >= :wFrom AND scheduled_at < :wTo
+                GROUP BY 1, 2 ORDER BY 1, 2
+                """, window(s, from, to), (rs, i) -> new PracticeWeek.Cell(rs.getInt("wd"), rs.getInt("hr"),
+                rs.getInt("weeks"), rs.getInt("n")));
+    }
+
+    /** Kept, no-shows and client cancels in [from, to), by ISO weekday. */
+    public List<PracticeAttendance.Day> attendanceByWeekday(Span s, Instant from, Instant to) {
+        return jdbc.query("""
+                SELECT extract(isodow FROM scheduled_at AT TIME ZONE :tz)::int AS wd,
+                       count(*) FILTER (WHERE status = 'done') AS kept,
+                       count(*) FILTER (WHERE status = 'no_show') AS no_shows,
+                       count(*) FILTER (WHERE status = 'cancelled' AND cancel_reason = 'client') AS client_cancelled
+                FROM scheduled_session
+                WHERE trainer_id = :tid::uuid AND deleted_at IS NULL AND logged_by = 'trainer'   -- R107
+                  AND scheduled_at >= :wFrom AND scheduled_at < :wTo
+                GROUP BY 1 ORDER BY 1
+                """, window(s, from, to), (rs, i) -> new PracticeAttendance.Day(rs.getInt("wd"), rs.getInt("kept"),
+                rs.getInt("no_shows"), rs.getInt("client_cancelled")));
+    }
+
+    /** Packs that completed or expired in [from, to), and what their clients did next. */
+    public PackEndings packEndings(Span s, Instant from, Instant to, int days) {
+        return jdbc.queryForObject("""
+                SELECT count(*) AS ended,
+                       count(*) FILTER (WHERE r.renewed) AS renewed,
+                       count(*) FILTER (WHERE NOT r.renewed AND (c.archived_at IS NOT NULL OR c.deleted_at IS NOT NULL)) AS gone
+                FROM package p JOIN client c ON c.id = p.client_id
+                CROSS JOIN LATERAL (SELECT EXISTS (
+                    SELECT 1 FROM package q
+                    WHERE q.trainer_id = p.trainer_id AND q.client_id = p.client_id AND q.id <> p.id
+                      AND q.deleted_at IS NULL AND q.session_id IS NULL AND q.status NOT IN ('cancelled', 'refunded')
+                      AND q.created_at > p.created_at) AS renewed) r
+                WHERE p.trainer_id = :tid::uuid AND p.deleted_at IS NULL AND p.session_id IS NULL
+                  AND p.status IN ('completed', 'expired') AND p.closed_at >= :wFrom AND p.closed_at < :wTo
+                """, window(s, from, to), (rs, i) -> new PackEndings(days, rs.getInt("ended"), rs.getInt("renewed"),
+                rs.getInt("gone")));
+    }
+
+    /** Clients added in the span (prospects too), by lead source. */
+    public List<LeadSourceRow> leadSources(Span s) {
+        return jdbc.query("""
+                SELECT c.lead_source AS src, count(*) AS clients,
+                       count(*) FILTER (WHERE coalesce(x.n, 0) > 0) AS trained,
+                       count(*) FILTER (WHERE coalesce(y.collected, 0) > 0) AS paying,
+                       coalesce(sum(y.yours), 0) AS earned
+                FROM client c
+                LEFT JOIN (SELECT client_id, count(*) AS n FROM scheduled_session
+                           WHERE trainer_id = :tid::uuid AND deleted_at IS NULL AND logged_by = 'trainer' AND status = 'done'   -- R107
+                             AND scheduled_at >= :fromAt AND scheduled_at < :toAt GROUP BY client_id) x ON x.client_id = c.id
+                LEFT JOIN (SELECT y.client_id, sum(y.amount) AS collected, sum(coalesce(sh.share, y.amount)) AS yours
+                           FROM payment y LEFT JOIN payment_trainer_share sh ON sh.payment_id = y.id
+                           WHERE y.trainer_id = :tid::uuid AND y.deleted_at IS NULL AND y.status = 'paid'
+                             AND y.paid_at >= :fromAt AND y.paid_at < :toAt GROUP BY y.client_id) y ON y.client_id = c.id
+                WHERE c.trainer_id = :tid::uuid AND c.deleted_at IS NULL
+                  AND c.created_at >= :fromAt AND c.created_at < :toAt
+                GROUP BY 1 ORDER BY count(*) DESC, 1
+                """, s.params(), (rs, i) -> new LeadSourceRow(rs.getString("src"), rs.getInt("clients"),
+                rs.getInt("trained"), rs.getInt("paying"), Money.format(rs.getBigDecimal("earned"))));
+    }
+
+    /** {@link #topClients} without the cap, with whether each is a gym client. */
+    public List<ClientEarning> clientEarnings(Span s) {
+        return jdbc.query("""
+                SELECT c.id::text AS id, c.name, c.client_type = 'gym' AS gym, coalesce(x.n, 0) AS sessions,
+                       coalesce(y.collected, 0) AS collected, coalesce(y.yours, 0) AS yours
+                FROM client c
+                LEFT JOIN (SELECT client_id, count(*) AS n FROM scheduled_session
+                           WHERE trainer_id = :tid::uuid AND deleted_at IS NULL AND logged_by = 'trainer' AND status = 'done'   -- R107
+                             AND scheduled_at >= :fromAt AND scheduled_at < :toAt GROUP BY client_id) x ON x.client_id = c.id
+                LEFT JOIN (SELECT y.client_id, sum(y.amount) AS collected, sum(coalesce(sh.share, y.amount)) AS yours
+                           FROM payment y LEFT JOIN payment_trainer_share sh ON sh.payment_id = y.id
+                           WHERE y.trainer_id = :tid::uuid AND y.deleted_at IS NULL AND y.status = 'paid'
+                             AND y.paid_at >= :fromAt AND y.paid_at < :toAt GROUP BY y.client_id) y ON y.client_id = c.id
+                WHERE c.trainer_id = :tid::uuid AND (x.n > 0 OR y.collected > 0)
+                ORDER BY coalesce(y.yours, 0) DESC, coalesce(x.n, 0) DESC, c.id
+                """, s.params(), (rs, i) -> new ClientEarning(rs.getString("id"), rs.getString("name"), rs.getBoolean("gym"),
+                rs.getInt("sessions"), Money.format(rs.getBigDecimal("collected")), Money.format(rs.getBigDecimal("yours"))));
     }
 }

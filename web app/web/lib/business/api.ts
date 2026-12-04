@@ -22,6 +22,7 @@ import {
   type SummaryMonth,
   type Arrangement,
   type GymMoney,
+  type GymMonth,
   type GymSettlement,
   type Payout,
   type Practice,
@@ -547,13 +548,18 @@ interface PracticeFullWire {
   currency: string;
   months: {
     month: string; delivered: number; noShows: number; cancelled: number; activeClients: number;
-    newClients: number; archived: number; billed: string; collected: string; takeHome: string;
+    newClients: number; archived: number; billed: string; collected: string; takeHome: string; takeHomeGym?: string;
   }[];
   headline: {
     delivered: number; retentionPercent: number | null; busiestMonth: string | null;
     averageSessionsPerClientPerWeek: number | null; takeHome: string;
   };
   topClients: { clientId: string; clientName: string | null; sessions: number; collected: string; yours: string }[];
+  week?: Practice['week'];
+  attendance?: Practice['attendance'];
+  packEndings?: Practice['packEndings'];
+  sources?: { source: string | null; clients: number; trained: number; paying: number; earned: string }[];
+  clients?: { clientId: string; clientName: string | null; gym: boolean; sessions: number; collected: string; yours: string }[];
 }
 
 export async function getPractice(months = 12): Promise<Practice> {
@@ -563,7 +569,7 @@ export async function getPractice(months = 12): Promise<Practice> {
     months: w.months.map((m) => ({
       month: m.month, delivered: m.delivered, noShows: m.noShows, cancelled: m.cancelled,
       activeClients: m.activeClients, newClients: m.newClients, archived: m.archived,
-      billed: n(m.billed), collected: n(m.collected), takeHome: n(m.takeHome),
+      billed: n(m.billed), collected: n(m.collected), takeHome: n(m.takeHome), takeHomeGym: n(m.takeHomeGym),
     })),
     headline: {
       delivered: w.headline.delivered,
@@ -576,18 +582,95 @@ export async function getPractice(months = 12): Promise<Practice> {
       clientId: t.clientId, name: clientLabel(t.clientName), deleted: t.clientName == null, sessions: t.sessions,
       collected: n(t.collected), yours: n(t.yours),
     })),
+    week: w.week ?? null,
+    attendance: w.attendance ?? null,
+    packEndings: w.packEndings ?? null,
+    sources: w.sources ? w.sources.map((x) => ({ ...x, earned: n(x.earned) })) : null,
+    clients: w.clients
+      ? w.clients.map((t) => ({
+          clientId: t.clientId, name: clientLabel(t.clientName), deleted: t.clientName == null, gym: t.gym,
+          sessions: t.sessions, collected: n(t.collected), yours: n(t.yours),
+        }))
+      : null,
   };
 }
 
-/** What the Reports page opens on: a year, and the clock the month cells are labelled against. */
-export async function getReportsStart(): Promise<{
+/**
+ * WHAT THE REPORTS PAGE OPENS ON (4 Dec 2026, redrawn from the reference). The year (`/v1/reports/practice`), and
+ * beside it the few live facts its cards quote rather than re-derive:
+ *   · `owed` / `renewals` — the Payments page's own side read, so *who owes* and *whose pack is ending* say the same
+ *     thing on both pages;
+ *   · `clients` — the roster's figures (last session, missed in a row), for *Clients to talk to*;
+ *   · `hours` — the working week, the ground *How full your week is* is drawn on (null when none is set);
+ *   · `gym` — what the gym owes, from Gym share's settlement (null without a gym or terms).
+ * Every side read but the year may fail on its own: its card goes quiet, the page still opens.
+ */
+export interface ReportClient {
+  id: string; name: string; status: string; gym: boolean;
+  lastDoneAt: number | null; nextSessionAt: number | null; missedStreak: number;
+}
+
+export interface ReportsStart {
   now: number;
-  setupComplete: boolean;
+  today: string;
   practice: Practice;
-}> {
+  owed: OwedClient[] | null;
+  renewals: RenewalItem[] | null;
+  clients: ReportClient[] | null;
+  hours: { weekday: number; start: string; end: string }[] | null;
+  gym: { name: string; balanceDue: number; unpaid: GymMonth[]; running: GymMonth | null } | null;
+}
+
+interface ReportClientWire {
+  id: string; name: string | null; status: string; clientType: string;
+  stats?: { lastDoneAt: number | null; nextSessionAt: number | null; missedStreak: number };
+}
+
+export async function getReportsStart(): Promise<ReportsStart & { setupComplete: boolean }> {
   const now = Date.now();
-  const [me, practice] = await Promise.all([get<MeWire>('/v1/me'), getPractice(12)]);
-  return { now, setupComplete: me.setupCompletedAt !== null, practice };
+  const d = new Date(now);
+  const thisKey = ym(d);
+  // The same reach as Gym share (the server's 24 months), so *what the gym owes* is the same figure on both pages.
+  const fromKey = ym(new Date(d.getFullYear(), d.getMonth() - 23, 1));
+  const quiet = <T,>(p: Promise<T>): Promise<T | null> => p.catch((e) => {
+    if (e instanceof BusinessApiError && (e.status === 401 || e.status === 403)) throw e;
+    return null;
+  });
+
+  const [me, practice, side, clients, hours] = await Promise.all([
+    get<MeWire>('/v1/me'),
+    getPractice(12),
+    quiet(getPaymentsSide()),
+    quiet(listAll<ReportClientWire>('/v1/clients?view=summary&status=all', (p) => get<ListEnvelope<ReportClientWire>>(p))),
+    quiet(get<ListEnvelope<{ weekday: number; start: string; end: string }>>('/v1/working-hours').then((w) => w.items ?? [])),
+  ]);
+  const gymMoneyRead = me.gymName ? await quiet(get<GymWire>(`/v1/money/gym?from=${fromKey}&to=${thisKey}`).then(gymMoney)) : null;
+  const settlement = gymMoneyRead?.settlement ?? null;
+
+  return {
+    now,
+    today: todayIn(me.workspace.timezone, now),
+    setupComplete: me.setupCompletedAt !== null,
+    practice,
+    owed: side?.owed ?? null,
+    renewals: side?.renewals ?? null,
+    clients: clients
+      ? clients.map((c) => ({
+          id: c.id, name: c.name ?? 'Unnamed', status: c.status, gym: c.clientType === 'gym',
+          lastDoneAt: c.stats?.lastDoneAt ?? null, nextSessionAt: c.stats?.nextSessionAt ?? null,
+          missedStreak: c.stats?.missedStreak ?? 0,
+        }))
+      : null,
+    hours: hours && hours.length > 0 ? hours : null,
+    gym: settlement && me.gymName
+      ? {
+          name: me.gymName,
+          balanceDue: settlement.balanceDue,
+          unpaid: settlement.months.filter((m) => !m.soFar && (m.balance ?? 0) > 0),
+          running: settlement.months.find((m) => m.soFar) ?? null,
+        }
+      : null,
+  };
 }
 
 /**

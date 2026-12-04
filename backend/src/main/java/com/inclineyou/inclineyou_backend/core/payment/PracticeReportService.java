@@ -1,9 +1,11 @@
 package com.inclineyou.inclineyou_backend.core.payment;
 
 import com.inclineyou.inclineyou_backend.core.payment.PracticeReportJdbcRepository.Span;
+import com.inclineyou.inclineyou_backend.core.payment.dto.PracticeAttendance;
 import com.inclineyou.inclineyou_backend.core.payment.dto.PracticeHeadline;
 import com.inclineyou.inclineyou_backend.core.payment.dto.PracticeMonth;
 import com.inclineyou.inclineyou_backend.core.payment.dto.PracticeReport;
+import com.inclineyou.inclineyou_backend.core.payment.dto.PracticeWeek;
 import com.inclineyou.inclineyou_backend.core.tenant.WorkspaceClock;
 import com.inclineyou.inclineyou_backend.shared.exception.ApiException;
 import com.inclineyou.inclineyou_backend.shared.util.Money;
@@ -13,6 +15,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -45,6 +48,11 @@ import java.util.UUID;
  *   <li><b>topClients</b> — the top ten by money collected in the span, then by
  *       sessions; {@code yours} is the trainer's part of that collection.</li>
  * </ul>
+ *
+ * <p>Added 4 Dec 2026 for the Reports page from the reference, each over the window it names (the records say what
+ * they count): {@code takeHomeGym} per month; {@code week} — the last {@value #WEEK_WEEKS} whole weeks before today;
+ * {@code attendance} and {@code packEndings} — the last {@value #RECENT_DAYS} days to now; {@code sources} and
+ * {@code clients} — the span.
  */
 @Service
 @RequiredArgsConstructor
@@ -54,10 +62,12 @@ public class PracticeReportService {
     private final WorkspaceClock clock;
 
     private static final int MAX_MONTHS = 24;
+    static final int WEEK_WEEKS = 4;
+    static final int RECENT_DAYS = 90;
 
     private static final class Acc {
         int delivered, noShows, cancelled, active, fresh, archived;
-        BigDecimal billed = BigDecimal.ZERO, collected = BigDecimal.ZERO, takeHome = BigDecimal.ZERO;
+        BigDecimal billed = BigDecimal.ZERO, collected = BigDecimal.ZERO, takeHome = BigDecimal.ZERO, takeHomeGym = BigDecimal.ZERO;
     }
 
     public PracticeReport practice(UUID trainerId, Integer months) {
@@ -87,6 +97,7 @@ public class PracticeReportService {
             a.collected = m.a();
             a.takeHome = m.b();
         }
+        for (var m : report.gymTakeHomeByMonth(span)) acc.computeIfAbsent(m.month(), k -> new Acc()).takeHomeGym = m.a();
 
         var rows = new ArrayList<PracticeMonth>(n);
         int delivered = 0;
@@ -96,7 +107,8 @@ public class PracticeReportService {
         for (YearMonth m = first; !m.isAfter(last); m = m.plusMonths(1)) {
             var a = acc.getOrDefault(m.toString(), new Acc());
             rows.add(new PracticeMonth(m.toString(), a.delivered, a.noShows, a.cancelled, a.active, a.fresh, a.archived,
-                    Money.format(a.billed), Money.format(a.collected), Money.format(a.takeHome)));
+                    Money.format(a.billed), Money.format(a.collected), Money.format(a.takeHome),
+                    Money.format(a.takeHomeGym)));
             delivered += a.delivered;
             takeHome = takeHome.add(a.takeHome);
             if (a.delivered > busiestN) { busiestN = a.delivered; busiest = m.toString(); }
@@ -117,7 +129,24 @@ public class PracticeReportService {
 
         var top = report.topClients(span);
 
+        // The week: whole weeks ending at the start of today, so a half-run day is never read as an empty one.
+        LocalDate today = LocalDate.now(zone);
+        Instant weekTo = today.atStartOfDay(zone).toInstant();
+        Instant weekFrom = today.minusWeeks(WEEK_WEEKS).atStartOfDay(zone).toInstant();
+        var week = new PracticeWeek(WEEK_WEEKS, today.minusWeeks(WEEK_WEEKS).toString(), today.toString(),
+                report.weekCells(span, weekFrom, weekTo));
+
+        Instant now = Instant.now();
+        Instant recent = now.minus(RECENT_DAYS, ChronoUnit.DAYS);
+        var days = report.attendanceByWeekday(span, recent, now);
+        var attendance = new PracticeAttendance(RECENT_DAYS,
+                days.stream().mapToInt(PracticeAttendance.Day::kept).sum(),
+                days.stream().mapToInt(PracticeAttendance.Day::noShows).sum(),
+                days.stream().mapToInt(PracticeAttendance.Day::clientCancelled).sum(), days);
+
         return new PracticeReport(clock.currency(), rows,
-                new PracticeHeadline(delivered, retention, busiest, avg, Money.format(takeHome)), top);
+                new PracticeHeadline(delivered, retention, busiest, avg, Money.format(takeHome)), top,
+                week, attendance, report.packEndings(span, recent, now, RECENT_DAYS),
+                report.leadSources(span), report.clientEarnings(span));
     }
 }

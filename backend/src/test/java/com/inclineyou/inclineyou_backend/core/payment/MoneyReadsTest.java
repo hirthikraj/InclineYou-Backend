@@ -182,6 +182,50 @@ class MoneyReadsTest {
     }
 
     @Test
+    @DisplayName("practice report, 4 Dec 2026: the week, attendance by weekday, packs that ended, lead sources, every client")
+    void practiceInsights() {
+        var p = new HashMap<String, Object>(Map.of("t", trainer.toString(), "c", client.toString()));
+        jdbc.update("UPDATE client SET lead_source = 'referral' WHERE id = :c::uuid", p);
+        // Two days ago, three: kept, a no-show, a client cancel, a trainer cancel (not a miss, and not booked).
+        String[][] rows = {{"done", null}, {"no_show", null}, {"cancelled", "client"}, {"cancelled", "trainer"}};
+        for (int k = 0; k < rows.length; k++) {
+            p.put("s", rows[k][0]);
+            p.put("r", rows[k][1] == null ? "" : rows[k][1]);
+            p.put("h", 48 + k);
+            jdbc.update("""
+                    INSERT INTO scheduled_session (id, trainer_id, client_id, scheduled_at, duration_minutes, ends_at, status, cancel_reason)
+                    VALUES (gen_random_uuid(), :t::uuid, :c::uuid, date_trunc('hour', now()) - make_interval(hours => :h), 60,
+                            date_trunc('hour', now()) - make_interval(hours => :h) + interval '60 minutes', :s, nullif(:r, ''))""", p);
+        }
+        // A pack that ended last week, and the one bought after it (setUp's): renewed.
+        jdbc.update("""
+                INSERT INTO package (id, trainer_id, client_id, name, service, basis, sessions_total, sessions_remaining,
+                                     amount, currency, start_date, status, closed_at, created_at)
+                VALUES (gen_random_uuid(), :t::uuid, :c::uuid, 'Old pack', 'floor', 'sessions', 4, 0, 3000, 'INR',
+                        current_date - 40, 'completed', now() - interval '7 days', now() - interval '40 days')""", p);
+        ledger.record(trainer, pack, body("amount", "4000.00", "method", "upi"));
+
+        var r = practice.practice(trainer, 3);
+        assertEquals(4, r.week().weeks());
+        assertEquals(2, r.week().cells().stream().mapToInt(c -> c.sessions()).sum(), "booked: the kept one and the no-show; both cancels are out");
+        assertTrue(r.week().cells().stream().allMatch(c -> c.weeksBooked() == 1));
+        assertEquals(1, r.attendance().kept());
+        assertEquals(1, r.attendance().noShows());
+        assertEquals(1, r.attendance().clientCancelled(), "a trainer's cancel is not the client's miss");
+        assertEquals(1, r.packEndings().ended());
+        assertEquals(1, r.packEndings().renewed());
+        assertEquals(0, r.packEndings().left());
+        var src = r.sources().stream().filter(x -> "referral".equals(x.source())).findFirst().orElseThrow();
+        assertEquals(1, src.clients());
+        assertEquals(1, src.trained());
+        assertEquals(1, src.paying());
+        assertEquals("4000.00", src.earned());
+        assertEquals(1, r.clients().size());
+        assertFalse(r.clients().get(0).gym());
+        assertEquals("0.00", r.months().get(r.months().size() - 1).takeHomeGym());
+    }
+
+    @Test
     @DisplayName("summary: takeHome equals collected for independent clients")
     void takeHome() {
         ledger.record(trainer, pack, body("amount", "4000.00", "method", "upi"));
