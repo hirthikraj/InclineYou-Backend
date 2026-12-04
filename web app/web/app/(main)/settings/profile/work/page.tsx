@@ -1,4 +1,5 @@
 import { WorkPanel } from '@/components/settings/WorkPanel';
+import { getHomeVisitPacks } from '@/lib/packs/api';
 import { getIdentity, getWorkingWeek } from '@/lib/profile/api';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,19 @@ export const metadata = { title: 'Work & hours · InclineYou' };
  * not the trainer's — see the note at the top of `WorkPanel`.
  */
 export default async function Page() {
-  const [identity, hours] = await Promise.all([getIdentity(), getWorkingWeek()]);
+  // The home-visit prices are a read of the price list, drawn and never saved here — so a failure there is said in
+  // the card (null) rather than taking the whole tab down with it, unlike the two records this tab writes.
+  const [identity, hours, homePacks] = await Promise.all([
+    getIdentity(),
+    getWorkingWeek(),
+    getHomeVisitPacks().catch(() => null),
+  ]);
 
-  return <WorkPanel identity={identity} hours={hours} />;
+  return (
+    <WorkPanel
+      identity={identity}
+      hours={hours}
+      homePacks={homePacks?.map((p) => ({ id: p.id, name: p.name, sessions: p.sessions, amount: p.amount, basis: p.basis, validityDays: p.validityDays })) ?? null}
+    />
+  );
 }

@@ -60,6 +60,7 @@ async function call<T>(path: string, options: Parameters<typeof api>[1] = {}): P
 
 interface TrainerWire {
   name: string | null;
+  headline?: string | null;
   gymName: string | null;
   trainingModes: string[] | null;
   setupComplete: boolean;
@@ -150,6 +151,7 @@ export const getPacksData = cache(async (): Promise<PacksData> => {
 
   const me: PacksTrainer = {
     name: trainer?.name ?? '',
+    headline: trainer?.headline?.trim() || null,
     gymName: trainer?.gymName?.trim() ? trainer.gymName.trim() : null,
     trainingModes: trainer?.trainingModes ?? [],
     setupComplete: trainer?.setupComplete !== false,
@@ -170,6 +172,18 @@ export const getPacksData = cache(async (): Promise<PacksData> => {
     clientNames: new Map(clients.map((c) => [c.id, c.name ?? 'Unnamed'])),
     now,
   };
+});
+
+/**
+ * The trainer's own live home-visit packs, for the Work & hours tab's *Home visit price* (4 Dec 2026). Read-only there:
+ * prices are set on Packages. One list call, not `getPacksData`, which also reads every package and client.
+ */
+export const getHomeVisitPacks = cache(async (): Promise<PriceListPack[]> => {
+  const packs = await listAll<PackWire>('/v1/packs?status=all', (p) => call<ListEnvelope<PackWire>>(p));
+  return packs
+    .map(parsePack)
+    .filter((p) => p.service === 'home_visit' && p.status === 'active' && p.owner === 'trainer')
+    .sort((a, b) => a.orderIndex - b.orderIndex);
 });
 
 /* Types only: a value re-exported from a `server-only` module drags this file

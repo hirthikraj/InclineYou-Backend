@@ -428,6 +428,63 @@ The redesigned setup flow counts step 1 as answered only once `name` and `gender
 are both set, so a PATCH that dropped it would leave a trainer unable to finish
 setup — which is what it did before V6.
 
+**`city` and `numberOnPage` (V55, 4 Dec 2026)** are on `trainer_business`. `city` is free text up to 80 characters,
+stored trimmed, with `""` clearing it; over 80 is `400 VALIDATION`. `numberOnPage` (default false) puts the trainer's own
+number on their public join page: `GET /v1/join/{slug}` then carries `trainerPhone`, and carries `trainerCity` whenever
+a city is set. Both come back on `GET`/`PATCH /v1/trainers/me`.
+
+**`certificationDetails`, `studyingFor` and `studyingExpected` (V56, 4 Dec 2026)** are on `trainer_business`.
+`certificationDetails` is an object keyed by an id in `certifications`, each `{year, validUntil, number, hidden}`, all
+optional: `year` 1950 to this year, `validUntil` `YYYY-MM`, `number` ≤ 40, `hidden` kept only when true. It is sent whole
+(`{}` clears it); a key not on the list (after this PATCH's own `certifications`) is `400 VALIDATION`, and a certificate
+taken off the list loses its details. A `hidden` certificate stays on the trainer's list and is left out of everything a
+client reads — the invite card, `/v1/portal/me` and `GET /v1/join/{slug}` — through `shown_certifications()`; no client
+ever receives the year, expiry or number. `studyingFor` (≤ 120, `""` clears) and `studyingExpected` (`YYYY-MM`, `""`
+clears) are the trainer's own record and are not shown to clients. All three come back on `GET`/`PATCH /v1/trainers/me`
+(`certificationDetails` as `{}` when none, the other two absent).
+
+**The Experience tab (V57, 4 Dec 2026)**, all on `trainer_business`. `coachingSince` (a year, 1950 to this year;
+`null` clears) — setting it also writes `experienceBand` to the band the year implies, so the phone's band stays right;
+the years themselves are never stored. `showSinceYear` (default false): the join page reads "Coaching since {year}"
+rather than the band. `clientsBefore` (0–100000, `null` clears): about how many before InclineYou. `coachedPlaces`, sent
+whole, ≤ 10 of `{place (≤ 80, required), role (≤ 80), from, to, current}` with years 1950 to this year and `to ≥ from`;
+`current: true` drops `to`, and a blank place is skipped. `experienceWith` ≤ 4 of `beginners · busy_professionals · women ·
+over_50s · athletes · injury_return · natal` (adults only, so no teenagers); `highlights` ≤ 3 lines of ≤ 120, blanks
+dropped. Anything else is `400 VALIDATION`. The response also carries `coached` — `{clients, sessions, firstSessionOn}`,
+what `trainer_coached_counts()` sees: distinct clients with a delivered session the trainer ran (`logged_by = 'trainer'`),
+those sessions, and the first one's day. `GET /v1/join/{slug}` carries all of it as `trainerExperience`, with `band`
+derived from the start year when there is one and `clientsCoached` = `clientsBefore` + the clients counted.
+
+**`specialityNotes` (V58, 4 Dec 2026)** is on `trainer_business`: one line per speciality on how the trainer coaches it,
+an object keyed by an id in `specialities`, each ≤ 100 characters (trimmed; a blank one is dropped). Sent whole, `{}`
+clears; a key not on the list (after this PATCH's own `specialities`) is `400 VALIDATION`, and a speciality taken off the
+list loses its line. Back on `GET`/`PATCH /v1/trainers/me` (`{}` when none) and on `GET /v1/join/{slug}` as
+`trainerSpecialityNotes`. The roster (`GET /v1/clients`, L3) gained `goal` the same day (null when none), which the
+Specialities tab reads for *What your clients came for*.
+
+**`languageLevels` (V59, 4 Dec 2026)** is on `trainer_business`: how well the trainer coaches in each language, an
+object keyed by an id in `languages`, each `fluent · comfortable · basic`. An absent entry reads as fluent (what every
+list before V59 meant). Sent whole, `{}` clears; a key not on the list (after this PATCH's own `languages`) or another
+value is `400 VALIDATION`, and a language taken off the list loses its level. Back on `GET`/`PATCH /v1/trainers/me`
+(`{}` when none) and on `GET /v1/join/{slug}` as `trainerLanguageLevels`. Nothing searches by language.
+
+**`onlinePlatform` and `onlineAnywhere` (V60, 4 Dec 2026)** are on `trainer_business`, for the redesigned Work & hours
+tab: what live online sessions run on (`google_meet · zoom · whatsapp_video`; `""` clears, another value is
+`400 VALIDATION`) and whether online clients outside the trainer's city are taken (a boolean, default false). A label for
+the client only: no link is made, stored or sent. Both are kept when `online` leaves `trainingModes`. Back on
+`GET`/`PATCH /v1/trainers/me`. `GET /v1/join/{slug}` gains `trainerWork` — `modes`, and each mode's part only while that
+mode is on: `gymName` (gym_floor), `serviceAreas` (home_visit, else `[]`), `onlinePlatform` and `onlineAnywhere`
+(online, else absent and false).
+
+**`googleReviewsUrl`, `websiteUrl` and `facebookUrl` (V61, 5 Dec 2026)** are on `trainer_business`, for the redesigned
+Social links tab. `""` clears each, absent leaves it. The Google link is kept as pasted (a Maps URL has no single
+canonical shape) but must be on a Google host (`google.*`, `goo.gl`, `g.page`, `g.co`, `share.google`); the website is
+any http(s) address, `https://` added to a bare domain; the Facebook page is reduced to `https://www.facebook.com/<page>`
+(or `profile.php?id=`), and a post, share sheet or other facebook.com path is refused. Each refusal is `400 VALIDATION`
+with a sentence naming what the field wants. Back on `GET`/`PATCH /v1/trainers/me` (null when not set) and on
+`GET /v1/join/{slug}` as `trainerGoogleReviewsUrl`, `trainerWebsiteUrl` and `trainerFacebookUrl` (absent when not set).
+Nothing reads, counts or posts to them.
+
 Three rules on the V33 identity fields:
 
 - `headline` is capped at **80** characters and `bio` at **1200**, and both are

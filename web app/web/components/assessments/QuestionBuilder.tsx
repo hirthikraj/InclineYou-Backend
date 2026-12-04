@@ -64,6 +64,9 @@ export function QuestionBuilder({
   required,
   max,
   listLabel = 'Questions this assessment asks',
+  bare = false,
+  writeLabel = 'Write a question',
+  writeHint,
 }: {
   items: QuestionWire[];
   /** Suggested questions to add from. Empty draws no "All questions" list and no "Add them all". */
@@ -78,6 +81,11 @@ export function QuestionBuilder({
   max?: number;
   /** What the list is, read aloud before it. */
   listLabel?: string;
+  /** No head row and no "nothing is asked" line: the card around it already counts (the join page, 4 Dec 2026). */
+  bare?: boolean;
+  writeLabel?: string;
+  /** A line beside the write button, e.g. examples of what to ask. */
+  writeHint?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [armed, setArmed] = useState<number | null>(null);
@@ -124,7 +132,7 @@ export function QuestionBuilder({
 
   return (
     <div className="asm-pick">
-      <div className="asm-pick__hd">
+      {!bare && <div className="asm-pick__hd">
         {(items.length > 0 || bank.length > 0) && (
           <Button
             variant="ghost"
@@ -135,13 +143,13 @@ export function QuestionBuilder({
           </Button>
         )}
         <span className="asm-pick__n">{max ? `${items.length} of ${max}` : `${items.length} asked`}</span>
-      </div>
+      </div>}
 
-      {items.length === 0 ? (
+      {items.length === 0 ? (bare ? null : (
         <p className="small" style={{ margin: 0 }}>
           {bank.length > 0 ? 'Nothing is asked yet. Add one from the list below, or write your own.' : 'Nothing is asked yet. Write your own below.'}
         </p>
-      ) : editing ? (
+      )) : editing ? (
         /* ── EDITING: every question is a card ─────────────────────────────
            No grip and no drag here. A card is 120–300px tall, so the two rows
            a drag has to reach are rarely on screen together — and *Move up* /
@@ -229,9 +237,9 @@ export function QuestionBuilder({
           }}
         >
           <Plus size={14} />
-          Write a question
+          {writeLabel}
         </Button>
-        <Button
+        {bare && items.length === 0 ? null : <Button
           variant="ghost"
           size="sm"
           disabled={items.length === 0}
@@ -239,7 +247,8 @@ export function QuestionBuilder({
           onClick={() => setEditing(!editing)}
         >
           {editing ? 'Done editing' : 'Edit questions'}
-        </Button>
+        </Button>}
+        {writeHint && <span className="asm-pick__hint">{writeHint}</span>}
       </div>
 
       {bank.length > 0 && (

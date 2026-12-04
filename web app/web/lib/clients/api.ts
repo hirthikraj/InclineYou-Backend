@@ -75,6 +75,8 @@ export interface ClientWire {
   gender?: string | null;
   /** V48: where they came from, what they asked about, the next follow-up. Absent on an older server. */
   lead?: LeadWire;
+  /** The client's goal, in whoever's words set it; null when none. Appended 4 Dec 2026. */
+  goal?: string | null;
 }
 
 /** L5 · `PackageReadService.CurrentPackage`, the fields the roster reads. Money is a decimal string. */

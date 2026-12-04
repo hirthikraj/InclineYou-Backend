@@ -17,8 +17,11 @@ import { PROFILE_TABS, profileTabHref, type ProfileTab } from '@/lib/profile/tab
  * same reason it does in `AppShell.currentFor`: `/settings/profile/
  * certifications` starts with `/settings/profile`, so a shorter-first check
  * would light *Identity* on every tab.
+ *
+ * Each tab carries a dot (4 Dec 2026, from the reference): filled when its section has an answer, hollow while it is
+ * empty. It reads `sectionsOf`, the same as the header's count, from the SAVED profile, so it moves on Save.
  */
-export function ProfileTabs() {
+export function ProfileTabs({ filled }: { filled?: Partial<Record<ProfileTab, boolean>> }) {
   const pathname = usePathname();
 
   const current: ProfileTab =
@@ -28,7 +31,11 @@ export function ProfileTabs() {
 
   return (
     <PageTabs
-      tabs={PROFILE_TABS.map((t) => ({ ...t, href: profileTabHref(t.key) }))}
+      tabs={PROFILE_TABS.map((t) => ({
+        ...t,
+        href: profileTabHref(t.key),
+        mark: filled ? (filled[t.key] ? ('done' as const) : ('todo' as const)) : undefined,
+      }))}
       current={current}
       label="Your profile"
     />

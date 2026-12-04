@@ -4,7 +4,11 @@ import { ProfileDraftProvider } from '@/components/settings/ProfileDraft';
 import { ProfileTabs } from '@/components/settings/ProfileTabs';
 import { SettingsBar } from '@/components/settings/SettingsBar';
 import { Chevron } from '@/components/shell/Icons';
+import { getClients } from '@/lib/clients/api';
+import { getJoinPage } from '@/lib/join/api';
 import { getIdentity } from '@/lib/profile/api';
+import { sectionsOf } from '@/lib/profile/completeness';
+import { ExternalLink } from '@/components/shell/Icons';
 import { Button } from '@/web-components/ui/Button';
 import { Sidecar } from '@/web-components/ui/Sidecar';
 
@@ -51,7 +55,14 @@ export const dynamic = 'force-dynamic';
  * already fetched.
  */
 export default async function ProfileLayout({ children }: { children: React.ReactNode }) {
-  const identity = await getIdentity();
+  const [identity, join, clients] = await Promise.all([getIdentity(), getJoinPage(), getClients().catch(() => null)]);
+  /* The Specialities tab's "What your clients came for": the goals of clients still on the books, nothing else. */
+  const clientGoals = clients
+    ? clients.filter((c) => c.status !== 'archived' && c.name && c.goal?.trim()).map((c) => c.goal as string)
+    : null;
+  const sections = sectionsOf(identity);
+  const done = sections.filter((s) => s.filled).length;
+  const filled = Object.fromEntries(sections.map((s) => [s.key, s.filled]));
 
   return (
     <>
@@ -64,9 +75,23 @@ export default async function ProfileLayout({ children }: { children: React.Reac
           <div className="ph__row">
             <div className="ph__id">
               <h1 className="ph__t">Your profile</h1>
-              <p className="ph__sub">Who a client sees when you invite them.</p>
+              <p className="ph__sub">What clients see when you invite them or share your link.</p>
             </div>
-            <div className="ph__acts">
+            <div className="ph__acts pfx-acts">
+              {/* How many of the seven sections have an answer — the same reading as the dots on the tabs. */}
+              <span className="pfx-done" role="img" aria-label={`${done} of ${sections.length} sections done`}>
+                <svg viewBox="0 0 36 36" width="22" height="22" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15" className="pfx-done__track" />
+                  <circle cx="18" cy="18" r="15" className="pfx-done__arc"
+                    strokeDasharray={`${(done / sections.length) * 94.25} 94.25`} />
+                </svg>
+                <span aria-hidden="true"><b>{done} of {sections.length}</b> sections done</span>
+              </span>
+              {join?.exists && (
+                <Button href={join.url} target="_blank" rel="noopener noreferrer" variant="secondary" size="sm" icon={<ExternalLink size={14} />}>
+                  Open my page
+                </Button>
+              )}
               <Button
                 href="/settings"
                 variant="ghost"
@@ -81,12 +106,12 @@ export default async function ProfileLayout({ children }: { children: React.Reac
             </div>
           </div>
 
-          <ProfileTabs />
+          <ProfileTabs filled={filled} />
         </div>
 
         <ProfileDraftProvider initial={identity}>
           <div className="body">
-            <Sidecar className="pfx" aside={<ProfileAside />} asideLabel="How clients see you">
+            <Sidecar className="pfx" aside={<ProfileAside join={join} clientGoals={clientGoals} />} asideLabel="How clients see you">
               {children}
             </Sidecar>
           </div>

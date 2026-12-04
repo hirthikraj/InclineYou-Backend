@@ -441,7 +441,7 @@ public class ClientJdbcRepository {
         return jdbc.query("""
                 SELECT c.id::text AS id, c.name, c.phone, c.status, c.paused_at, c.paused_until::text AS paused_until,
                        c.archived_at, c.archive_reason, c.archive_note, c.created_at, c.updated_at,
-                       c.membership_status, c.client_type, c.gender, c.invited_at, c.accepted_at, c.last_portal_seen_at,
+                       c.membership_status, c.client_type, c.gender, c.goal, c.invited_at, c.accepted_at, c.last_portal_seen_at,
                        -- true: a pending invitation past its date; false: a live one; null: none. uq_client_invite_pending
                        -- allows one pending row per client, so this is a single-row lookup on that index.
                        (SELECT i.expires_at <= now() FROM client_invite i
@@ -505,7 +505,8 @@ public class ClientJdbcRepository {
                     new Lead(rs.getString("lead_source"), rs.getString("lead_source_detail"),
                              rs.getString("interested_pack_name") == null ? null : rs.getString("interested_pack_id"),
                              rs.getString("interested_pack_name"), rs.getString("next_follow_up_on"),
-                             epochOrNull(rs.getTimestamp("last_contact_at")), rs.getString("last_outcome")));
+                             epochOrNull(rs.getTimestamp("last_contact_at")), rs.getString("last_outcome")),
+                    rs.getString("goal"));
         });
     }
 

@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { cache } from 'react';
+
 import { api, ApiError } from '@/lib/http/client';
 import { getPacksData } from '@/lib/packs/api';
 import { getTemplates } from '@/lib/assessments/api';
@@ -33,6 +35,8 @@ export interface JoinLinkData {
   templates: { id: string; name: string; measurements: number; questions: number }[] | null;
   pending: number;
   trainerName: string;
+  /** The profile's headline, for the page's preview; null when none is set. */
+  trainerHeadline: string | null;
   setupComplete: boolean;
 }
 
@@ -62,6 +66,7 @@ export async function getJoinLinkData(): Promise<JoinLinkData> {
         : null,
       pending: requests.counts.pending,
       trainerName: packs.trainer.name,
+      trainerHeadline: packs.trainer.headline,
       setupComplete: packs.trainer.setupComplete,
     };
   } catch (error) {
@@ -120,3 +125,24 @@ export async function pendingJoinRequests(): Promise<number | null> {
     throw error;
   }
 }
+
+export interface JoinPageSummary {
+  exists: boolean;
+  live: boolean;
+  url: string;
+  welcomeLine: string | null;
+}
+
+/**
+ * The join page as the profile shows it (4 Dec 2026): its address, whether it is taking new clients, and the welcome
+ * line a shared link previews with. Null when it could not be read; the profile then draws no link rather than a wrong one.
+ * `cache()`d: the profile's layout and its Identity page both read it in one render.
+ */
+export const getJoinPage = cache(async function getJoinPage(): Promise<JoinPageSummary | null> {
+  try {
+    const l = await api<JoinLinkWire>('/v1/join-link');
+    return { exists: l.exists, live: l.exists && l.takingJoins, url: l.url, welcomeLine: l.welcomeLine };
+  } catch {
+    return null;
+  }
+});

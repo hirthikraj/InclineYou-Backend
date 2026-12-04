@@ -142,4 +142,12 @@ public class TrainerJdbcRepository {
                                   AND tm.role = 'owner' AND tm.status = 'active' AND tm.deleted_at IS NULL)
                 """, p) == 1;
     }
+
+    /** V57: what InclineYou has seen this trainer coach, through {@code trainer_coached_counts()}. */
+    public com.inclineyou.inclineyou_backend.core.trainer.dto.CoachedCounts coached(UUID trainerId) {
+        return jdbc.queryForObject("SELECT clients, sessions, first_on FROM trainer_coached_counts(:tid::uuid)",
+                Map.of("tid", trainerId.toString()), (rs, n) -> new com.inclineyou.inclineyou_backend.core.trainer.dto.CoachedCounts(
+                        rs.getInt("clients"), rs.getInt("sessions"),
+                        rs.getDate("first_on") == null ? null : rs.getDate("first_on").toLocalDate().toString()));
+    }
 }

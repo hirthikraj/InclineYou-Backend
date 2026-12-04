@@ -4,13 +4,15 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { saveJoinLink } from '@/lib/join/actions';
-import type { JoinLinkData } from '@/lib/join/api';
+import type { JoinLinkData, JoinPackOption } from '@/lib/join/api';
 import { JOIN_LIMITS, type JoinLinkWire, type JoinQuestion } from '@/lib/join/types';
-import { Check, Copy, Download, ExternalLink, Instagram, WhatsApp } from '@/components/shell/Icons';
+import Link from 'next/link';
+
+import { Check, Copy, Download, ExternalLink, Instagram, Lock, WhatsApp } from '@/components/shell/Icons';
 import { TopBar } from '@/components/shell/TopBar';
 import { SaveRow } from '@/components/settings/IdentityForm';
 import { Button } from '@/web-components/ui/Button';
-import { Card } from '@/web-components/ui/Card';
+import { Avatar } from '@/web-components/ui/Avatar';
 import { Message } from '@/web-components/ui/Message';
 import { PageHeader } from '@/web-components/ui/PageHeader';
 import { QrCode } from '@/web-components/ui/QrCode';
@@ -25,8 +27,9 @@ import { QuestionBuilder } from '@/components/assessments/QuestionBuilder';
 /**
  * `/clients/join-link` — THE TRAINER'S PUBLIC JOIN PAGE, AND EVERYTHING ON IT (api-contract 1.2, jl-a1/jl-a2; V45).
  *
- * Two cards: the link itself (on or off, the address, the QR code and the four ways to share it) and the settings (what the
- * page says, what it asks, which plans it offers, what a new client gets when the trainer approves them).
+ * Redrawn from the reference (4 Dec 2026). The link card comes first: on or off, the address, the QR code and the ways to
+ * share it. Four numbered steps follow, in the order the page shows them: the welcome line, the packs, the questions, and
+ * what a new client gets on approval. Beside them, a phone shows the page as the draft stands.
  *
  * ── WHAT IS NOT HERE, ON PURPOSE ────────────────────────────────────────────
  * · **No *Accept automatically*.** Every join waits in Join requests: approving is adding, which is what keeps "only a number a
@@ -71,7 +74,9 @@ export function JoinLink({ data }: { data: JoinLinkData }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(saved)) || !saved.exists;
+  /* The packs compare as a set: the switches keep price-list order, which an older save may not have. */
+  const norm = (d: Draft) => JSON.stringify({ ...d, packIds: [...d.packIds].sort() });
+  const dirty = norm(draft) !== norm(draftOf(saved)) || !saved.exists;
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setDraft((d) => ({ ...d, [k]: v }));
     setDone(null);
@@ -80,7 +85,8 @@ export function JoinLink({ data }: { data: JoinLinkData }) {
   const url = saved.url;
   const live = saved.exists && saved.takingJoins;
   const packsById = new Map(data.packs.map((p) => [p.id, p]));
-  const offered = draft.packIds.filter((id) => packsById.has(id));
+  /* In price-list order: the page offers them in the order the switches are drawn. */
+  const offered = data.packs.filter((p) => draft.packIds.includes(p.id)).map((p) => p.id);
 
   function save(next: Draft = draft) {
     const badQ = next.questions.findIndex((q) => !q.text.trim() || (q.kind === 'choice' && q.options.filter((o) => o.text.trim()).length < 2));
@@ -100,7 +106,7 @@ export function JoinLink({ data }: { data: JoinLinkData }) {
           text: q.text.trim(),
           options: q.kind === 'choice' ? q.options.map((o) => ({ ...o, text: o.text.trim() })).filter((o) => o.text) : [],
         })),
-        packIds: next.packIds.filter((id) => packsById.has(id)),
+        packIds: data.packs.filter((p) => next.packIds.includes(p.id)).map((p) => p.id),
         allowNoPlan: next.allowNoPlan || next.packIds.filter((id) => packsById.has(id)).length === 0,
         welcomeMessage: next.welcomeMessage.trim() || null,
         checkInTemplateId: next.checkInTemplateId || null,
@@ -111,7 +117,7 @@ export function JoinLink({ data }: { data: JoinLinkData }) {
       }
       setSaved(r.link);
       setDraft(draftOf(r.link));
-      setDone(r.link.takingJoins ? 'Saved. Your join page is live.' : 'Saved. The page is off until you turn on Take joins.');
+      setDone(r.link.takingJoins ? 'Saved. Your join page is live.' : 'Saved. The page is off until you switch on Take new clients.');
       router.refresh();
     });
   }
@@ -165,6 +171,9 @@ export function JoinLink({ data }: { data: JoinLinkData }) {
 
 
 
+  const first = (data.trainerName || '').trim().split(/\s+/)[0] || 'your trainer';
+  const ownCount = draft.questions.length;
+
   return (
     <>
       <TopBar crumb="Clients" title="Join link" />
@@ -177,149 +186,269 @@ export function JoinLink({ data }: { data: JoinLinkData }) {
           <ClientsTabs current="link" joining={data.pending} />
         </PageHeader>
 
-        <div className="jl__body">
+        <div className="jl__body jlx">
           {error && <Message tone="err" alert>{error}</Message>}
 
-          <Card as="section" className="jl-link" title={<>Your join page {live ? <Tag tone="ok">Live</Tag> : <Tag tone="neutral">Off</Tag>}</>}
-            actions={
-              <span className="jl-live">
-                <span className="jl-live__l" id="jl-live-l">Take joins</span>
-                <Switch checked={draft.takingJoins} onChange={toggleLive} label="Take joins" disabled={pending} />
-              </span>
-            }
-          >
-            <div className="jl-link__grid">
-              <div className="jl-link__main">
-                <p className="jl-link__lead">
-                  Put it in your Instagram bio, your WhatsApp status or on the gym wall. People fill in a short form and wait in
-                  Join requests until you approve them.
-                </p>
-                {/* THE LINK IS THE BUSINESS NAME, AND IT IS NOT EDITABLE (22 Nov 2026, the owner's call). Made from Settings →
-                    Business's name the first time the page is saved and fixed after — a rename does not move it, so a QR code
-                    already on a wall keeps working. Shown as a fact, not as a field: an input that cannot be typed in is a
-                    control that does nothing. */}
-                <div className="jl-url">
-                  <span className="jl-url__l">Your link</span>
-                  <code className="jl-url__v">{url}</code>
-                  <span className="small">
-                    {saved.exists
-                      ? 'Made from your business name. It stays the same even if you rename the business, so shared links and QR codes keep working.'
-                      : 'Made from your business name when you first save. Set the name in Settings → Business.'}
-                  </span>
+          {/* ── THE LINK ─────────────────────────────────────────────────────────────────────────────────────────── */}
+          <section className="jlx-card jlx-link" aria-labelledby="jlx-link-t">
+            <div className="jlx-link__main">
+              <div className="jlx-link__hd">
+                <div>
+                  <h2 className="jlx-link__t" id="jlx-link-t">
+                    Your join page <Tag tone={live ? 'ok' : 'neutral'}>{live ? 'Live' : 'Off'}</Tag>
+                  </h2>
+                  <p className="jlx-link__sub">
+                    {!saved.exists
+                      ? 'Save once to make your link. It stays off until you switch on Take new clients.'
+                      : live
+                        ? 'People who open your link fill in a short form and wait in Joining until you approve them.'
+                        : 'Anyone who opens your link sees “This page isn’t taking new clients.” Set it up below, then switch it on.'}
+                  </p>
                 </div>
-                {saved.exists ? (
-                  <div className="jl-share">
-                    <Button size="sm" variant="secondary" icon={<ExternalLink size={15} />} href={url} target="_blank" rel="noopener noreferrer">Preview</Button>
-                    <Button size="sm" variant="secondary" icon={<WhatsApp size={15} />} href={`https://wa.me/?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer">
-                      Share on WhatsApp
-                    </Button>
-                    <Button size="sm" variant="secondary" icon={<Instagram size={15} />} onClick={() => copy('bio', bio)}>
-                      {/* One span: the button is a flex row with a 7px gap, and three loose text pieces became three
-                          flex items — "Copy for  Instagram  bio". */}
-                      {copied === 'bio' ? 'Copied for your bio' : <span>Copy for <span className="jl-wide">Instagram </span>bio</span>}
-                    </Button>
-                    <Button size="sm" variant="secondary" icon={copied === 'link' ? <Check size={15} /> : <Copy size={15} />} onClick={() => copy('link', url)}>
-                      {copied === 'link' ? 'Link copied' : 'Copy link'}
-                    </Button>
-                    {/* Sharing still works while it is off, and nothing said what a person who opens it would
-                        meet (24 Nov 2026). The words are the public page's own. */}
-                    {!live && (
-                      <p className="small jl-offnote">
-                        It’s off: anyone who opens it now sees “This page isn’t taking new clients” until you turn on <b>Take joins</b>.
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <p className="small">Save once to make the link. It stays off until you turn on <b>Take joins</b>.</p>
-                )}
+                <label className="jlx-take">
+                  <span>Take new clients</span>
+                  <Switch checked={draft.takingJoins} onChange={toggleLive} label="Take new clients" disabled={pending} />
+                </label>
               </div>
+
+              {/* THE LINK IS THE BUSINESS NAME, AND IT IS NOT EDITABLE (22 Nov 2026, the owner's call): made the first time
+                  the page is saved and fixed after, so a QR code already on a wall keeps working. A fact, not a field. */}
+              <div className="jlx-url">
+                <span className="jlx-url__l">Your link</span>
+                <div className="jlx-url__row">
+                  <code className="jlx-url__v">{url}</code>
+                  {saved.exists && (
+                    <Button variant="ink" icon={copied === 'link' ? <Check size={15} /> : <Copy size={15} />} onClick={() => copy('link', url)}>
+                      {copied === 'link' ? 'Copied' : 'Copy link'}
+                    </Button>
+                  )}
+                </div>
+                <span className="jlx-url__h">
+                  {saved.exists
+                    ? 'Stays the same if you rename your business, so links and QR codes you’ve shared keep working.'
+                    : 'Made from your business name when you first save. Set the name in Settings → Business.'}
+                </span>
+              </div>
+
               {saved.exists && (
-                <div className="jl-qr">
-                  <QrCode value={url} label={`QR code for ${url}`} size={148} className="jl-qr__c" />
-                  <span id="jl-qr-src" hidden>
-                    <QrCode value={url} label="" size={1024} />
-                  </span>
+                <div className="jl-share jlx-share">
+                  <Button size="sm" variant="secondary" icon={<WhatsApp size={15} />} href={`https://wa.me/?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer">
+                    Share on WhatsApp
+                  </Button>
+                  <Button size="sm" variant="secondary" icon={<Instagram size={15} />} onClick={() => copy('bio', bio)}>
+                    {/* One span: the button is a flex row with a gap, and loose text pieces became separate flex items. */}
+                    {copied === 'bio' ? 'Copied for your bio' : <span>Copy for <span className="jl-wide">Instagram </span>bio</span>}
+                  </Button>
+                  <Button size="sm" variant="secondary" icon={<ExternalLink size={15} />} href={url} target="_blank" rel="noopener noreferrer">Open page</Button>
+                </div>
+              )}
+            </div>
+
+            {saved.exists && (
+              <div className="jlx-qr">
+                <QrCode value={url} label={`QR code for ${url}`} size={84} className="jlx-qr__c" />
+                <span id="jl-qr-src" hidden>
+                  <QrCode value={url} label="" size={1024} />
+                </span>
+                <div className="jlx-qr__t">
+                  <b>QR code</b>
+                  <span>For the gym wall</span>
                   <Button size="sm" variant="secondary" icon={<Download size={15} />} onClick={downloadPng}>Download PNG</Button>
                 </div>
-              )}
-            </div>
-          </Card>
+              </div>
+            )}
+          </section>
 
-          <form
-            className="jl-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              save();
-            }}
-          >
-            {/* The cards are a grid of their own so the save row below is NOT a grid item: a sticky grid item can only move
-                inside its own cell, which is exactly its size, so it never stuck. Inside the plain form it sticks. */}
-            <div className="jl-set">
-            <Card as="section" title="Page" aside="What people see at the top of your join page.">
-              <TextField
-                label="Welcome line"
-                placeholder="Train with me: online or at the studio"
-                value={draft.welcomeLine}
-                maxLength={JOIN_LIMITS.welcomeLine}
-                hint={`${draft.welcomeLine.length}/${JOIN_LIMITS.welcomeLine}`}
-                onChange={(e) => set('welcomeLine', e.target.value)}
-              />
-              <p className="small">Your name, headline, bio and certifications come from your profile.</p>
-            </Card>
+          <div className="jlx-grid">
+            <form
+              className="jl-form jlx-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                save();
+              }}
+            >
+              <Step n={1} title="Welcome line" aside="Shown at the top of your page">
+                <TextField
+                  label="Welcome line"
+                  hideLabel
+                  placeholder="Train with me: online or at the studio"
+                  value={draft.welcomeLine}
+                  maxLength={JOIN_LIMITS.welcomeLine}
+                  onChange={(e) => set('welcomeLine', e.target.value)}
+                />
+                <p className="jlx-foot">
+                  <span>Your name, headline, bio and certifications come from <Link className="inv-link" href="/settings/profile">your profile</Link>.</span>
+                  <span className="jlx-count">{draft.welcomeLine.length}/{JOIN_LIMITS.welcomeLine}</span>
+                </p>
+              </Step>
 
-            <Card as="section" title="Questions" aside={`Name, mobile and date of birth are always asked. Add up to ${JOIN_LIMITS.questions} of your own.`}>
-              <p className="small jl-warn">Don’t ask about health, injuries or medication here — that waits until they’re your client, in an assessment.</p>
-              {/* THE ASSESSMENT'S OWN BUILDER (22 Nov 2026, the owner's call): the same four answer types, cards and
-                  ordering a trainer already knows from Clients → Assessments. No suggested-question bank — that catalogue
-                  asks about health, which this page must not — and a Required switch the assessment does not have. */}
-              <QuestionBuilder
-                items={draft.questions}
-                onChange={(next) =>
-                  set('questions', next.map((q) => ({ ...q, required: draft.questions.find((x) => x.id === q.id)?.required ?? false })))
-                }
-                required={{
-                  of: (id) => draft.questions.find((q) => q.id === id)?.required ?? false,
-                  set: (id, on) => set('questions', draft.questions.map((q) => (q.id === id ? { ...q, required: on } : q))),
-                }}
-                max={JOIN_LIMITS.questions}
-                listLabel="Questions on your join page"
-              />
-            </Card>
+              <Step
+                n={2}
+                title="Packs to offer"
+                aside={`${offered.length} of ${data.packs.length} on your page`}
+                sub="Switch on the packs people can pick when they ask to join. They pay you directly."
+                flush
+                foot={data.packs.length > 0 ? <>Prices and sessions come from <Link className="inv-link" href="/business/packages">your price list</Link>. Only packs you sell yourself appear here.</> : undefined}
+              >
+                <JoinPlans
+                  packs={data.packs}
+                  offered={offered}
+                  onChange={(ids) => set('packIds', ids)}
+                  allowNoPlan={draft.allowNoPlan}
+                  onAllowNoPlan={(on) => set('allowNoPlan', on)}
+                  max={JOIN_LIMITS.plans}
+                />
+              </Step>
 
-            <Card as="section" title="Plans" aside="Packs people can pick on your page. They pay you directly.">
-              <JoinPlans
-                packs={data.packs}
-                offered={offered}
-                onChange={(ids) => set('packIds', ids)}
-                allowNoPlan={draft.allowNoPlan}
-                onAllowNoPlan={(on) => set('allowNoPlan', on)}
-                max={JOIN_LIMITS.plans}
-              />
-            </Card>
+              <Step n={3} title="Questions on the form" aside={`${ownCount} of ${JOIN_LIMITS.questions} of your own`}>
+                <div className="jlx-always">
+                  <span>Always asked:</span>
+                  {['Name', 'Mobile', 'Date of birth'].map((x) => (
+                    <span key={x} className="jlx-chip"><Lock size={11} />{x}</span>
+                  ))}
+                </div>
+                {/* THE ASSESSMENT'S OWN BUILDER (22 Nov 2026, the owner's call): the same four answer types, cards and
+                    ordering a trainer already knows from Clients → Assessments, with a Required switch of the page's own. No
+                    suggested-question bank: that catalogue asks about health, which this page must not. */}
+                <QuestionBuilder
+                  bare
+                  items={draft.questions}
+                  onChange={(next) =>
+                    set('questions', next.map((q) => ({ ...q, required: draft.questions.find((x) => x.id === q.id)?.required ?? false })))
+                  }
+                  required={{
+                    of: (id) => draft.questions.find((q) => q.id === id)?.required ?? false,
+                    set: (id, on) => set('questions', draft.questions.map((q) => (q.id === id ? { ...q, required: on } : q))),
+                  }}
+                  max={JOIN_LIMITS.questions}
+                  listLabel="Questions on your join page"
+                  writeLabel="Add a question"
+                  writeHint={ownCount === 0 ? <>e.g. “What’s your main goal?” or “Which times suit you?”</> : undefined}
+                />
+                <p className="jlx-foot">Keep health, injury and medication questions for the first assessment, after they’re your client.</p>
+              </Step>
 
-            <Card as="section" title="Onboarding" aside="What a new client gets the moment you approve them.">
-              <JoinOnboarding
-                message={draft.welcomeMessage}
-                onMessage={(t) => set('welcomeMessage', t)}
-                templateId={draft.checkInTemplateId}
-                onTemplate={(id) => set('checkInTemplateId', id)}
-                templates={data.templates}
-                trainerName={data.trainerName}
-              />
-            </Card>
-            </div>
+              <Step n={4} title="When you approve someone" aside="Optional">
+                <JoinOnboarding
+                  message={draft.welcomeMessage}
+                  onMessage={(t) => set('welcomeMessage', t)}
+                  templateId={draft.checkInTemplateId}
+                  onTemplate={(id) => set('checkInTemplateId', id)}
+                  templates={data.templates}
+                  trainerName={data.trainerName}
+                />
+              </Step>
 
-            <div className="jl-save">
-              {done && !dirty && <Message tone="ok">{done}</Message>}
-              {/* The confirmation already says it is saved; the resting note is for arriving on a saved page. */}
-              <SaveRow pending={pending} dirty={dirty} note={saved.exists && !done ? 'Everything is saved.' : undefined} />
-              {dirty && !pending && saved.exists && (
-                <Button variant="ghost" onClick={() => { setDraft(draftOf(saved)); setError(null); }}>Discard</Button>
-              )}
-            </div>
-          </form>
+              <div className="jl-save">
+                {done && !dirty && <Message tone="ok">{done}</Message>}
+                {/* The confirmation already says it is saved; the resting note is for arriving on a saved page. */}
+                <SaveRow pending={pending} dirty={dirty} note={saved.exists && !done ? 'Everything is saved.' : undefined} />
+                {dirty && !pending && saved.exists && (
+                  <Button variant="ghost" onClick={() => { setDraft(draftOf(saved)); setError(null); }}>Discard</Button>
+                )}
+              </div>
+            </form>
+
+            <JoinPreview
+              name={data.trainerName}
+              headline={data.trainerHeadline}
+              first={first}
+              welcome={draft.welcomeLine.trim()}
+              plans={offered.map((id) => packsById.get(id)!).filter(Boolean)}
+              allowNoPlan={draft.allowNoPlan}
+              questions={draft.questions.map((q) => q.text.trim()).filter(Boolean)}
+              open={draft.takingJoins}
+            />
+          </div>
         </div>
       </main>
     </>
+  );
+}
+
+/** One numbered card on the left: what the trainer sets, in the order the page shows it. */
+function Step({ n, title, aside, sub, flush, foot, children }: {
+  n: number;
+  title: string;
+  aside?: string;
+  sub?: string;
+  /** Rows run to the card's edges (the packs list). */
+  flush?: boolean;
+  foot?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const id = `jlx-s${n}`;
+  return (
+    <section className={`jlx-card jlx-step${flush ? ' jlx-step--flush' : ''}`} aria-labelledby={id}>
+      <header className="jlx-step__hd">
+        <span className="jlx-step__n" aria-hidden="true">{n}</span>
+        <h2 className="jlx-step__t" id={id}>{title}</h2>
+        {aside && <span className="jlx-step__a">{aside}</span>}
+      </header>
+      {sub && <p className="jlx-step__sub">{sub}</p>}
+      <div className="jlx-step__bd">{children}</div>
+      {foot && <p className="jlx-step__ft">{foot}</p>}
+    </section>
+  );
+}
+
+/**
+ * THE PAGE AS A VISITOR'S PHONE SHOWS IT, drawn from the draft as it is typed. It is a sketch of `JoinView` and `JoinForm`
+ * in their own words, not the real form: nothing in it can be pressed. While the page is off it shows the notice visitors
+ * get. *Open page* is the real thing.
+ */
+function JoinPreview({ name, headline, first, welcome, plans, allowNoPlan, questions, open }: {
+  name: string;
+  headline: string | null;
+  first: string;
+  welcome: string;
+  plans: JoinPackOption[];
+  allowNoPlan: boolean;
+  questions: string[];
+  open: boolean;
+}) {
+  const INR = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+  return (
+    <aside className="jlx-pv" aria-label="Live preview of your join page">
+      <div className="jlx-pv__hd">
+        <span className="jlx-pv__k">Live preview</span>
+        <span>What people see on their phone</span>
+      </div>
+      <div className="jlx-phone">
+        <div className={`jlx-phone__in${open ? '' : ' is-off'}`} aria-hidden="true">
+          <div className="jlx-phone__who">
+            <Avatar name={name || 'You'} size="sm" />
+            <span>
+              <b>{name || 'Your name'}</b>
+              {headline && <span>{headline}</span>}
+            </span>
+          </div>
+          {welcome && <p className="jlx-phone__w">{welcome}</p>}
+          <span className="jlx-phone__f">Your name</span>
+          <span className="jlx-phone__f">Mobile number</span>
+          <span className="jlx-phone__f">Your date of birth</span>
+          {plans.length > 0 && (
+            <div className="jlx-phone__plans">
+              <span className="jlx-phone__l">Pick a plan</span>
+              {plans.map((p) => (
+                <span key={p.id} className="jlx-phone__plan"><i />{p.name}<b>{INR.format(p.amount)}</b></span>
+              ))}
+              {allowNoPlan && <span className="jlx-phone__plan"><i />Not sure yet</span>}
+            </div>
+          )}
+          {questions.map((q, i) => (
+            <span key={i} className="jlx-phone__q"><span className="jlx-phone__l">{q}</span><span className="jlx-phone__f" /></span>
+          ))}
+          <span className="jlx-phone__btn">Send me a code</span>
+          <span className="jlx-phone__s">This sends {first} a request — nothing is charged and no account is made until they say yes.</span>
+        </div>
+        {!open && (
+          <div className="jlx-phone__off">
+            <b>This page isn’t taking new clients</b>
+            <span>That’s what visitors see while it’s off.</span>
+          </div>
+        )}
+      </div>
+    </aside>
   );
 }

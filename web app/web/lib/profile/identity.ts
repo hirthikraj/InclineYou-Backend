@@ -25,6 +25,9 @@ export const MAX_HEADLINE = 80;
  */
 export const MAX_BIO = 1200;
 
+/** `UpdateTrainerRequest.city` (V55). */
+export const MAX_CITY = 80;
+
 /** `MAX_NAME` on the setup step. Same field, same limit. */
 export const MAX_NAME = 60;
 

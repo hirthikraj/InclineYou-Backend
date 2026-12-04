@@ -1,13 +1,14 @@
 import { SocialPanel } from '@/components/settings/SocialPanel';
+import { getJoinPage } from '@/lib/join/api';
 import { getIdentity } from '@/lib/profile/api';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Social links · InclineYou' };
 
-/** SOCIAL LINKS — the profile's seventh and last tab. V35. */
+/** The join page is read for *Link back from Instagram*; `cache()`d, so the layout's read of it is the same request. */
 export default async function Page() {
-  const identity = await getIdentity();
+  const [identity, join] = await Promise.all([getIdentity(), getJoinPage()]);
 
-  return <SocialPanel initial={identity} />;
+  return <SocialPanel initial={identity} join={join} />;
 }

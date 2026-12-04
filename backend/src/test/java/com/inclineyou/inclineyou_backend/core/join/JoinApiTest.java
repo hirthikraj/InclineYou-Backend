@@ -127,6 +127,78 @@ class JoinApiTest {
     }
 
     @Test
+    @DisplayName("V55: the card names the trainer's city, and carries their number only when they put it on the page")
+    void cityAndNumber() throws Exception {
+        save("arun-fit", true, "[]").andExpect(status().isOk());
+        publicMvc.perform(get("/v1/join/arun-prakash")).andExpect(jsonPath("$.trainerCity").doesNotExist())
+                .andExpect(jsonPath("$.trainerPhone").doesNotExist());
+        jdbc.update("INSERT INTO trainer_business (trainer_id) VALUES (:t::uuid) ON CONFLICT DO NOTHING", Map.of("t", me.toString()));
+        jdbc.update("UPDATE trainer_business SET city = 'Chennai' WHERE trainer_id = :t::uuid", Map.of("t", me.toString()));
+        publicMvc.perform(get("/v1/join/arun-prakash")).andExpect(jsonPath("$.trainerCity").value("Chennai"))
+                .andExpect(jsonPath("$.trainerPhone").doesNotExist());
+        jdbc.update("UPDATE trainer_business SET number_on_page = true WHERE trainer_id = :t::uuid", Map.of("t", me.toString()));
+        publicMvc.perform(get("/v1/join/arun-prakash")).andExpect(jsonPath("$.trainerPhone").value("+919100005501"));
+    }
+
+    @Test
+    @DisplayName("V56: a certificate the trainer hid is left off the page, and the rest keep their order")
+    void hiddenCertificate() throws Exception {
+        save("arun-fit", true, "[]").andExpect(status().isOk());
+        jdbc.update("INSERT INTO trainer_business (trainer_id) VALUES (:t::uuid) ON CONFLICT DO NOTHING", Map.of("t", me.toString()));
+        jdbc.update("UPDATE trainer_business SET certifications = '[\"ace_cpt\",\"cpr\",\"k11_cpt\"]', "
+                + "certification_details = '{\"cpr\":{\"hidden\":true}}' WHERE trainer_id = :t::uuid", Map.of("t", me.toString()));
+        publicMvc.perform(get("/v1/join/arun-prakash")).andExpect(jsonPath("$.trainer.certifications.length()").value(2))
+                .andExpect(jsonPath("$.trainer.certifications[0]").value("ace_cpt"))
+                .andExpect(jsonPath("$.trainer.certifications[1]").value("k11_cpt"));
+    }
+
+    @Test
+    @DisplayName("V57: the open card carries the Experience tab; the band follows the start year; clients coached adds the before count")
+    void experience() throws Exception {
+        save("arun-fit", true, "[]").andExpect(status().isOk());
+        publicMvc.perform(get("/v1/join/arun-prakash")).andExpect(jsonPath("$.trainerExperience.showSinceYear").value(false))
+                .andExpect(jsonPath("$.trainerExperience.clientsCoached").doesNotExist())
+                .andExpect(jsonPath("$.trainerExperience.places").isEmpty());
+        int y = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).getYear();
+        jdbc.update("INSERT INTO trainer_business (trainer_id) VALUES (:t::uuid) ON CONFLICT DO NOTHING", Map.of("t", me.toString()));
+        jdbc.update("UPDATE trainer_business SET experience_band = 'lt1', coaching_since = :y, show_since_year = true, clients_before = 120, "
+                + "coached_places = '[{\"place\":\"Iron Temple\",\"current\":true}]', experience_with = '[\"women\"]', "
+                + "highlights = '[\"State-level powerlifter\"]' WHERE trainer_id = :t::uuid", Map.of("t", me.toString(), "y", y - 12));
+        publicMvc.perform(get("/v1/join/arun-prakash"))
+                .andExpect(jsonPath("$.trainerExperience.band").value("10_plus"))
+                .andExpect(jsonPath("$.trainerExperience.coachingSince").value(y - 12))
+                .andExpect(jsonPath("$.trainerExperience.showSinceYear").value(true))
+                .andExpect(jsonPath("$.trainerExperience.clientsCoached").value(120))
+                .andExpect(jsonPath("$.trainerExperience.places[0].place").value("Iron Temple"))
+                .andExpect(jsonPath("$.trainerExperience.places[0].current").value(true))
+                .andExpect(jsonPath("$.trainerExperience.experienceWith[0]").value("women"))
+                .andExpect(jsonPath("$.trainerExperience.highlights[0]").value("State-level powerlifter"));
+        jdbc.update("UPDATE trainer_business SET speciality_notes = '{\"strength\":\"Barbell basics\"}' WHERE trainer_id = :t::uuid", Map.of("t", me.toString()));
+        publicMvc.perform(get("/v1/join/arun-prakash")).andExpect(jsonPath("$.trainerSpecialityNotes.strength").value("Barbell basics"));
+        jdbc.update("UPDATE trainer_business SET language_levels = '{\"hi\":\"basic\"}' WHERE trainer_id = :t::uuid", Map.of("t", me.toString()));
+        publicMvc.perform(get("/v1/join/arun-prakash")).andExpect(jsonPath("$.trainerLanguageLevels.hi").value("basic"));
+        // V60: each mode's part only while that mode is on.
+        jdbc.update("UPDATE trainer_business SET training_modes = '[\"home_visit\",\"online\"]', service_areas = '[\"Adyar\"]', "
+                + "gym_name = NULL, online_platform = 'google_meet', online_anywhere = true WHERE trainer_id = :t::uuid", Map.of("t", me.toString()));
+        publicMvc.perform(get("/v1/join/arun-prakash"))
+                .andExpect(jsonPath("$.trainerWork.modes[1]").value("online"))
+                .andExpect(jsonPath("$.trainerWork.serviceAreas[0]").value("Adyar"))
+                .andExpect(jsonPath("$.trainerWork.onlinePlatform").value("google_meet"))
+                .andExpect(jsonPath("$.trainerWork.onlineAnywhere").value(true))
+                .andExpect(jsonPath("$.trainerWork.gymName").doesNotExist());
+        jdbc.update("UPDATE trainer_business SET training_modes = '[\"home_visit\"]' WHERE trainer_id = :t::uuid", Map.of("t", me.toString()));
+        publicMvc.perform(get("/v1/join/arun-prakash"))
+                .andExpect(jsonPath("$.trainerWork.onlinePlatform").doesNotExist())
+                .andExpect(jsonPath("$.trainerWork.onlineAnywhere").value(false));
+        // V61
+        jdbc.update("UPDATE trainer_business SET website_url = 'https://arun.fit', facebook_url = 'https://www.facebook.com/arun' WHERE trainer_id = :t::uuid", Map.of("t", me.toString()));
+        publicMvc.perform(get("/v1/join/arun-prakash"))
+                .andExpect(jsonPath("$.trainerWebsiteUrl").value("https://arun.fit"))
+                .andExpect(jsonPath("$.trainerFacebookUrl").value("https://www.facebook.com/arun"))
+                .andExpect(jsonPath("$.trainerGoogleReviewsUrl").doesNotExist());
+    }
+
+    @Test
     @DisplayName("jn-a2/a3: the code proves the number, then a request is made — and nothing else: no login, no client. Asking again replaces it")
     void ask() throws Exception {
         String q = open();

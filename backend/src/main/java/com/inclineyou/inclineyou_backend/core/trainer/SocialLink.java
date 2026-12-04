@@ -148,6 +148,67 @@ public final class SocialLink {
         }
     }
 
+    /* ---- V61 (5 Dec 2026): three more places a client checks. ---- */
+
+    private static final Pattern FB_URL = Pattern.compile(
+            "^(?:https?://)?(?:www\\.|m\\.|web\\.)?(?:facebook|fb)\\.com/([A-Za-z0-9.-]{3,80})/?(?:[?#].*)?$",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern FB_ID = Pattern.compile(
+            "^(?:https?://)?(?:www\\.|m\\.|web\\.)?(?:facebook|fb)\\.com/profile\\.php\\?(?:.*&)?id=(\\d{5,20}).*$",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern FB_BARE = Pattern.compile("^@?([A-Za-z0-9.-]{3,80})$");
+    /** Paths on facebook.com that are one post, a share sheet or the site's own pages — never a trainer's page. */
+    private static final java.util.Set<String> FB_RESERVED = java.util.Set.of(
+            "profile.php", "share", "sharer", "posts", "photo", "photos", "watch", "reel", "events", "groups", "login", "home.php", "story.php");
+
+    /**
+     * @return canonical {@code https://www.facebook.com/<page>}, or {@code profile.php?id=} for a page with no name
+     * @throws IllegalArgumentException if this is not a page we can read
+     */
+    public static String facebook(String raw) {
+        String value = raw.trim();
+        Matcher id = FB_ID.matcher(value);
+        if (id.matches()) return "https://www.facebook.com/profile.php?id=" + id.group(1);
+        Matcher url = FB_URL.matcher(value);
+        if (url.matches()) {
+            if (FB_RESERVED.contains(url.group(1).toLowerCase(Locale.ROOT))) throw new IllegalArgumentException("not a page");
+            return "https://www.facebook.com/" + url.group(1);
+        }
+        Matcher bare = FB_BARE.matcher(value);
+        if (bare.matches() && !value.toLowerCase(Locale.ROOT).endsWith(".com")) return "https://www.facebook.com/" + bare.group(1);
+        throw new IllegalArgumentException("not a Facebook page");
+    }
+
+    private static final Pattern GOOGLE_HOST = Pattern.compile(
+            "^https?://(?:[a-z0-9-]+\\.)*(?:google\\.[a-z.]{2,6}|goo\\.gl|g\\.page|g\\.co|share\\.google)(?:[/?#].*)?$",
+            Pattern.CASE_INSENSITIVE);
+
+    /**
+     * A Google Maps or business link, kept as pasted (a Maps URL has no single canonical shape, V34's argument for
+     * {@code map_link}); only the host is checked.
+     * @throws IllegalArgumentException if it is not a Google link
+     */
+    public static String googleReviews(String raw) {
+        String value = raw.trim();
+        if (!value.matches("(?i)^https?://.*")) value = "https://" + value;
+        if (value.matches(".*\\s.*") || !GOOGLE_HOST.matcher(value).matches()) throw new IllegalArgumentException("not a Google link");
+        return value;
+    }
+
+    private static final Pattern WEB = Pattern.compile("^https?://[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+(?::\\d{1,5})?(?:[/?#]\\S*)?$",
+            Pattern.CASE_INSENSITIVE);
+
+    /**
+     * A website: any http(s) address, with {@code https://} put in front of a bare domain.
+     * @throws IllegalArgumentException if it is not an address
+     */
+    public static String website(String raw) {
+        String value = raw.trim();
+        if (!value.matches("(?i)^https?://.*")) value = "https://" + value;
+        if (!WEB.matcher(value).matches()) throw new IllegalArgumentException("not a website");
+        return value;
+    }
+
     /**
      * The handle out of a canonical URL, for a caller that wants to render
      * {@code @ravi.trains} rather than a URL.

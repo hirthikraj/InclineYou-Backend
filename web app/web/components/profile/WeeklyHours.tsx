@@ -73,7 +73,7 @@ export function daysFrom(rows: (HourWindow & { weekday: number })[]): DayHours {
 }
 
 const STEP = 15;
-function timeOptions(from: number, to: number, current: number): { value: string; label: string }[] {
+export function timeOptions(from: number, to: number, current: number): { value: string; label: string }[] {
   const set = new Set<number>();
   for (let m = from; m <= to; m += STEP) set.add(m);
   set.add(current);

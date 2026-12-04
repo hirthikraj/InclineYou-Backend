@@ -61,7 +61,37 @@ public record UpdateTrainerRequest(
         /* ---- v1.2 (tr-a10). Null leaves alone. The trainer's two decisions about the client portal. ---- */
         Boolean sessionReminders,
         @Pattern(regexp = "evening_before|two_hours_before", message = "evening_before or two_hours_before") String reminderTiming,
-        Boolean clientsSeeMoney
+        Boolean clientsSeeMoney,
+        /* ---- V55 (4 Dec 2026). Null leaves alone; "" clears the city. ---- */
+        /** The city the trainer is based in, on the join page under the name. Free text. */
+        @Size(max = 80, message = "at most 80 characters") String city,
+        /** Whether the trainer's own number is on their join page for strangers to WhatsApp. */
+        Boolean numberOnPage,
+        /* ---- V56 (4 Dec 2026). Null leaves alone. ---- */
+        /** Sent whole: replaces every certificate's details. Keys are ids in {@code certifications}. */
+        java.util.Map<String, CertificationDetail> certificationDetails,
+        /** A certificate being worked towards; {@code ""} clears it. */
+        @Size(max = 120, message = "at most 120 characters") String studyingFor,
+        /** The month it is expected, {@code YYYY-MM}; {@code ""} clears it. */
+        String studyingExpected,
+        /* ---- V57 (4 Dec 2026), the Experience tab. Null leaves alone; a Patch holding null clears; [] clears a list. ---- */
+        Patch<Integer> coachingSince,
+        Boolean showSinceYear,
+        Patch<Integer> clientsBefore,
+        List<CoachedPlace> coachedPlaces,
+        List<String> experienceWith,
+        List<String> highlights,
+        /* ---- V58 (4 Dec 2026). Sent whole; null leaves alone, {} clears. ---- */
+        Map<String, String> specialityNotes,
+        /* ---- V59 (4 Dec 2026). Sent whole; null leaves alone, {} clears (all read as fluent). ---- */
+        Map<String, String> languageLevels,
+        /* ---- V60 (4 Dec 2026), the Work & hours tab. Null leaves alone; "" clears the platform. ---- */
+        @Pattern(regexp = "|google_meet|zoom|whatsapp_video", message = "google_meet, zoom or whatsapp_video") String onlinePlatform,
+        Boolean onlineAnywhere,
+        /* ---- V61 (5 Dec 2026), the Social links tab. Null leaves alone; "" clears. ---- */
+        @Size(max = 500, message = "at most 500 characters") String googleReviewsUrl,
+        @Size(max = 500, message = "at most 500 characters") String websiteUrl,
+        @Size(max = 500, message = "at most 500 characters") String facebookUrl
 ) {
     /**
      * The five capped fields are REFUSED over their cap (V33–V35), measured
@@ -89,5 +119,8 @@ public record UpdateTrainerRequest(
         mapLink = Text.strip(mapLink);
         instagramUrl = Text.strip(instagramUrl);
         youtubeUrl = Text.strip(youtubeUrl);
+        googleReviewsUrl = Text.strip(googleReviewsUrl);
+        websiteUrl = Text.strip(websiteUrl);
+        facebookUrl = Text.strip(facebookUrl);
     }
 }

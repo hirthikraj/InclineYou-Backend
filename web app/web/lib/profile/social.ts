@@ -66,3 +66,30 @@ export function looksLikeYouTubeChannel(value: string): boolean {
 export function looksLikeVideo(value: string): boolean {
   return /(?:youtu\.be\/|youtube\.com\/(watch\?|shorts\/|embed\/|live\/|v\/))/i.test(value.trim());
 }
+
+/* ---- V61 (5 Dec 2026): the three more links. Loose checks before the request; the server is the authority. ---- */
+
+/** A Google Maps or business link, roughly: a Google host. */
+export function looksLikeGoogleListing(value: string): boolean {
+  const v = value.trim().replace(/^(?!https?:\/\/)/i, 'https://');
+  return /^https?:\/\/(?:[a-z0-9-]+\.)*(?:google\.[a-z.]{2,6}|goo\.gl|g\.page|g\.co|share\.google)(?:[/?#]\S*)?$/i.test(v);
+}
+
+/** A web address, roughly: a dotted host, with or without https://. */
+export function looksLikeWebsite(value: string): boolean {
+  const v = value.trim().replace(/^(?!https?:\/\/)/i, 'https://');
+  return /^https?:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d{1,5})?(?:[/?#]\S*)?$/i.test(v);
+}
+
+/** A Facebook page, roughly: a page name, or a facebook.com link that is not one post. */
+export function looksLikeFacebook(value: string): boolean {
+  const v = value.trim();
+  if (/^@?[A-Za-z0-9.-]{3,80}$/.test(v) && !/\.com$/i.test(v)) return true;
+  if (!/(?:^|\.|\/)(?:facebook|fb)\.com\//i.test(v)) return false;
+  return !/(?:facebook|fb)\.com\/(share|sharer|posts|photo|photos|watch|reel|events|groups|login)\b/i.test(v);
+}
+
+/** How a stored link reads on screen: no scheme, no www, no trailing slash. */
+export function shortLink(url: string): string {
+  return url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+}

@@ -1,5 +1,6 @@
 import { NOT_CERTIFIED } from '@/lib/setup/options';
 import { cleanList, MAX_ITEM_LENGTH, MAX_LIST } from './lists';
+import type { CertificationDetail } from './api';
 
 /**
  * The certification rules, as functions — shared by the setup step, the profile
@@ -59,4 +60,56 @@ export function cleanCertifications(ids: string[]): string[] {
     return out.filter((id) => id !== NOT_CERTIFIED);
   }
   return out;
+}
+
+/* ── V56: the details behind each certificate (4 Dec 2026) ─────────────────────────────────────────────────────── */
+
+
+/** `TrainerService`: `studying_for` is varchar(120); a certificate number at most 40. */
+export const MAX_STUDYING = 120;
+export const MAX_CERT_NUMBER = 40;
+/** The server's floor for a year earned; its ceiling is this year in India. */
+export const FIRST_CERT_YEAR = 1950;
+
+/**
+ * What the server would store, so a save sends nothing it would refuse. Keys not on the list are dropped (the server
+ * 400s them), so are empty entries, and `hidden` is kept only when true.
+ */
+export function cleanDetails(
+  details: Record<string, CertificationDetail>,
+  list: string[],
+): Record<string, CertificationDetail> {
+  const out: Record<string, CertificationDetail> = {};
+  const thisYear = new Date().getFullYear();
+  for (const id of list) {
+    const d = details[id];
+    if (!d) continue;
+    const row: CertificationDetail = {};
+    if (d.year && d.year >= FIRST_CERT_YEAR && d.year <= thisYear) row.year = d.year;
+    if (d.validUntil && /^\d{4}-(0[1-9]|1[0-2])$/.test(d.validUntil)) row.validUntil = d.validUntil;
+    const number = d.number?.trim().slice(0, MAX_CERT_NUMBER);
+    if (number) row.number = number;
+    if (d.hidden) row.hidden = true;
+    if (Object.keys(row).length > 0) out[id] = row;
+  }
+  return out;
+}
+
+/** The certificates a client reads: the list in order, without the hidden ones. `shown_certifications()`'s rule. */
+export function shownCertifications(list: string[], details: Record<string, CertificationDetail>): string[] {
+  return list.filter((id) => !details[id]?.hidden);
+}
+
+/** `'YYYY-MM'` of today, in the browser's clock. */
+export function thisMonth(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Lapsed (the month has passed), due within three months, or fine. Months compare as strings. */
+export function expiryOf(validUntil: string | undefined, now = new Date()): 'lapsed' | 'soon' | 'ok' | 'none' {
+  if (!validUntil) return 'none';
+  const today = thisMonth(now);
+  if (validUntil < today) return 'lapsed';
+  const soon = new Date(now.getFullYear(), now.getMonth() + 3, 1);
+  return validUntil <= thisMonth(soon) ? 'soon' : 'ok';
 }

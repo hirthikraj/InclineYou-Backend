@@ -658,6 +658,11 @@
         <column name="next_follow_up_on" type="date" nullable="true">
           <description>V48: the day to get back to them. Set by a lead_contact or by hand; cleared by a closing outcome.</description>
         </column>
+        <column name="goal_why" type="text" nullable="true" />
+        <column name="goal_target_on" type="date" nullable="true" />
+        <column name="goal_targets" type="jsonb" nullable="true" />
+        <column name="goal_set_on" type="date" nullable="true" />
+        <column name="goal_set_by" type="varchar(10)" nullable="true" />
       </columns>
       <primaryKey name="client_pkey" columns="id" />
       <foreignKeys>
@@ -709,9 +714,13 @@
         <check name="client_archive_reason">((archive_reason IS NULL) OR ((archive_reason)::text = ANY ((ARRAY['goal_reached'::character varying, 'moved_away'::character varying, 'cost'::character varying, 'no_time'::character varying, 'switched_trainer'::character varying, 'other'::character varying, 'not_interested'::character varying, 'no_response'::character varying])::text[])))</check>
         <check name="client_birth_date_floor">((date_of_birth IS NULL) OR (date_of_birth &gt;= '1900-01-01'::date))</check>
         <check name="client_erased_gender">((erased_at IS NULL) OR (gender IS NULL))</check>
+        <check name="client_erased_goal">((erased_at IS NULL) OR ((goal_why IS NULL) AND (goal_target_on IS NULL) AND (goal_targets IS NULL) AND (goal_set_on IS NULL)))</check>
         <check name="client_erased_lead">((erased_at IS NULL) OR ((lead_source_detail IS NULL) AND (interested_pack_id IS NULL) AND (next_follow_up_on IS NULL)))</check>
         <check name="client_erased_scrubbed">(((erased_at IS NULL) AND (name IS NOT NULL)) OR ((erased_at IS NOT NULL) AND (deleted_at IS NOT NULL) AND (name IS NULL) AND (phone IS NULL) AND (goal IS NULL) AND (metadata IS NULL) AND (height_cm IS NULL) AND (activity_level IS NULL) AND (date_of_birth IS NULL) AND (timezone IS NULL) AND (archive_note IS NULL)))</check>
         <check name="client_gender">((gender IS NULL) OR ((gender)::text = ANY ((ARRAY['female'::character varying, 'male'::character varying, 'other'::character varying, 'prefer_not_to_say'::character varying])::text[])))</check>
+        <check name="client_goal_set_by">((goal_set_by IS NULL) OR ((goal_set_by)::text = ANY ((ARRAY['trainer'::character varying, 'client'::character varying])::text[])))</check>
+        <check name="client_goal_targets_shape">((goal_targets IS NULL) OR ((jsonb_typeof(goal_targets) = 'array'::text) AND ((jsonb_array_length(goal_targets) &gt;= 1) AND (jsonb_array_length(goal_targets) &lt;= 3))))</check>
+        <check name="client_goal_why_len">((goal_why IS NULL) OR (char_length(goal_why) &lt;= 280))</check>
         <check name="client_lead_source">((lead_source IS NULL) OR ((lead_source)::text = ANY ((ARRAY['walk_in'::character varying, 'referral'::character varying, 'instagram'::character varying, 'whatsapp'::character varying, 'phone_call'::character varying, 'google'::character varying, 'join_link'::character varying, 'gym_desk'::character varying, 'other'::character varying])::text[])))</check>
         <check name="client_lead_source_detail">((lead_source_detail IS NULL) OR (btrim((lead_source_detail)::text) &lt;&gt; ''::text))</check>
         <check name="client_membership_dates">((((membership_status)::text = ANY ((ARRAY['not_invited'::character varying, 'removed'::character varying])::text[])) OR (invited_at IS NOT NULL)) AND (((membership_status)::text &lt;&gt; 'accepted'::text) OR (accepted_at IS NOT NULL)) AND (((membership_status)::text &lt;&gt; 'declined'::text) OR (declined_at IS NOT NULL)) AND (((membership_status)::text &lt;&gt; 'removed'::text) OR (removed_at IS NOT NULL)))</check>
@@ -744,9 +753,11 @@
       <triggers>
         <trigger name="trg_client_client_guard" timing="BEFORE" event="UPDATE" function="guard_client_columns('name', 'goal', 'height_cm', 'timezone', 'activity_level', 'gender', 'last_portal_seen_at', 'removed_ack_at', 'updated_at')" />
         <trigger name="trg_client_freeze_tenant" timing="BEFORE" event="UPDATE" function="freeze_tenant_id()" />
+        <trigger name="trg_client_goal_stamp" timing="BEFORE" event="INSERT OR UPDATE OF goal, goal_why, goal_target_on, goal_targets" function="stamp_client_goal()" />
         <trigger name="trg_client_schedule_row" timing="AFTER" event="INSERT" function="ensure_client_schedule()" />
         <trigger name="trg_client_scrub_erased_claims" timing="BEFORE" event="UPDATE OF erased_at" function="scrub_erased_client_claims()" />
         <trigger name="trg_client_scrub_erased_gender" timing="BEFORE" event="UPDATE OF erased_at" function="scrub_erased_client_gender()" />
+        <trigger name="trg_client_scrub_erased_goal" timing="BEFORE" event="UPDATE OF erased_at" function="scrub_erased_client_goal()" />
         <trigger name="trg_client_scrub_erased_lead" timing="BEFORE" event="UPDATE OF erased_at" function="scrub_erased_client_lead()" />
         <trigger name="trg_client_stamp_tenant" timing="BEFORE" event="INSERT" function="stamp_tenant_id()" />
         <trigger name="trg_client_updated_at" timing="BEFORE" event="UPDATE" function="set_updated_at()" />
@@ -2844,6 +2855,24 @@
         <column name="created_at" type="timestamptz" nullable="false" default="now()" />
         <column name="updated_at" type="timestamptz" nullable="false" default="now()" />
         <column name="gym_place_id" type="uuid" nullable="true" foreignKey="true" />
+        <column name="city" type="varchar(80)" nullable="true" />
+        <column name="number_on_page" type="boolean" nullable="false" default="false" />
+        <column name="certification_details" type="jsonb" nullable="false" default="'{}'" />
+        <column name="studying_for" type="varchar(120)" nullable="true" />
+        <column name="studying_expected_on" type="date" nullable="true" />
+        <column name="coaching_since" type="smallint" nullable="true" />
+        <column name="show_since_year" type="boolean" nullable="false" default="false" />
+        <column name="clients_before" type="integer" nullable="true" />
+        <column name="coached_places" type="jsonb" nullable="false" default="'[]'" />
+        <column name="experience_with" type="jsonb" nullable="false" default="'[]'" />
+        <column name="highlights" type="jsonb" nullable="false" default="'[]'" />
+        <column name="speciality_notes" type="jsonb" nullable="false" default="'{}'" />
+        <column name="language_levels" type="jsonb" nullable="false" default="'{}'" />
+        <column name="online_platform" type="varchar(20)" nullable="true" />
+        <column name="online_anywhere" type="boolean" nullable="false" default="false" />
+        <column name="google_reviews_url" type="varchar(500)" nullable="true" />
+        <column name="website_url" type="varchar(500)" nullable="true" />
+        <column name="facebook_url" type="varchar(500)" nullable="true" />
       </columns>
       <primaryKey name="trainer_business_pkey" columns="trainer_id" />
       <foreignKeys>
@@ -2852,9 +2881,16 @@
       </foreignKeys>
       <referencedBy count="0" />
       <checks>
+        <check name="trainer_business_cert_details_object">(jsonb_typeof(certification_details) = 'object'::text)</check>
+        <check name="trainer_business_clients_before">((clients_before &gt;= 0) AND (clients_before &lt;= 100000))</check>
+        <check name="trainer_business_coaching_since">((coaching_since &gt;= 1950) AND (coaching_since &lt;= 2100))</check>
+        <check name="trainer_business_experience_arrays">((jsonb_typeof(coached_places) = 'array'::text) AND (jsonb_typeof(experience_with) = 'array'::text) AND (jsonb_typeof(highlights) = 'array'::text))</check>
         <check name="trainer_business_gym_needs_floor">((gym_name IS NULL) OR (training_modes ? 'gym_floor'::text))</check>
+        <check name="trainer_business_language_levels_object">(jsonb_typeof(language_levels) = 'object'::text)</check>
         <check name="trainer_business_link_scheme">(((map_link IS NULL) OR (map_link ~* '^https?://'::text)) AND ((intro_video_url IS NULL) OR (intro_video_url ~* '^https://'::text)) AND ((instagram_url IS NULL) OR (instagram_url ~* '^https://'::text)) AND ((youtube_url IS NULL) OR (youtube_url ~* '^https://'::text)))</check>
         <check name="trainer_business_lists_are_arrays">((jsonb_typeof(specialities) = 'array'::text) AND (jsonb_typeof(certifications) = 'array'::text) AND (jsonb_typeof(languages) = 'array'::text) AND (jsonb_typeof(training_modes) = 'array'::text) AND (jsonb_typeof(service_areas) = 'array'::text))</check>
+        <check name="trainer_business_online_platform_known">((online_platform)::text = ANY ((ARRAY['google_meet'::character varying, 'zoom'::character varying, 'whatsapp_video'::character varying])::text[]))</check>
+        <check name="trainer_business_speciality_notes_object">(jsonb_typeof(speciality_notes) = 'object'::text)</check>
       </checks>
       <indexes>
         <index name="trainer_business_pkey" columns="trainer_id" unique="true" primary="true" />
@@ -3360,6 +3396,67 @@
         <trigger name="trg_payment_claim_stamp_tenant" timing="BEFORE" event="INSERT" function="stamp_tenant_id()" />
         <trigger name="trg_payment_claim_updated_at" timing="BEFORE" event="UPDATE" function="set_updated_at()" />
       </triggers>
+    </table>
+
+    <table name="ops_breakglass_log" group="Ungrouped">
+      <description />
+      <columns>
+        <column name="id" type="uuid" nullable="false" default="gen_random_uuid()" primaryKey="true" />
+        <column name="opened_at" type="timestamptz" nullable="false" default="now()" />
+        <column name="closed_at" type="timestamptz" nullable="true" />
+        <column name="operator" type="varchar(120)" nullable="false" />
+        <column name="reason" type="varchar(500)" nullable="false" />
+        <column name="mode" type="varchar(5)" nullable="false" />
+        <column name="client_ip" type="inet" nullable="true" />
+        <column name="log_text" type="text" nullable="true" />
+        <column name="log_sha256" type="character(64)" nullable="true" />
+      </columns>
+      <primaryKey name="ops_breakglass_log_pkey" columns="id" />
+      <foreignKeys />
+      <referencedBy count="0" />
+      <checks>
+        <check name="ops_breakglass_log_closed_after">((closed_at IS NULL) OR (closed_at &gt;= opened_at))</check>
+        <check name="ops_breakglass_log_closed_pair">(((closed_at IS NULL) AND (log_text IS NULL) AND (log_sha256 IS NULL)) OR ((closed_at IS NOT NULL) AND (log_text IS NOT NULL) AND (log_sha256 ~ '^[0-9a-f]{64}$'::text)))</check>
+        <check name="ops_breakglass_log_mode">((mode)::text = ANY ((ARRAY['read'::character varying, 'write'::character varying])::text[]))</check>
+        <check name="ops_breakglass_log_operator">(length(btrim((operator)::text)) &gt; 0)</check>
+        <check name="ops_breakglass_log_reason">(length(btrim((reason)::text)) &gt; 0)</check>
+      </checks>
+      <indexes>
+        <index name="ops_breakglass_log_pkey" columns="id" unique="true" primary="true" />
+        <index name="idx_ops_breakglass_log_opened" columns="opened_at DESC" unique="false" />
+      </indexes>
+      <triggers>
+        <trigger name="trg_ops_breakglass_log_guard" timing="BEFORE" event="DELETE OR UPDATE" function="ops_breakglass_log_guard()" />
+        <trigger name="trg_ops_breakglass_log_no_truncate" timing="BEFORE" event="TRUNCATE" function="ops_breakglass_log_guard()" />
+      </triggers>
+    </table>
+
+    <table name="signup_allowlist" group="Ungrouped">
+      <description />
+      <columns>
+        <column name="id" type="uuid" nullable="false" default="gen_random_uuid()" primaryKey="true" />
+        <column name="phone" type="varchar(16)" nullable="false" />
+        <column name="note" type="varchar(120)" nullable="true" />
+        <column name="status" type="varchar(10)" nullable="false" default="'active'" />
+        <column name="added_by" type="varchar(16)" nullable="true" />
+        <column name="created_at" type="timestamptz" nullable="false" default="now()" />
+        <column name="updated_at" type="timestamptz" nullable="false" default="now()" />
+        <column name="paused_at" type="timestamptz" nullable="true" />
+        <column name="removed_at" type="timestamptz" nullable="true" />
+      </columns>
+      <primaryKey name="signup_allowlist_pkey" columns="id" />
+      <foreignKeys />
+      <referencedBy count="0" />
+      <checks>
+        <check name="signup_allowlist_paused_pair">(((status)::text = 'paused'::text) = (paused_at IS NOT NULL))</check>
+        <check name="signup_allowlist_phone_format">(((phone)::text ~ '^\+[1-9][0-9]{6,14}$'::text) AND (((phone)::text !~ '^\+91'::text) OR ((phone)::text ~ '^\+91[6-9][0-9]{9}$'::text)))</check>
+        <check name="signup_allowlist_status">((status)::text = ANY ((ARRAY['active'::character varying, 'paused'::character varying])::text[]))</check>
+      </checks>
+      <indexes>
+        <index name="signup_allowlist_pkey" columns="id" unique="true" primary="true" />
+        <index name="uq_signup_allowlist_phone" columns="phone" unique="true" where="removed_at IS NULL" />
+      </indexes>
+      <triggers />
     </table>
   </tables>
   <review date="2026-09-24" migration="V21">

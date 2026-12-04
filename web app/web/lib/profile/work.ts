@@ -79,6 +79,51 @@ export const TRAINING_MODES: WorkOption[] = [
 ];
 
 /** `TrainerService.MAX_MAP_LINK`. Refused over this, not truncated — a cut URL is broken. */
+/** The three a trainer picks between on the redesigned tab (4 Dec 2026). `hybrid` is the switch under them. */
+export const PICKED_MODES = ['gym_floor', 'home_visit', 'online'] as const;
+
+/** V60: what live online sessions run on. A label for the client; no link is made or sent. */
+export const ONLINE_PLATFORMS: { id: string; label: string }[] = [
+  { id: 'google_meet', label: 'Google Meet' },
+  { id: 'zoom', label: 'Zoom' },
+  { id: 'whatsapp_video', label: 'WhatsApp video' },
+];
+
+export function platformLabel(id: string | null | undefined): string {
+  return ONLINE_PLATFORMS.find((p) => p.id === id)?.label ?? '';
+}
+
+/**
+ * How and where a trainer coaches, as the lines a client reads — the join page's *Coaches* row and the profile aside.
+ * Each mode's part only while that mode is on, the same rule `join_card()` (V60) applies.
+ */
+export function workLines(w: {
+  modes: string[];
+  gymName?: string | null;
+  areas?: string[];
+  platform?: string | null;
+  anywhere?: boolean;
+  city?: string | null;
+}): string[] {
+  const out: string[] = [];
+  if (w.modes.includes('gym_floor')) out.push(w.gymName?.trim() ? `In person at ${w.gymName.trim()}` : 'In person at a gym');
+  if (w.modes.includes('home_visit')) {
+    const areas = w.areas ?? [];
+    out.push(
+      areas.length === 0
+        ? 'Home visits'
+        : `Home visits in ${areas.slice(0, 3).join(', ')}${areas.length > 3 ? ` and ${areas.length - 3} more` : ''}`,
+    );
+  }
+  if (w.modes.includes('online')) {
+    const on = platformLabel(w.platform);
+    const where = w.anywhere ? 'anywhere in India' : w.city?.trim() ? `in ${w.city.trim()}` : '';
+    out.push(['Online', on ? `on ${on}` : '', where].filter(Boolean).join(' '));
+  }
+  if (w.modes.includes('hybrid') && w.modes.some((m) => m !== 'hybrid')) out.push('Can mix in-person and online sessions');
+  return out;
+}
+
 export const MAX_MAP_LINK = 500;
 
 /** `MAX_NAME` on `gym_name` — `VARCHAR(120)` since V11. */

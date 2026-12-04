@@ -129,6 +129,17 @@ export const SPECIALITIES: Option[] = [
   { id: 'calisthenics', label: 'Calisthenics' },
   { id: 'bodybuilding', label: 'Bodybuilding prep' },
   { id: 'yoga', label: 'Yoga' },
+  /*
+   * AHEAD OF THE PHONE (4 Dec 2026), like the certificates: the redesigned Specialities tab groups the list into goals,
+   * training styles, special care and sport, and these six fill the groups. New ids, so the phone shows them raw until
+   * the same lines reach `app/src/setup/options.ts`.
+   */
+  { id: 'general_fitness', label: 'General fitness' },
+  { id: 'mobility', label: 'Mobility & flexibility' },
+  { id: 'hiit', label: 'HIIT' },
+  { id: 'womens_health', label: 'Women’s health (PCOS, thyroid)' },
+  { id: 'diabetes', label: 'Diabetes-friendly training' },
+  { id: 'running', label: 'Running' },
 ];
 
 /**
@@ -186,6 +197,19 @@ export const CERTIFICATIONS: Option[] = [
     label: 'SPEFL-SC — Fitness Trainer, NSQF Level 4',
     note: 'Government of India · NSQF',
   },
+  /*
+   * ALSO AHEAD OF THE PHONE (4 Dec 2026): the redesigned Certifications tab files certificates under Speciality and
+   * Nutrition as well as personal training, and the catalogue had nothing in either. New ids this time, not only
+   * labels, so the phone shows these raw until the same lines reach `app/src/setup/options.ts`. They are here and not
+   * in a web-only file because the join page, the invite and the portal label certificates from this list too.
+   */
+  { id: 'nsca_cscs', label: 'NSCA — Certified Strength and Conditioning Specialist', note: 'National Strength and Conditioning Association' },
+  { id: 'nasm_ces', label: 'NASM — Corrective Exercise Specialist', note: 'National Academy of Sports Medicine' },
+  { id: 'ace_gfi', label: 'ACE — Group Fitness Instructor', note: 'American Council on Exercise' },
+  { id: 'ryt_200', label: 'Yoga Alliance — RYT 200', note: 'Registered Yoga Teacher, 200 hours' },
+  { id: 'pn_l1', label: 'Precision Nutrition — Level 1 Coach', note: 'Precision Nutrition' },
+  { id: 'nasm_cnc', label: 'NASM — Certified Nutrition Coach', note: 'National Academy of Sports Medicine' },
+  { id: 'issa_nutritionist', label: 'ISSA — Nutritionist', note: 'ISSA, United States' },
   { id: 'cpr', label: 'CPR & First Aid', note: 'Basic life support' },
   { id: NOT_CERTIFIED, label: 'Not certified yet', note: 'A real answer, not a blank' },
 ];
@@ -207,6 +231,9 @@ export const LANGUAGES: Option[] = [
   { id: 'bn', label: 'Bengali' },
   { id: 'gu', label: 'Gujarati' },
   { id: 'pa', label: 'Punjabi' },
+  /* Ahead of the phone (4 Dec 2026), for the redesigned Languages tab: the phone shows these raw until it gains them. */
+  { id: 'ur', label: 'Urdu' },
+  { id: 'or', label: 'Odia' },
 ];
 
 /**

@@ -36,12 +36,14 @@ public record ClientSummary(
          */
         String gender,
         /** V48: where they came from, what they asked about, when to follow up and the last contact. Never null. Appended. */
-        Lead lead
+        Lead lead,
+        /** The client's goal in the trainer's words (or theirs); null when none. Appended 4 Dec 2026 for the profile's Specialities tab. */
+        String goal
 ) {
     public ClientSummary withPortal(Portal replacement) {
         return new ClientSummary(id, name, phone, status, pausedAt, pausedUntil, archivedAt, archiveReason, archiveNote,
                 membershipStatus, clientType, hasPinnedNote, schedule, slots, program, stats, createdAt, version,
-                replacement, gender, lead);
+                replacement, gender, lead, goal);
     }
 
     /**

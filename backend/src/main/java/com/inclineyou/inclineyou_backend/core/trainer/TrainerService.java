@@ -2,6 +2,7 @@ package com.inclineyou.inclineyou_backend.core.trainer;
 
 import com.inclineyou.inclineyou_backend.core.auth.AppUser;
 import com.inclineyou.inclineyou_backend.core.auth.AppUserRepository;
+import com.inclineyou.inclineyou_backend.core.trainer.dto.CertificationDetail;
 import com.inclineyou.inclineyou_backend.core.trainer.dto.ClientPortalSettings;
 import com.inclineyou.inclineyou_backend.core.trainer.dto.GymPlaceInput;
 import com.inclineyou.inclineyou_backend.core.trainer.dto.TrainerResponse;
@@ -168,6 +169,98 @@ public class TrainerService {
         if (req.bio() != null) {
             b.setBio(req.bio().isBlank() ? null : req.bio());
         }
+        if (req.city() != null) {
+            b.setCity(req.city().isBlank() ? null : req.city().trim());
+        }
+        if (req.numberOnPage() != null) b.setNumberOnPage(req.numberOnPage());
+        if (req.certificationDetails() != null) b.setCertificationDetails(certDetails(req.certificationDetails(), b.getCertifications()));
+        // A certificate taken off the list takes its details with it.
+        if (b.getCertificationDetails() != null && b.getCertifications() != null) {
+            b.getCertificationDetails().keySet().retainAll(b.getCertifications());
+        }
+        if (req.studyingFor() != null) b.setStudyingFor(req.studyingFor().isBlank() ? null : req.studyingFor().trim());
+        if (req.studyingExpected() != null) b.setStudyingExpectedOn(req.studyingExpected().isBlank() ? null : month("studyingExpected", req.studyingExpected()));
+        // V58: a line per speciality. Checked against the list as this PATCH leaves it.
+        if (req.specialityNotes() != null) {
+            var out = new java.util.LinkedHashMap<String, String>();
+            for (var e : req.specialityNotes().entrySet()) {
+                if (b.getSpecialities() == null || !b.getSpecialities().contains(e.getKey())) {
+                    throw ApiException.validation("specialityNotes: " + e.getKey() + " is not one of your specialities");
+                }
+                if (e.getValue() == null || e.getValue().isBlank()) continue;
+                String v = e.getValue().strip();
+                if (v.length() > 100) throw ApiException.validation("specialityNotes: each at most 100 characters");
+                out.put(e.getKey(), v);
+            }
+            b.setSpecialityNotes(out);
+        }
+        // A speciality taken off the list takes its line with it.
+        if (b.getSpecialityNotes() != null && b.getSpecialities() != null) b.getSpecialityNotes().keySet().retainAll(b.getSpecialities());
+        // V59: a level per language, checked against the list as this PATCH leaves it.
+        if (req.languageLevels() != null) {
+            var out = new java.util.LinkedHashMap<String, String>();
+            for (var e : req.languageLevels().entrySet()) {
+                if (b.getLanguages() == null || !b.getLanguages().contains(e.getKey())) {
+                    throw ApiException.validation("languageLevels: " + e.getKey() + " is not one of your languages");
+                }
+                if (e.getValue() == null || e.getValue().isBlank()) continue;
+                if (!LANGUAGE_LEVELS.contains(e.getValue())) throw ApiException.validation("languageLevels: one of " + LANGUAGE_LEVELS);
+                out.put(e.getKey(), e.getValue());
+            }
+            b.setLanguageLevels(out);
+        }
+        if (b.getLanguageLevels() != null && b.getLanguages() != null) b.getLanguageLevels().keySet().retainAll(b.getLanguages());
+        // V60: kept when online is switched off, so switching it back on restores them.
+        if (req.onlinePlatform() != null) b.setOnlinePlatform(req.onlinePlatform().isBlank() ? null : req.onlinePlatform());
+        if (req.onlineAnywhere() != null) b.setOnlineAnywhere(req.onlineAnywhere());
+        // V61: refused with a sentence naming what the field wants, like instagramUrl.
+        if (req.googleReviewsUrl() != null) b.setGoogleReviewsUrl(req.googleReviewsUrl().isBlank() ? null
+                : link(() -> SocialLink.googleReviews(req.googleReviewsUrl()), "googleReviewsUrl: must be your Google Maps or Google business link"));
+        if (req.websiteUrl() != null) b.setWebsiteUrl(req.websiteUrl().isBlank() ? null
+                : link(() -> SocialLink.website(req.websiteUrl()), "websiteUrl: must be a web address — yourname.in"));
+        if (req.facebookUrl() != null) b.setFacebookUrl(req.facebookUrl().isBlank() ? null
+                : link(() -> SocialLink.facebook(req.facebookUrl()), "facebookUrl: must be a Facebook page — facebook.com/yourpage"));
+        // V57, the Experience tab.
+        if (req.coachingSince() != null) {
+            Integer y = req.coachingSince().value();
+            if (y == null) {
+                b.setCoachingSince(null);
+            } else {
+                int thisYear = java.time.LocalDate.now(INDIA).getYear();
+                if (y < 1950 || y > thisYear) throw ApiException.validation("coachingSince: a year between 1950 and " + thisYear);
+                b.setCoachingSince(y.shortValue());
+                // The phone reads the band (V8); keep it what the year implies today.
+                b.setExperienceBand(bandOf(thisYear - y));
+            }
+        }
+        if (req.showSinceYear() != null) b.setShowSinceYear(req.showSinceYear());
+        if (req.clientsBefore() != null) {
+            Integer n = req.clientsBefore().value();
+            if (n != null && (n < 0 || n > 100_000)) throw ApiException.validation("clientsBefore: between 0 and 100000");
+            b.setClientsBefore(n);
+        }
+        if (req.coachedPlaces() != null) b.setCoachedPlaces(places(req.coachedPlaces()));
+        if (req.experienceWith() != null) {
+            var out = new ArrayList<String>();
+            for (String id : req.experienceWith()) {
+                if (id == null || id.isBlank() || out.contains(id)) continue;
+                if (!EXPERIENCE_WITH.contains(id)) throw ApiException.validation("experienceWith: " + id + " is not one of " + EXPERIENCE_WITH);
+                out.add(id);
+            }
+            if (out.size() > 4) throw ApiException.validation("experienceWith: at most 4");
+            b.setExperienceWith(out);
+        }
+        if (req.highlights() != null) {
+            var out = new ArrayList<String>();
+            for (String h : req.highlights()) {
+                if (h == null || h.isBlank()) continue;
+                String v = h.strip();
+                if (v.length() > 120) throw ApiException.validation("highlights: each at most 120 characters");
+                out.add(v);
+            }
+            if (out.size() > 3) throw ApiException.validation("highlights: at most 3");
+            b.setHighlights(out);
+        }
         if (req.introVideoUrl() != null) {
             b.setIntroVideoUrl(req.introVideoUrl().isBlank() ? null : canonicalVideo(req.introVideoUrl()));
         }
@@ -298,6 +391,123 @@ public class TrainerService {
     }
 
     /** Trims, drops blanks, de-duplicates in place, and refuses an absurd list. */
+    private static final java.util.regex.Pattern MONTH = java.util.regex.Pattern.compile("^(\\d{4})-(0[1-9]|1[0-2])$");
+
+    /** {@code YYYY-MM} → that month's first day; anything else is a 400 naming the field. */
+    private java.time.LocalDate month(String field, String raw) {
+        var m = MONTH.matcher(raw.trim());
+        if (!m.matches()) throw ApiException.validation(field + ": a month, as YYYY-MM");
+        return java.time.LocalDate.of(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), 1);
+    }
+
+    /**
+     * V56: each certificate's details, checked for shape. Keys must be on the list being saved; a year is 1950 to this year;
+     * {@code validUntil} is a month; the number is at most 40 characters. Empty entries are dropped, and {@code hidden} is kept
+     * only when true, so the column holds what was said and nothing else.
+     */
+    private static final java.time.ZoneId INDIA = java.time.ZoneId.of("Asia/Kolkata");
+
+    /** V59: how well a trainer coaches in a language. */
+    static final List<String> LANGUAGE_LEVELS = List.of("fluent", "comfortable", "basic");
+
+    /** V57: who a trainer has coached most. Adults only (25 Sep 2026), so there is no teenagers entry. */
+    static final List<String> EXPERIENCE_WITH = List.of("beginners", "busy_professionals", "women", "over_50s", "athletes",
+            "injury_return", "natal");
+
+    /** The V8 band a number of years falls in: the same five ids as the web's EXPERIENCE_BANDS. */
+    public static String bandOf(int years) {
+        if (years < 1) return "lt1";
+        if (years <= 2) return "1_2";
+        if (years <= 5) return "3_5";
+        if (years <= 10) return "6_10";
+        return "10_plus";
+    }
+
+    private List<Map<String, Object>> places(List<com.inclineyou.inclineyou_backend.core.trainer.dto.CoachedPlace> raw) {
+        var out = new ArrayList<Map<String, Object>>();
+        int thisYear = java.time.LocalDate.now(INDIA).getYear();
+        for (var p : raw) {
+            if (p == null || p.place() == null || p.place().isBlank()) continue;
+            if (p.place().strip().length() > 80) throw ApiException.validation("coachedPlaces: a place at most 80 characters");
+            if (p.role() != null && p.role().strip().length() > 80) throw ApiException.validation("coachedPlaces: what you did at most 80 characters");
+            boolean current = Boolean.TRUE.equals(p.current());
+            Integer from = p.from(), to = current ? null : p.to();
+            for (Integer y : new Integer[] {from, to}) {
+                if (y != null && (y < 1950 || y > thisYear)) throw ApiException.validation("coachedPlaces: years between 1950 and " + thisYear);
+            }
+            if (from != null && to != null && to < from) throw ApiException.validation("coachedPlaces: a place ends after it starts");
+            var row = new java.util.LinkedHashMap<String, Object>();
+            row.put("place", p.place().strip());
+            if (p.role() != null && !p.role().isBlank()) row.put("role", p.role().strip());
+            if (from != null) row.put("from", from);
+            if (to != null) row.put("to", to);
+            if (current) row.put("current", true);
+            out.add(row);
+        }
+        if (out.size() > 10) throw ApiException.validation("coachedPlaces: at most 10");
+        return out;
+    }
+
+    private List<com.inclineyou.inclineyou_backend.core.trainer.dto.CoachedPlace> placesOut(List<Map<String, Object>> stored) {
+        var out = new ArrayList<com.inclineyou.inclineyou_backend.core.trainer.dto.CoachedPlace>();
+        if (stored == null) return out;
+        for (var m : stored) {
+            out.add(new com.inclineyou.inclineyou_backend.core.trainer.dto.CoachedPlace(
+                    (String) m.get("place"), (String) m.get("role"), num(m.get("from")), num(m.get("to")),
+                    Boolean.TRUE.equals(m.get("current")) ? Boolean.TRUE : null));
+        }
+        return out;
+    }
+
+    private static Integer num(Object o) {
+        return o instanceof Number n ? n.intValue() : null;
+    }
+
+    private Map<String, Map<String, Object>> certDetails(Map<String, CertificationDetail> raw, List<String> list) {
+        var out = new java.util.LinkedHashMap<String, Map<String, Object>>();
+        int thisYear = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).getYear();
+        for (var e : raw.entrySet()) {
+            String id = e.getKey();
+            CertificationDetail d = e.getValue();
+            if (list == null || !list.contains(id)) {
+                throw ApiException.validation("certificationDetails: " + id + " is not one of your certifications");
+            }
+            if (d == null) continue;
+            var row = new java.util.LinkedHashMap<String, Object>();
+            if (d.year() != null) {
+                if (d.year() < 1950 || d.year() > thisYear) throw ApiException.validation("certificationDetails: year earned must be between 1950 and " + thisYear);
+                row.put("year", d.year());
+            }
+            if (d.validUntil() != null && !d.validUntil().isBlank()) {
+                month("certificationDetails: valid until", d.validUntil());
+                row.put("validUntil", d.validUntil().trim());
+            }
+            if (d.number() != null && !d.number().isBlank()) {
+                if (d.number().trim().length() > 40) throw ApiException.validation("certificationDetails: certificate number at most 40 characters");
+                row.put("number", d.number().trim());
+            }
+            if (Boolean.TRUE.equals(d.hidden())) row.put("hidden", true);
+            if (!row.isEmpty()) out.put(id, row);
+        }
+        return out;
+    }
+
+    private Map<String, CertificationDetail> certDetailsOut(Map<String, Map<String, Object>> stored, List<String> list) {
+        var out = new java.util.LinkedHashMap<String, CertificationDetail>();
+        if (stored == null) return out;
+        for (var e : stored.entrySet()) {
+            if (list == null || !list.contains(e.getKey())) continue;
+            var v = e.getValue();
+            Object year = v.get("year");
+            out.put(e.getKey(), new CertificationDetail(
+                    year instanceof Number n ? n.intValue() : null,
+                    v.get("validUntil") instanceof String s ? s : null,
+                    v.get("number") instanceof String s ? s : null,
+                    Boolean.TRUE.equals(v.get("hidden")) ? Boolean.TRUE : null));
+        }
+        return out;
+    }
+
     private List<String> clean(List<String> raw, String field) {
         List<String> out = new ArrayList<>();
         for (String item : raw) {
@@ -369,6 +579,16 @@ public class TrainerService {
         }
     }
 
+    private static String link(java.util.function.Supplier<String> parse, String refusal) {
+        try {
+            String v = parse.get();
+            if (v.length() > 500) throw ApiException.validation(refusal.substring(0, refusal.indexOf(':')) + ": at most 500 characters");
+            return v;
+        } catch (IllegalArgumentException e) {
+            throw ApiException.validation(refusal);
+        }
+    }
+
     private String instagram(String raw) {
         try {
             return SocialLink.instagram(raw);
@@ -428,7 +648,26 @@ public class TrainerService {
                 user.getPrivacyPolicyVersion(),
                 user.getPrivacyAcceptedAt() == null ? null : user.getPrivacyAcceptedAt().toEpochMilli(),
                 String.valueOf(sql.profileVersion(t.getId())),
-                clientPortal(t.getId())
+                clientPortal(t.getId()),
+                b.getCity(),
+                b.isNumberOnPage(),
+                certDetailsOut(b.getCertificationDetails(), b.getCertifications()),
+                b.getStudyingFor(),
+                b.getStudyingExpectedOn() == null ? null : b.getStudyingExpectedOn().toString().substring(0, 7),
+                b.getCoachingSince() == null ? null : b.getCoachingSince().intValue(),
+                b.isShowSinceYear(),
+                b.getClientsBefore(),
+                placesOut(b.getCoachedPlaces()),
+                orEmpty(b.getExperienceWith()),
+                orEmpty(b.getHighlights()),
+                sql.coached(t.getId()),
+                b.getSpecialityNotes() == null ? Map.of() : b.getSpecialityNotes(),
+                b.getLanguageLevels() == null ? Map.of() : b.getLanguageLevels(),
+                b.getOnlinePlatform(),
+                b.isOnlineAnywhere(),
+                b.getGoogleReviewsUrl(),
+                b.getWebsiteUrl(),
+                b.getFacebookUrl()
         );
     }
 

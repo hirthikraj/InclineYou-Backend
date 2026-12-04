@@ -13,15 +13,24 @@ import {
   patchIdentity,
   ProfileApiError,
   workModeOf,
+  type CertificationDetail,
+  type CoachedPlace,
   type Identity,
+  type IdentityPatch,
 } from './api';
-import { cleanCertifications } from './certifications';
-import { MAX_BIO, MAX_HEADLINE, MAX_NAME, looksLikeYouTube } from './identity';
+import { cleanCertifications, cleanDetails, MAX_STUDYING } from './certifications';
+import { looksLikeEmail } from '@/lib/account/rules';
+import { MAX_BIO, MAX_CITY, MAX_HEADLINE, MAX_NAME, looksLikeYouTube } from './identity';
 import { cleanList } from './lists';
+import { MAX_SPECIALITY_NOTE } from './specialities';
+import { LANGUAGE_LEVELS } from './languages';
 import {
   MAX_SOCIAL_LINK,
+  looksLikeFacebook,
+  looksLikeGoogleListing,
   looksLikeInstagram,
   looksLikeVideo,
+  looksLikeWebsite,
   looksLikeYouTubeChannel,
 } from './social';
 import { MAX_GYM_NAME, cleanArea, looksLikeUrl } from './work';
@@ -59,6 +68,11 @@ export interface IdentityInput {
   headline: string;
   bio: string;
   introVideoUrl: string;
+  /* The redesigned Identity tab's (4 Dec 2026). Absent leaves each alone, so an older caller writes only the four. */
+  city?: string;
+  gender?: string;
+  email?: string;
+  numberOnPage?: boolean;
 }
 
 export async function saveIdentity(input: IdentityInput): Promise<SaveResult> {
@@ -68,6 +82,10 @@ export async function saveIdentity(input: IdentityInput): Promise<SaveResult> {
   // successful save and change nothing. Said here rather than let through.
   if (name.length === 0) {
     return { ok: false, message: 'Your name is the one thing we can’t skip.' };
+  }
+
+  if (input.email !== undefined && input.email.trim() && !looksLikeEmail(input.email.trim())) {
+    return { ok: false, message: 'That email doesn’t look right — it should look like name@example.com.' };
   }
 
   const video = input.introVideoUrl.trim();
@@ -98,6 +116,10 @@ export async function saveIdentity(input: IdentityInput): Promise<SaveResult> {
       headline: input.headline.trim().slice(0, MAX_HEADLINE),
       bio: input.bio.trim().slice(0, MAX_BIO),
       introVideoUrl: video,
+      ...(input.city !== undefined ? { city: input.city.trim().slice(0, MAX_CITY) } : {}),
+      ...(input.gender !== undefined ? { gender: input.gender } : {}),
+      ...(input.email !== undefined ? { email: input.email.trim() } : {}),
+      ...(input.numberOnPage !== undefined ? { numberOnPage: input.numberOnPage } : {}),
     });
     // The account menu and every screen that greets the trainer by name read
     // `/v1/trainers/me`. Without this a renamed trainer keeps the old name in
@@ -124,9 +146,23 @@ export async function saveIdentity(input: IdentityInput): Promise<SaveResult> {
  * quietly declined to write an empty list could add a certification and never
  * remove the last one.
  */
-export async function saveCertifications(ids: string[]): Promise<SaveResult> {
+export async function saveCertifications(
+  ids: string[],
+  /**
+   * V56, from the redesigned tab. Each key is sent only when the tab changed it, so a backend that predates V56 (strict
+   * binding: an unknown key is a 400) still saves a plain list edit. `details` is sent whole and pruned to the list here.
+   */
+  more: { details?: Record<string, CertificationDetail>; studyingFor?: string; studyingExpected?: string } = {},
+): Promise<SaveResult> {
   try {
-    const identity = await patchIdentity({ certifications: cleanCertifications(ids) });
+    const list = cleanCertifications(ids);
+    const details = more.details ? cleanDetails(more.details, list) : undefined;
+    const identity = await patchIdentity({
+      certifications: list,
+      ...(details !== undefined ? { certificationDetails: details } : {}),
+      ...(more.studyingFor !== undefined ? { studyingFor: more.studyingFor.trim().slice(0, MAX_STUDYING) } : {}),
+      ...(more.studyingExpected !== undefined ? { studyingExpected: more.studyingExpected } : {}),
+    });
     // The preview on the Identity tab draws these, and the phone's drawer 2a
     // reads the same column.
     revalidatePath('/', 'layout');
@@ -145,6 +181,38 @@ export async function saveCertifications(ids: string[]): Promise<SaveResult> {
  * raw beside a trainer's name — which is precisely the bug the missing
  * `acsm_cpt` label caused, arrived at from the other direction.
  */
+/**
+ * The redesigned Experience tab's save (V57). The band goes always (the phone reads it); each V57 key only when the tab
+ * changed it, so a backend before V57, which refuses an unknown key, still saves a band. With a start year the server
+ * sets the band itself.
+ */
+export async function saveExperience(input: {
+  band: string;
+  coachingSince?: number | null;
+  showSinceYear?: boolean;
+  clientsBefore?: number | null;
+  coachedPlaces?: CoachedPlace[];
+  experienceWith?: string[];
+  highlights?: string[];
+}): Promise<SaveResult> {
+  if (input.band && !EXPERIENCE_BANDS.some((b) => b.id === input.band)) {
+    return { ok: false, message: 'Pick one of the five bands.' };
+  }
+  try {
+    const { band, ...rest } = input;
+    const patch: IdentityPatch = {};
+    if (band && input.coachingSince == null) patch.experienceBand = band;
+    for (const [k, v] of Object.entries(rest)) {
+      if (v !== undefined) (patch as Record<string, unknown>)[k] = v;
+    }
+    const identity = await patchIdentity(patch);
+    revalidatePath('/', 'layout');
+    return { ok: true, identity };
+  } catch (error) {
+    return { ok: false, message: messageFor(error) };
+  }
+}
+
 export async function saveExperienceBand(band: string): Promise<SaveResult> {
   if (!EXPERIENCE_BANDS.some((b) => b.id === band)) {
     return { ok: false, message: 'Pick one of the five bands.' };
@@ -172,9 +240,17 @@ export async function saveExperienceBand(band: string): Promise<SaveResult> {
  * real instruction, and Settings is where the flow's own comment says clearing
  * an answer belongs.
  */
-export async function saveSpecialities(ids: string[]): Promise<SaveResult> {
+export async function saveSpecialities(
+  ids: string[],
+  /** V58. Sent only when the tab changed one, so a server before V58 (strict binding) still saves the list. */
+  notes?: Record<string, string>,
+): Promise<SaveResult> {
   try {
-    const identity = await patchIdentity({ specialities: cleanList(ids) });
+    const list = cleanList(ids);
+    const kept = notes
+      ? Object.fromEntries(list.filter((id) => notes[id]?.trim()).map((id) => [id, notes[id].trim().slice(0, MAX_SPECIALITY_NOTE)]))
+      : undefined;
+    const identity = await patchIdentity({ specialities: list, ...(kept ? { specialityNotes: kept } : {}) });
     revalidatePath('/', 'layout');
     return { ok: true, identity };
   } catch (error) {
@@ -183,9 +259,17 @@ export async function saveSpecialities(ids: string[]): Promise<SaveResult> {
 }
 
 /** The Languages tab's save. No cap of its own — see `LanguagePicker`. */
-export async function saveLanguages(ids: string[]): Promise<SaveResult> {
+export async function saveLanguages(
+  ids: string[],
+  /** V59. Sent only when the tab changed one, so a server before V59 (strict binding) still saves the list. */
+  levels?: Record<string, string>,
+): Promise<SaveResult> {
   try {
-    const identity = await patchIdentity({ languages: cleanList(ids) });
+    const list = cleanList(ids);
+    const kept = levels
+      ? Object.fromEntries(list.filter((id) => LANGUAGE_LEVELS.some((l) => l.id === levels[id])).map((id) => [id, levels[id]]))
+      : undefined;
+    const identity = await patchIdentity({ languages: list, ...(kept ? { languageLevels: kept } : {}) });
     revalidatePath('/', 'layout');
     return { ok: true, identity };
   } catch (error) {
@@ -202,6 +286,9 @@ export interface WorkPlaceInput {
   mapLink: string;
   trainingModes: string[];
   serviceAreas: string[];
+  /** V60. Sent only when given, so a backend before V60 still takes the rest. */
+  onlinePlatform?: string;
+  onlineAnywhere?: boolean;
 }
 
 /**
@@ -281,6 +368,8 @@ export async function saveWorkPlace(input: WorkPlaceInput): Promise<SaveResult> 
       // Free text rather than ids, so each one is normalised before the server
       // de-duplicates — "HSR  Layout" and "HSR Layout" are one area.
       serviceAreas: cleanList(input.serviceAreas.map(cleanArea)),
+      ...(input.onlinePlatform !== undefined ? { onlinePlatform: input.onlinePlatform } : {}),
+      ...(input.onlineAnywhere !== undefined ? { onlineAnywhere: input.onlineAnywhere } : {}),
     });
     // The gym heads the gym group on the Money screen and decides whether the
     // Packages screen draws a gym price list.
@@ -347,6 +436,10 @@ export async function saveGym(input: GymInput): Promise<SaveResult> {
 export interface SocialInput {
   instagramUrl: string;
   youtubeUrl: string;
+  /** V61. Each sent only when given, so a backend before V61 still takes the first two. */
+  googleReviewsUrl?: string;
+  websiteUrl?: string;
+  facebookUrl?: string;
 }
 
 /**
@@ -388,6 +481,19 @@ export async function saveSocialLinks(input: SocialInput): Promise<SaveResult> {
     };
   }
 
+  const google = input.googleReviewsUrl?.trim();
+  const website = input.websiteUrl?.trim();
+  const facebook = input.facebookUrl?.trim();
+  if (google && !looksLikeGoogleListing(google)) {
+    return { ok: false, message: 'That isn’t a Google link. Open your listing on Google Maps, tap Share, and paste that link.' };
+  }
+  if (website && !looksLikeWebsite(website)) {
+    return { ok: false, message: 'That doesn’t look like a web address. It reads like yourname.in.' };
+  }
+  if (facebook && !looksLikeFacebook(facebook)) {
+    return { ok: false, message: 'That doesn’t look like a Facebook page. Paste your page’s link, not a post.' };
+  }
+
   try {
     const identity = await patchIdentity({
       // Cut to the cap rather than sent long, the same belt-and-braces as the
@@ -395,6 +501,9 @@ export async function saveSocialLinks(input: SocialInput): Promise<SaveResult> {
       // here would take the other link down with it.
       instagramUrl: instagram.slice(0, MAX_SOCIAL_LINK),
       youtubeUrl: youtube.slice(0, MAX_SOCIAL_LINK),
+      ...(google !== undefined ? { googleReviewsUrl: google.slice(0, MAX_SOCIAL_LINK) } : {}),
+      ...(website !== undefined ? { websiteUrl: website.slice(0, MAX_SOCIAL_LINK) } : {}),
+      ...(facebook !== undefined ? { facebookUrl: facebook.slice(0, MAX_SOCIAL_LINK) } : {}),
     });
     // The Identity tab's preview card draws both handles.
     revalidatePath('/', 'layout');

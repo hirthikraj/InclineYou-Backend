@@ -48,6 +48,8 @@ export interface PageTab {
   count?: number | null;
   /** `warn` draws the count amber — a queue that still wants something (Workouts' *Missed*). */
   tone?: 'warn';
+  /** A dot before the label: a section filled in, or still empty (the profile's seven, 4 Dec 2026). Said aloud too. */
+  mark?: 'done' | 'todo';
 }
 
 export function PageTabs({
@@ -88,7 +90,9 @@ export function PageTabs({
           } : undefined}
           {...(t.key === current ? { 'aria-current': 'page' as const } : {})}
         >
+          {t.mark && <i className={`tab__mark tab__mark--${t.mark}`} aria-hidden="true" />}
           {t.label}
+          {t.mark && <span className="vh">{t.mark === 'done' ? ', filled in' : ', still empty'}</span>}
           {t.count != null && t.count > 0 && <span className={`rail__n${t.tone ? ` rail__n--${t.tone}` : ''}`}>{t.count}</span>}
         </Link>
       ))}

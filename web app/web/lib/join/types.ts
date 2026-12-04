@@ -114,6 +114,36 @@ export type JoinCardWire =
       };
       policyVersion: string;
       privacySummary: string[];
+      /** V55 (4 Dec 2026): the city on the trainer's profile. Absent when none. */
+      trainerCity?: string;
+      /** V55: the trainer's own number, only when they chose to show it on their page. Absent otherwise. */
+      trainerPhone?: string;
+      /** V60: how and where they coach; each mode's part only while that mode is on. Older servers send none. */
+      /** V61: three more places to check them. Absent when not set; older servers send none. */
+      trainerGoogleReviewsUrl?: string;
+      trainerWebsiteUrl?: string;
+      trainerFacebookUrl?: string;
+      trainerWork?: {
+        modes: string[];
+        gymName?: string;
+        serviceAreas: string[];
+        onlinePlatform?: string;
+        onlineAnywhere: boolean;
+      };
+      /** V59: fluent · comfortable · basic per language; absent is fluent. Older servers send none. */
+      trainerLanguageLevels?: Record<string, string>;
+      /** V58: one line per speciality on how they coach it. Older servers send none. */
+      trainerSpecialityNotes?: Record<string, string>;
+      /** V57: the profile's Experience tab. `band` already follows the start year. Older servers send none. */
+      trainerExperience?: {
+        band?: string;
+        coachingSince?: number;
+        showSinceYear: boolean;
+        clientsCoached?: number;
+        places: { place: string; role?: string; from?: number; to?: number; current?: boolean }[];
+        experienceWith: string[];
+        highlights: string[];
+      };
     };
 
 /** The caps the server refuses past (V45, `JoinLinkService`). Mirrored so the form counts down instead of failing on Save. */

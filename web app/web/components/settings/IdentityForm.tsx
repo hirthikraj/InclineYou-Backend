@@ -11,16 +11,27 @@ import {
   BIO_CHARS_WARN_FROM,
   BIO_WORDS_MAX,
   BIO_WORDS_MIN,
-  HEADLINE_COUNTER_FROM,
   MAX_BIO,
+  MAX_CITY,
   MAX_HEADLINE,
   MAX_NAME,
   canonicalVideoId,
   wordCount,
 } from '@/lib/profile/identity';
+import Link from 'next/link';
+
+import { Check, Copy } from '@/components/shell/Icons';
+import { MAX_EMAIL, looksLikeEmail } from '@/lib/account/rules';
+import type { JoinPageSummary } from '@/lib/join/api';
+import { renameBusiness } from '@/lib/practice/actions';
+import { BUSINESS_LIMITS } from '@/lib/practice/types';
+import { profileTabHref } from '@/lib/profile/tabs';
+import { SPECIALITIES, labelFor } from '@/lib/setup/options';
 import { Button } from '@/web-components/ui/Button';
+import { ChoiceList } from '@/web-components/ui/ChoiceList';
 import { Field, TextField } from '@/web-components/ui/Field';
-import { FormGroup } from '@/web-components/ui/FormGroup';
+import { Segment, SegmentButton } from '@/web-components/ui/Segment';
+import { Tag } from '@/web-components/ui/Tag';
 
 /**
  * IDENTITY — the profile's first tab, and the four fields a CLIENT reads.
@@ -83,37 +94,61 @@ import { FormGroup } from '@/web-components/ui/FormGroup';
  * place now that the tabs are routes: switching tab is a navigation, and a
  * navigation takes unsaved edits with it.
  */
-export function IdentityForm({ initial }: { initial: Identity }) {
+export function IdentityForm({ initial, business, join }: {
+  initial: Identity;
+  /** The workspace's business, for its name. Null when it could not be read: the field is then not drawn. */
+  business?: { name: string; canEdit: boolean } | null;
+  join?: JoinPageSummary | null;
+}) {
   const [saved, setSaved] = useState(initial);
   const [name, setName] = useState(initial.name);
   const [headline, setHeadline] = useState(initial.headline);
   const [bio, setBio] = useState(initial.bio);
   const [video, setVideo] = useState(initial.introVideoUrl);
+  const [city, setCity] = useState(initial.city);
+  const [gender, setGender] = useState(initial.gender);
+  const [email, setEmail] = useState(initial.email);
+  const [numberOnPage, setNumberOnPage] = useState(initial.numberOnPage);
+  const [savedBiz, setSavedBiz] = useState(business?.name ?? '');
+  const [biz, setBiz] = useState(business?.name ?? '');
   const [message, setMessage] = useState<Message | null>(null);
+  const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
   const nameInput = useRef<HTMLInputElement>(null);
+  const bioInput = useRef<HTMLTextAreaElement>(null);
   const publish = usePublishDraft();
 
-  /* The two fields the preview card draws. From an EFFECT and not from the
-     change handlers: setting state in an ancestor from a keystroke handler
-     re-renders this whole subtree synchronously with the keypress, and the
-     field being typed in is inside it. */
+  /* What the preview card draws, as it is typed. From an EFFECT and not from the change handlers: setting state in an
+     ancestor from a keystroke handler re-renders this whole subtree synchronously with the keypress. */
   useEffect(() => {
-    publish({ name, headline });
-  }, [publish, name, headline]);
+    publish({ name, headline, bio, city, introVideoUrl: video });
+  }, [publish, name, headline, bio, city, video]);
+
+  const edit = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    if (message) setMessage(null);
+  };
 
   const trimmedName = name.trim();
   const words = wordCount(bio);
   const charsLeft = MAX_BIO - bio.length;
-  // The saved-as line reads the canonical URL, which only exists after a save —
-  // see `canonicalVideoId`. An unsaved paste honestly shows nothing rather than
-  // this file guessing at the six shapes `YouTubeLink.java` already reduces.
+  // The saved-as line reads the canonical URL, which only exists after a save — see `canonicalVideoId`.
   const videoId = canonicalVideoId(video) ?? (video === saved.introVideoUrl ? saved.introVideoId : null);
+  const bizEditable = !!business?.canEdit;
+  const bizDirty = bizEditable && biz.trim() !== savedBiz.trim();
+  const emailBroken = email.trim().length > 0 && !looksLikeEmail(email);
   const dirty =
     name !== saved.name ||
     headline !== saved.headline ||
     bio !== saved.bio ||
-    video !== saved.introVideoUrl;
+    video !== saved.introVideoUrl ||
+    city !== saved.city ||
+    gender !== saved.gender ||
+    email !== saved.email ||
+    numberOnPage !== saved.numberOnPage ||
+    bizDirty;
+
+  const ideas = headlineIdeas(saved, city).filter((h) => h !== headline.trim());
 
   function submit() {
     if (trimmedName.length === 0) {
@@ -126,75 +161,122 @@ export function IdentityForm({ initial }: { initial: Identity }) {
       nameInput.current?.focus();
       return;
     }
+    if (bizEditable && !biz.trim()) {
+      setMessage({ tone: 'err', icon: 'warn', lead: 'Your business needs a name.', rest: 'Put back the old one, or type the one you trade under.' });
+      return;
+    }
     setMessage(null);
     start(async () => {
-      const result = await saveIdentity({ name, headline, bio, introVideoUrl: video });
+      // The four older fields always; the rest only when changed, so an unchanged key never reaches a backend that
+      // predates it (the request binds strictly, and an unknown key would refuse the whole save).
+      const result = await saveIdentity({
+        name, headline, bio, introVideoUrl: video,
+        ...(city !== saved.city ? { city } : {}),
+        ...(gender !== saved.gender ? { gender } : {}),
+        ...(email !== saved.email ? { email } : {}),
+        ...(numberOnPage !== saved.numberOnPage ? { numberOnPage } : {}),
+      });
       if (!result.ok) {
         setMessage({ tone: 'err', icon: 'warn', lead: result.message });
         return;
       }
-      // The server canonicalises the video URL, so what was typed and what is
-      // now stored are different strings. Showing the record back is the point
-      // of returning it.
+      // The server canonicalises the video URL and trims the city, so what was typed and what is stored can differ.
       setSaved(result.identity);
       setName(result.identity.name);
       setHeadline(result.identity.headline);
       setBio(result.identity.bio);
       setVideo(result.identity.introVideoUrl);
-      setMessage({
-        tone: 'ok',
-        icon: 'check',
-        lead: 'Saved.',
-        rest: 'This is what a client sees when you invite them.',
-      });
+      setCity(result.identity.city);
+      setGender(result.identity.gender);
+      setEmail(result.identity.email);
+      setNumberOnPage(result.identity.numberOnPage);
+      if (bizDirty) {
+        // A second record, owner-only: said by name when it is the half that did not land.
+        const b = await renameBusiness(biz);
+        if (!b.ok) {
+          setMessage({ tone: 'err', icon: 'warn', lead: 'Your profile is saved, but the business name isn’t.', rest: b.message });
+          return;
+        }
+        setSavedBiz(b.business.name);
+        setBiz(b.business.name);
+      }
+      setMessage({ tone: 'ok', icon: 'check', lead: 'Saved.', rest: 'This is what a client sees on your page and your invites.' });
     });
   }
 
+  function addLine(starter: string) {
+    const base = bio.trimEnd();
+    const next = `${base}${base ? '\n\n' : ''}${starter}`.slice(0, MAX_BIO);
+    edit(setBio)(next);
+    queueMicrotask(() => {
+      const el = bioInput.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(next.length, next.length);
+    });
+  }
+
+  async function copyLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setMessage({ tone: 'err', icon: 'warn', lead: 'Your browser would not copy.', rest: 'Select the link and copy it by hand.' });
+    }
+  }
+
+  const [cc, local] = splitPhone(saved.phone);
+
   return (
     <form
+      className="idx"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      {/* ONE STACK AT ONE SPACING, rather than a `marginTop` on each field.
-          The four carried 22, 18, 18 and 18 inline — the same decision made
-          four times and made differently once — and an inline style is the one
-          form no rung can release (trap 2).
+      {/* ── NAME AND HEADLINE ───────────────────────────────────────────────────────────────────────────────────── */}
+      <section className="idx-card" aria-labelledby="idx-name-t">
+        <h2 className="idx-card__t" id="idx-name-t">Name and headline</h2>
+        <div className="idx-2">
+          <TextField
+            label="Your name"
+            hint="The name your clients know you by. On every invite and receipt."
+            id="pf-name"
+            ref={nameInput}
+            value={name}
+            maxLength={MAX_NAME}
+            autoComplete="name"
+            autoCapitalize="words"
+            placeholder="Ravi Kannan"
+            disabled={pending}
+            onChange={(e) => edit(setName)(e.target.value)}
+          />
+          {business && (bizEditable ? (
+            <TextField
+              label="Business name"
+              hint="If you trade under a brand. Changing it doesn’t change your link."
+              id="pf-biz"
+              value={biz}
+              maxLength={BUSINESS_LIMITS.name}
+              autoComplete="organization"
+              placeholder="e.g. HR Strength"
+              disabled={pending}
+              onChange={(e) => edit(setBiz)(e.target.value)}
+            />
+          ) : (
+            <div className="fld">
+              <span className="fld__l">Business name</span>
+              <span className="idx-static">{business.name}</span>
+              <span className="fld__h">Set by the workspace’s owner.</span>
+            </div>
+          ))}
+        </div>
 
-          The column's WIDTH is the sidecar's now. `.sdc__main` caps the measure
-          at 600, so `maxWidth:560` is gone from every field here, and the
-          message slot and the save row below finally share that edge: MEASURED
-          before, both of them ran to 1409px while every field above them
-          stopped at 560, which drew a ragged step across the bottom of the
-          form. */}
-      <FormGroup gap={4}>
         <TextField
-          label="Name"
-          hint="Personal or the name you trade under — whichever your clients already know. It is on every invite and receipt you send."
-          id="pf-name"
-          ref={nameInput}
-          value={name}
-          maxLength={MAX_NAME}
-          autoComplete="name"
-          autoCapitalize="words"
-          placeholder="Ravi Kannan"
-          disabled={pending}
-          onChange={(e) => {
-            setName(e.target.value);
-            if (message) setMessage(null);
-          }}
-        />
-
-        <TextField
-          label={<>Headline <Optional /></>}
-          hint={<>What you coach, and where. One line, under your name.
-            {headline.length >= HEADLINE_COUNTER_FROM ? (
-              <>
-                {' '}
-                <b className="tnum">{MAX_HEADLINE - headline.length}</b> characters left.
-              </>
-            ) : null}</>}
+          label={<span className="idx-lbl">Headline <span className="idx-lbl__n tnum">{headline.length} / {MAX_HEADLINE}</span></span>}
+          hint="One line under your name: what you coach and who for. Saying where helps clients nearby find you."
           id="pf-headline"
           value={headline}
           maxLength={MAX_HEADLINE}
@@ -202,83 +284,221 @@ export function IdentityForm({ initial }: { initial: Identity }) {
           autoCapitalize="sentences"
           placeholder="Strength & fat-loss coach · Indiranagar"
           disabled={pending}
-          onChange={(e) => {
-            setHeadline(e.target.value);
-            if (message) setMessage(null);
-          }}
+          onChange={(e) => edit(setHeadline)(e.target.value)}
         />
+        {ideas.length > 0 && (
+          <div className="idx-try">
+            <span>Try:</span>
+            {ideas.map((h) => (
+              <button key={h} type="button" className="idx-pill" disabled={pending} onClick={() => edit(setHeadline)(h)}>{h}</button>
+            ))}
+          </div>
+        )}
 
-        <Field
-          label={<>About you <Optional /></>}
-          hint={<>{/* Never a warning below the guidance — nothing here is refused for
-                being brief, and "too short" on an optional field is an accusation
-                for answering it. */}
-            {bio.length >= BIO_CHARS_WARN_FROM ? (
-              <>
-                <b className="tnum">{charsLeft}</b> characters left.
-              </>
-            ) : words === 0 ? (
-              <>
-                How you coach, who you coach, and what a client can expect. Aim for{' '}
-                {BIO_WORDS_MIN}–{BIO_WORDS_MAX} words.
-              </>
-            ) : (
-              <>
-                <b className="tnum">{words}</b> {words === 1 ? 'word' : 'words'} — aim for{' '}
-                {BIO_WORDS_MIN}–{BIO_WORDS_MAX}.
-              </>
-            )}</>}
-          id="pf-bio"
-        >
+        <div className="idx-2">
+          <TextField
+            label="City you’re based in"
+            hint={<>Areas you cover go in <Link className="inv-link" href={profileTabHref('work')}>Work &amp; hours</Link>.</>}
+            id="pf-city"
+            value={city}
+            maxLength={MAX_CITY}
+            autoComplete="address-level2"
+            autoCapitalize="words"
+            placeholder="e.g. Chennai"
+            disabled={pending}
+            onChange={(e) => edit(setCity)(e.target.value)}
+          />
+          <div className="fld">
+            <span className="fld__l" id="pf-gender-l">Gender <Optional /></span>
+            <Segment label="Gender" mode="single">
+              {GENDER_CHOICES.map((g) => (
+                <SegmentButton key={g.id} mode="single" pressed={gender === g.id} disabled={pending} onClick={() => edit(setGender)(g.id)}>
+                  {g.label}
+                </SegmentButton>
+              ))}
+            </Segment>
+            <span className="fld__h">Kept on your account. It isn’t shown on your page.</span>
+          </div>
+        </div>
+      </section>
+
+      {/* ── ABOUT YOU ───────────────────────────────────────────────────────────────────────────────────────────── */}
+      <section className="idx-card" aria-labelledby="idx-bio-t">
+        <h2 className="idx-card__t" id="idx-bio-t">About you</h2>
+        <p className="idx-card__sub">In your own words. Write it the way you’d talk to a new client on day one.</p>
+        <Field label="About you" hideLabel id="pf-bio">
           {(a) => (
-            <textarea className="ctl pfx-bio" {...a} rows={5} value={bio} maxLength={MAX_BIO} disabled={pending} placeholder={BIO_PLACEHOLDER} onChange={(e) => {
-              setBio(e.target.value);
-              if (message) setMessage(null);
-            }} />
+            <textarea className="ctl pfx-bio" {...a} ref={bioInput} rows={5} value={bio} maxLength={MAX_BIO} disabled={pending}
+              placeholder={BIO_PLACEHOLDER} onChange={(e) => edit(setBio)(e.target.value)} />
           )}
         </Field>
+        <div className="idx-words">
+          <i className="idx-words__bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (words / BIO_WORDS_MAX) * 100)}%` }} className={words >= BIO_WORDS_MIN ? 'is-ok' : undefined} /></i>
+          <span className="tnum">
+            {bio.length >= BIO_CHARS_WARN_FROM
+              ? <>{charsLeft} characters left</>
+              : <>{words} {words === 1 ? 'word' : 'words'} · aim for {BIO_WORDS_MIN}–{BIO_WORDS_MAX}</>}
+          </span>
+        </div>
+        <div className="idx-try">
+          <span>Add a line about:</span>
+          {BIO_STARTERS.map((b) => (
+            <button key={b.label} type="button" className="idx-pill" disabled={pending || bio.length >= MAX_BIO - 40} onClick={() => addLine(b.starter)}>
+              <span aria-hidden="true">+ </span>{b.label}
+            </button>
+          ))}
+        </div>
+      </section>
 
-        <TextField
-          label={<>Intro video <Optional /></>}
-          hint={<>A YouTube link, if you have one. Paste it from the video’s Share button — we tidy it up.
+      {/* ── INTRO VIDEO ─────────────────────────────────────────────────────────────────────────────────────────── */}
+      <section className="idx-card" aria-labelledby="idx-video-t">
+        <h2 className="idx-card__t" id="idx-video-t">Intro video <Optional /></h2>
+        <div className="idx-video">
+          <div className="idx-video__f">
+            <p className="idx-card__sub">30–60 seconds, face to the camera: who you help, and what a first session is like.</p>
+            <TextField
+              label="YouTube link"
+              hint="Paste it from the video’s Share button. Unlisted videos work too."
+              id="pf-video"
+              type="url"
+              inputMode="url"
+              value={video}
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="https://youtu.be/…"
+              disabled={pending}
+              onChange={(e) => edit(setVideo)(e.target.value)}
+            />
+          </div>
+          {/* No player and no thumbnail: a settings form that fetched from YouTube would depend on its uptime and widen the
+              page's CSP. The tile says whether there is a video, and links to it once saved. */}
+          <div className={`idx-video__tile${videoId ? ' is-set' : ''}`}>
+            <span className="idx-video__play" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" /></svg></span>
             {videoId ? (
-              <>
-                {' '}
-                Saved as{' '}
-                <a
-                  href={`https://www.youtube.com/watch?v=${videoId}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
-                  youtube.com/watch?v={videoId}
-                </a>
-                .
-              </>
-            ) : null}</>}
-          id="pf-video"
-          type="url"
-          inputMode="url"
-          value={video}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="https://youtu.be/…"
-          disabled={pending}
-          onChange={(e) => {
-            setVideo(e.target.value);
-            if (message) setMessage(null);
-          }}
-        />
-      </FormGroup>
+              <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noreferrer noopener" className="inv-link">Watch on YouTube</a>
+            ) : (
+              <span>{video.trim() ? 'Saved when you press Save' : 'No video yet'}</span>
+            )}
+          </div>
+        </div>
+      </section>
 
-      {/* Only while a message is possible: Save is drawn while `dirty || pending`, and a message can only follow it. At rest the
-          reserved slot was 38px of empty space between the last field and the note. */}
-      {dirty || pending || message ? <MessageSlot message={message} /> : null}
+      {/* ── HOW CLIENTS REACH YOU ───────────────────────────────────────────────────────────────────────────────── */}
+      <section className="idx-card" aria-labelledby="idx-reach-t">
+        <h2 className="idx-card__t" id="idx-reach-t">How clients reach you</h2>
+        <p className="idx-card__sub">Your number is what invites and reminders come from on your side.</p>
+        <div className="idx-2">
+          <div className="fld">
+            <span className="fld__l">WhatsApp number</span>
+            <span className="idx-phone">
+              <span className="idx-phone__cc">{cc}</span>
+              <span className="tnum">{local}</span>
+              <Tag tone="ok">Verified</Tag>
+            </span>
+            <span className="fld__h">The number you sign in with. <Link className="inv-link" href="/settings">Change it in Account</Link>.</span>
+          </div>
+          <TextField
+            label={<>Email <Optional /></>}
+            hint={emailBroken ? undefined : 'You sign in with your number, never with this. It is how we reach you outside WhatsApp.'}
+            error={emailBroken ? 'That doesn’t look like an email address.' : undefined}
+            id="pf-email"
+            type="email"
+            value={email}
+            maxLength={MAX_EMAIL}
+            autoComplete="email"
+            placeholder="you@example.com"
+            disabled={pending}
+            onChange={(e) => edit(setEmail)(e.target.value)}
+          />
+        </div>
+        <div className="idx-show">
+          <span className="fld__l" id="pf-show-l">Show your number on your page</span>
+          <ChoiceList
+            name="pf-number"
+            label="Show your number on your page"
+            value={[numberOnPage ? 'anyone' : 'clients']}
+            onChange={([id]) => edit(setNumberOnPage)(id === 'anyone')}
+            options={[
+              { id: 'anyone', text: <span className="idx-opt"><b>Anyone who opens my page</b><span>New people can WhatsApp you before they ask to join.</span></span> },
+              { id: 'clients', text: <span className="idx-opt"><b>Only clients who have joined</b><span>New people use the “Ask to join” button instead. Your clients see it in their app.</span></span> },
+            ]}
+          />
+        </div>
+      </section>
 
-      <SaveRow pending={pending} dirty={dirty} note="Clients see this before they accept an invite." />
+      {/* ── YOUR PROFILE LINK ───────────────────────────────────────────────────────────────────────────────────── */}
+      {join && (
+        <section className="idx-card" aria-labelledby="idx-link-t">
+          <h2 className="idx-card__t" id="idx-link-t">Your profile link</h2>
+          {join.exists ? (
+            <>
+              <p className="idx-card__sub">
+                Put it in your Instagram bio and WhatsApp status. New clients see your page and ask to join.
+                {!join.live && <> It’s off right now: switch on <i>Take new clients</i> in <Link className="inv-link" href="/clients/join-link">Clients → Join link</Link>.</>}
+              </p>
+              <div className="idx-link">
+                <code className="idx-link__v">{join.url}</code>
+                <Button size="sm" variant="secondary" icon={copied ? <Check size={14} /> : <Copy size={14} />} onClick={() => copyLink(join.url)}>
+                  {copied ? 'Copied' : 'Copy link'}
+                </Button>
+                <Button size="sm" variant="secondary" href="/clients/join-link">QR code</Button>
+              </div>
+            </>
+          ) : (
+            <p className="idx-card__sub">
+              You don’t have a link yet. <Link className="inv-link" href="/clients/join-link">Set up your join page</Link> and it shows here.
+            </p>
+          )}
+        </section>
+      )}
+
+      <SavePin pending={pending} dirty={dirty} message={message} />
     </form>
   );
+}
+
+/** The four genders, with *Prefer not to say* worded as what it does on this screen. */
+const GENDER_CHOICES = [
+  { id: 'man', label: 'Man' },
+  { id: 'woman', label: 'Woman' },
+  { id: 'nonbinary', label: 'Non-binary' },
+  { id: 'undisclosed', label: 'Don’t say' },
+];
+
+/** A line to start from, appended to the bio — the trainer writes the rest. Never a finished sentence about them. */
+const BIO_STARTERS = [
+  { label: 'Who you help most', starter: 'The people I help most are ' },
+  { label: 'What the first month looks like', starter: 'In your first month with me, ' },
+  { label: 'A result you’re proud of', starter: 'One result I’m proud of: ' },
+];
+
+/**
+ * Up to three headlines made from what the profile already says — its specialities, the city typed here and how the
+ * trainer works. Only facts the trainer gave; nothing is offered when there is nothing to build from.
+ */
+function headlineIdeas(p: Identity, city: string): string[] {
+  const specs = p.specialities.filter((id) => !id.startsWith('custom:')).map((id) => labelFor(id, SPECIALITIES));
+  const where = city.trim() ? ` in ${city.trim()}` : '';
+  const out: string[] = [];
+  if (specs[0]) out.push(`${specs[0]} coach${where}`);
+  if (specs.length >= 2) out.push(`Personal trainer · ${specs[0].toLowerCase()} and ${specs[1].toLowerCase()}`);
+  const modes = p.trainingModes.map((m) => MODE_WORD[m]).filter(Boolean);
+  if (modes.length >= 2) out.push(`${listWords(modes)} coach`);
+  return [...new Set(out)].filter((h) => h.length <= MAX_HEADLINE).slice(0, 3).map((h) => h[0].toUpperCase() + h.slice(1));
+}
+
+const MODE_WORD: Record<string, string> = { gym_floor: 'gym', home_visit: 'home', online: 'online' };
+
+function listWords(w: string[]): string {
+  return w.length <= 1 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`;
+}
+
+/** `+919841055501` → [`+91`, `98410 55501`]. Anything else is shown as stored. */
+function splitPhone(phone: string): [string, string] {
+  const m = phone.match(/^\+91(\d{5})(\d{5})$/);
+  return m ? ['+91', `${m[1]} ${m[2]}`] : ['', phone];
 }
 
 /**

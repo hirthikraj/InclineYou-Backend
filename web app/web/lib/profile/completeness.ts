@@ -66,7 +66,8 @@ export function sectionsOf(identity: Identity): Section[] {
     specialities: identity.specialities.length > 0,
     languages: identity.languages.length > 0,
     work: identity.trainingModes.length > 0,
-    social: identity.instagramUrl.length > 0 || identity.youtubeUrl.length > 0,
+    social: [identity.instagramUrl, identity.youtubeUrl, identity.googleReviewsUrl, identity.websiteUrl, identity.facebookUrl]
+      .some((u) => (u ?? '').length > 0),
   };
 
   return PROFILE_TABS.map(({ key, label }) => ({

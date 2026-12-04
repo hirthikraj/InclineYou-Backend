@@ -63,6 +63,8 @@ export interface LivePackage {
 
 export interface PacksTrainer {
   name: string;
+  /** The line under the name on the profile; null when none is set. */
+  headline: string | null;
   /** The gym on the profile, typed or picked. Null when there is none. */
   gymName: string | null;
   /** Kept so saving the gym can add `gym_floor` without dropping the other modes. */

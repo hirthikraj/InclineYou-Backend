@@ -69,5 +69,47 @@ public record TrainerResponse(
         /** The later of trainer.updated_at and trainer_business.updated_at as epoch ms; also the ETag. */
         String version,
         /* ---- v1.2 (11 Oct). The portal's two settings; appended last like every field before it. ---- */
-        ClientPortalSettings clientPortal
+        ClientPortalSettings clientPortal,
+        /* ---- V55 (4 Dec 2026), appended last like every field before it. ---- */
+        /** The city the trainer is based in; null when never answered. */
+        String city,
+        /** True when the trainer's own number is on their join page. */
+        boolean numberOnPage,
+        /* ---- V56 (4 Dec 2026), appended last. ---- */
+        /** Each certificate's details by id; {@code {}} when none. Only ids still in {@code certifications}. */
+        java.util.Map<String, CertificationDetail> certificationDetails,
+        /** A certificate being worked towards; null when none. */
+        String studyingFor,
+        /** {@code YYYY-MM}; null when none. */
+        String studyingExpected,
+        /* ---- V57 (4 Dec 2026), appended last. ---- */
+        /** The year they started coaching; null when not given. */
+        Integer coachingSince,
+        /** True when clients see "Coaching since {year}" rather than the band. */
+        boolean showSinceYear,
+        /** About how many clients before InclineYou; null when not given. */
+        Integer clientsBefore,
+        /** Newest first; {@code []} when none. */
+        java.util.List<CoachedPlace> coachedPlaces,
+        /** Ids from TrainerService.EXPERIENCE_WITH; {@code []} when none. */
+        java.util.List<String> experienceWith,
+        /** {@code []} when none. */
+        java.util.List<String> highlights,
+        /** What InclineYou has counted. */
+        CoachedCounts coached,
+        /* ---- V58 (4 Dec 2026), appended last. ---- */
+        /** One line per speciality on how they coach it; {@code {}} when none. Only ids still in {@code specialities}. */
+        java.util.Map<String, String> specialityNotes,
+        /* ---- V59 (4 Dec 2026), appended last. ---- */
+        /** {language id → fluent | comfortable | basic}, only for ids on the list; an absent one is fluent. */
+        java.util.Map<String, String> languageLevels,
+        /* ---- V60 (4 Dec 2026), appended last. ---- */
+        /** google_meet · zoom · whatsapp_video; null when not said. Kept while online is off. */
+        String onlinePlatform,
+        /** Takes online clients outside their city. */
+        boolean onlineAnywhere,
+        /* ---- V61 (5 Dec 2026), appended last. Null when not set. ---- */
+        String googleReviewsUrl,
+        String websiteUrl,
+        String facebookUrl
 ) {}

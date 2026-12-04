@@ -82,6 +82,44 @@ export interface Identity {
    */
   certifications: string[];
   /**
+   * V56: what the trainer added about each certificate, keyed by its id in `certifications`. Web only; the phone
+   * neither reads nor sends it. A `hidden` one stays on the trainer's list and off everything a client reads
+   * (`shown_certifications()` in the database).
+   */
+  certificationDetails: Record<string, CertificationDetail>;
+  /** V56: a certificate they are working towards, `''` for none, and the month they expect it (`YYYY-MM` or `''`). */
+  studyingFor: string;
+  studyingExpected: string;
+  /* ---- V57, the Experience tab. Web only; the phone reads the band alone, which the server keeps in step. ---- */
+  /** The year coaching started, or null. The years are derived, so they stay true without an edit. */
+  coachingSince: number | null;
+  /** Clients see "Coaching since 2018" rather than the band. */
+  showSinceYear: boolean;
+  /** About how many clients before InclineYou, or null. */
+  clientsBefore: number | null;
+  /** Newest first. */
+  coachedPlaces: CoachedPlace[];
+  /** Ids from `EXPERIENCE_WITH` in `lib/profile/experience.ts`, at most four. */
+  experienceWith: string[];
+  /** At most three lines. */
+  highlights: string[];
+  /** What InclineYou has counted: clients with a delivered session, those sessions, and the first one's day. */
+  coached: { clients: number; sessions: number; firstSessionOn: string | null };
+  /** V58: one line per speciality on how they coach it, keyed by its id in `specialities`. Web only. */
+  specialityNotes: Record<string, string>;
+  /** V59: fluent · comfortable · basic per language id; an absent one is fluent. Web only. */
+  languageLevels: Record<string, string>;
+  /** V60: what live online sessions run on — `google_meet` · `zoom` · `whatsapp_video`, or `''` for not said. Web only. */
+  onlinePlatform: string;
+  /** V60: takes online clients outside their city. */
+  onlineAnywhere: boolean;
+  /** V61: the Google Maps / business listing, as pasted; `''` when none. Web only. */
+  googleReviewsUrl: string;
+  /** V61: their own site; `''` when none. */
+  websiteUrl: string;
+  /** V61: canonical `https://www.facebook.com/<page>`; `''` when none. */
+  facebookUrl: string;
+  /**
    * One of the five ids in `EXPERIENCE_BANDS`, or `''` for never answered. A
    * band and not a number: nothing changes visibly as you drag a slider, a free
    * field invites `0.5` and `50`, and stored as a band it stays true next year
@@ -145,6 +183,36 @@ export interface Identity {
    */
   instagramHandle: string | null;
   youtubeHandle: string | null;
+
+  /* ---- the Identity tab's own (4 Dec 2026). V6, V36 and V55. ---- */
+
+  /** `woman` · `man` · `nonbinary` · `undisclosed`, or `''` for never answered (V6). */
+  gender: string;
+  /** A contact address, not a login; nothing sends to it (V36). `''` when none. */
+  email: string;
+  /** The city the trainer is based in, free text (V55). `''` when none. */
+  city: string;
+  /** Whether the trainer's own number is on their join page for strangers (V55). Off by default. */
+  numberOnPage: boolean;
+}
+
+/** V56. Every field optional: an absent one was never given. */
+export interface CertificationDetail {
+  year?: number;
+  /** `YYYY-MM`, the month it lapses. */
+  validUntil?: string;
+  number?: string;
+  /** True keeps it off the page, the invite and the portal. */
+  hidden?: boolean;
+}
+
+/** V57. Years, not dates. `current` means they still work there, and then there is no `to`. */
+export interface CoachedPlace {
+  place: string;
+  role?: string;
+  from?: number;
+  to?: number;
+  current?: boolean;
 }
 
 export interface IdentityPatch {
@@ -172,6 +240,36 @@ export interface IdentityPatch {
   instagramUrl?: string;
   /** A channel URL or a bare `@handle`. `''` clears it; omitting leaves it. */
   youtubeUrl?: string;
+  gender?: string;
+  email?: string;
+  city?: string;
+  numberOnPage?: boolean;
+  /** Sent whole; every key must be on the certifications list after this patch. `{}` clears all details. */
+  certificationDetails?: Record<string, CertificationDetail>;
+  /** `''` clears. */
+  studyingFor?: string;
+  /** `YYYY-MM`, `''` clears. */
+  studyingExpected?: string;
+  /** `null` clears. Setting it also sets the band the year implies. */
+  coachingSince?: number | null;
+  showSinceYear?: boolean;
+  /** `null` clears. */
+  clientsBefore?: number | null;
+  /** Sent whole; `[]` clears. */
+  coachedPlaces?: CoachedPlace[];
+  experienceWith?: string[];
+  highlights?: string[];
+  /** V58. Sent whole; `{}` clears. Each key must be on `specialities` after this patch. */
+  specialityNotes?: Record<string, string>;
+  /** V59. Sent whole; each key must be on `languages` after this patch. */
+  languageLevels?: Record<string, string>;
+  /** V60. `''` clears. */
+  onlinePlatform?: string;
+  onlineAnywhere?: boolean;
+  /** V61. `''` clears. */
+  googleReviewsUrl?: string;
+  websiteUrl?: string;
+  facebookUrl?: string;
 }
 
 interface TrainerWire {
@@ -194,6 +292,27 @@ interface TrainerWire {
   youtubeUrl?: string | null;
   instagramHandle?: string | null;
   youtubeHandle?: string | null;
+  gender?: string | null;
+  email?: string | null;
+  city?: string | null;
+  numberOnPage?: boolean | null;
+  certificationDetails?: Record<string, CertificationDetail> | null;
+  studyingFor?: string | null;
+  studyingExpected?: string | null;
+  coachingSince?: number | null;
+  showSinceYear?: boolean | null;
+  clientsBefore?: number | null;
+  coachedPlaces?: CoachedPlace[] | null;
+  experienceWith?: string[] | null;
+  highlights?: string[] | null;
+  coached?: { clients: number; sessions: number; firstSessionOn?: string | null } | null;
+  specialityNotes?: Record<string, string> | null;
+  languageLevels?: Record<string, string> | null;
+  onlinePlatform?: string | null;
+  onlineAnywhere?: boolean | null;
+  googleReviewsUrl?: string | null;
+  websiteUrl?: string | null;
+  facebookUrl?: string | null;
 }
 
 /**
@@ -288,6 +407,27 @@ function toIdentity(t: TrainerWire): Identity {
     youtubeUrl: t.youtubeUrl ?? '',
     instagramHandle: t.instagramHandle ?? null,
     youtubeHandle: t.youtubeHandle ?? null,
+    gender: t.gender ?? '',
+    email: t.email ?? '',
+    city: t.city ?? '',
+    numberOnPage: t.numberOnPage === true,
+    certificationDetails: t.certificationDetails ?? {},
+    studyingFor: t.studyingFor ?? '',
+    studyingExpected: t.studyingExpected ?? '',
+    coachingSince: t.coachingSince ?? null,
+    showSinceYear: t.showSinceYear === true,
+    clientsBefore: t.clientsBefore ?? null,
+    coachedPlaces: t.coachedPlaces ?? [],
+    experienceWith: t.experienceWith ?? [],
+    highlights: t.highlights ?? [],
+    specialityNotes: t.specialityNotes ?? {},
+    languageLevels: t.languageLevels ?? {},
+    onlinePlatform: t.onlinePlatform ?? '',
+    onlineAnywhere: t.onlineAnywhere === true,
+    googleReviewsUrl: t.googleReviewsUrl ?? '',
+    websiteUrl: t.websiteUrl ?? '',
+    facebookUrl: t.facebookUrl ?? '',
+    coached: { clients: t.coached?.clients ?? 0, sessions: t.coached?.sessions ?? 0, firstSessionOn: t.coached?.firstSessionOn ?? null },
   };
 }
 

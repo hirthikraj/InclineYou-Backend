@@ -69,7 +69,39 @@ public class PublicJoinService {
         }
         List<JoinQuestion> questions = JoinJdbcRepository.questions(c.path("questions").toString());
         return new JoinCard("open", text(c, "welcome_line"), questions, plans, c.path("allow_no_plan").asBoolean(true), trainer,
-                props.getPrivacy().getPolicyVersion(), props.getPrivacy().getInviteSummary());
+                props.getPrivacy().getPolicyVersion(), props.getPrivacy().getInviteSummary(),
+                text(t, "city"), text(t, "phone"), experience(t.path("experience")), notes(t.path("speciality_notes")), notes(t.path("language_levels")),
+                work(t.path("work")), text(t, "google_reviews_url"), text(t, "website_url"), text(t, "facebook_url"));
+    }
+
+    /** V60: how and where they coach, off join_card(). */
+    private static JoinCard.Work work(JsonNode w) {
+        return new JoinCard.Work(list(w.path("modes")), text(w, "gym_name"), list(w.path("service_areas")),
+                text(w, "online_platform"), w.path("online_anywhere").asBoolean(false));
+    }
+
+    /** V58: {speciality id → line}, in the order the database gives. */
+    private static java.util.Map<String, String> notes(JsonNode n) {
+        var out = new java.util.LinkedHashMap<String, String>();
+        n.properties().forEach(e -> { if (e.getValue().isString()) out.put(e.getKey(), e.getValue().asString()); });
+        return out;
+    }
+
+    /** V57: the Experience tab off join_card(). The band follows the start year when there is one. */
+    private JoinCard.Experience experience(JsonNode e) {
+        Integer since = e.path("since").isNumber() ? e.path("since").asInt() : null;
+        String band = since != null
+                ? com.inclineyou.inclineyou_backend.core.trainer.TrainerService.bandOf(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).getYear() - since)
+                : text(e, "band");
+        var places = new ArrayList<com.inclineyou.inclineyou_backend.core.trainer.dto.CoachedPlace>();
+        for (JsonNode p : e.path("places")) {
+            places.add(new com.inclineyou.inclineyou_backend.core.trainer.dto.CoachedPlace(text(p, "place"), text(p, "role"),
+                    p.path("from").isNumber() ? p.path("from").asInt() : null, p.path("to").isNumber() ? p.path("to").asInt() : null,
+                    p.path("current").asBoolean(false) ? Boolean.TRUE : null));
+        }
+        return new JoinCard.Experience(band, since, e.path("show_since").asBoolean(false),
+                e.path("clients_coached").isNumber() ? e.path("clients_coached").asInt() : null,
+                places, list(e.path("with")), list(e.path("highlights")));
     }
 
     /** Send the code. The guard runs last, once the request is known good, as the invite's does (21 Nov 2026). */

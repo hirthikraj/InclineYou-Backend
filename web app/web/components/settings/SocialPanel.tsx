@@ -1,269 +1,340 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState, useTransition } from 'react';
 
 import { SavePin } from '@/components/settings/IdentityForm';
 import { usePublishDraft } from '@/components/settings/ProfileDraft';
+import { Glyph } from '@/components/shell/Icons';
 import type { Message } from '@/lib/auth/copy';
+import type { JoinPageSummary } from '@/lib/join/api';
 import { saveSocialLinks } from '@/lib/profile/actions';
 import type { Identity } from '@/lib/profile/api';
 import {
   MAX_SOCIAL_LINK,
+  looksLikeFacebook,
+  looksLikeGoogleListing,
   looksLikeInstagram,
   looksLikeVideo,
+  looksLikeWebsite,
   looksLikeYouTubeChannel,
+  shortLink,
 } from '@/lib/profile/social';
+import { Button } from '@/web-components/ui/Button';
+
+type Key = 'instagram' | 'youtube' | 'google' | 'website' | 'facebook';
 
 /**
- * SOCIAL LINKS — the profile's seventh and last tab, V35.
+ * THE SOCIAL LINKS TAB, redrawn from the reference (5 Dec 2026, V61).
  *
- * ## Why this section exists at all
+ *   · **Social links**: Instagram, a YouTube channel and the Google listing where reviews are, always on screen; a
+ *     website and a Facebook page behind *+ Website* and *+ Facebook page*, so the card does not open on five empty
+ *     boxes. A link that is set is always drawn.
+ *   · **Link back from Instagram**: the join page's address and *Copy link*, for a bio or a WhatsApp status.
  *
- * The six tabs before it are the trainer's own account of themselves: what they
- * coach, where, for how long, in which languages. Every one of them is a claim
- * this product cannot check. A client deciding whether to reply to an invite
- * wants one thing none of those can give them — **evidence** — and they are
- * going to go looking for it on Instagram whether or not we link it.
+ * Instagram and YouTube are canonicalised by the server (`SocialLink.java`, V35), Facebook too (V61); the Google link is
+ * kept as pasted, like the map link, because a Maps URL has no single canonical shape. The checks here are loose and
+ * only catch the obvious paste — the server's refusal is the authority, and its sentence is shown as it comes.
  *
- * So we link it. A trainer's feed is years of gym-floor video shot by somebody
- * who was not trying to sell that particular client anything, and it settles the
- * question the bio can only assert. **Clients following their trainer is a good
- * outcome for everybody**: the audience is the trainer's, this product has no
- * business sitting between them, and a profile that omitted the one link every
- * client looks for anyway would only be teaching them to go and search.
- *
- * ## Three decisions in the fields
- *
- * **Two named platforms, not a list of links.** Instagram and YouTube are what
- * an Indian personal trainer actually posts to. A generic *add a link* row would
- * need a platform catalogue to draw an icon, would collect one trainer's "insta"
- * beside another's "Instagram", and could not check that a row was a real
- * profile URL. `V35__trainer_social_links.sql` carries the full argument. A
- * third platform is a migration, and that is the honest price of being able to
- * validate and render these exactly.
- *
- * **A handle is enough.** `@ravi.trains` is what a trainer knows by heart; the
- * URL is what their phone's share sheet produces, tracking token and all. Both
- * are accepted and the server reduces them to one string, which is why the field
- * shows what was actually stored after a save rather than leaving the paste
- * sitting there looking authoritative.
- *
- * **Nothing is fetched.** No follower count, no profile picture, no check that
- * the account exists — the same discipline `YouTubeLink` states for the intro
- * video. A settings form that made an outbound request to Instagram would fail
- * when somebody else's service was down, and a profile that will not save is a
- * far worse outcome than a link that has gone stale.
- *
- * ## And what it does NOT do
- *
- * There is no *share my profile* anywhere on this screen, because there is
- * nothing to share yet: the client-facing profile page is not built, and the
- * columns behind these tabs are read today by an invite and by nothing else.
- * This tab collects the answer for the moment that page exists — the same
- * position V33's bio and V34's modes are in, and the reason none of the three
- * is allowed to make the product branch on them.
+ * The V61 three are sent only when they changed, so a backend before V61 still takes an Instagram edit.
  */
-export function SocialPanel({ initial }: { initial: Identity }) {
+export function SocialPanel({ initial, join }: { initial: Identity; join: JoinPageSummary | null }) {
   const [saved, setSaved] = useState(initial);
-  const [instagram, setInstagram] = useState(initial.instagramUrl);
-  const [youtube, setYoutube] = useState(initial.youtubeUrl);
-  // Which fields have been left, so a half-typed handle is never called wrong
-  // while it is still being typed. The same `onBlur` gate the map link uses.
-  const [touched, setTouched] = useState<{ ig: boolean; yt: boolean }>({ ig: false, yt: false });
+  const [v, setV] = useState(() => valuesOf(initial));
+  const [touched, setTouched] = useState<Partial<Record<Key, boolean>>>({});
+  const [extra, setExtra] = useState<{ website: boolean; facebook: boolean }>({
+    website: initial.websiteUrl !== '',
+    facebook: initial.facebookUrl !== '',
+  });
+  const [copied, setCopied] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [pending, start] = useTransition();
   const publish = usePublishDraft();
 
-  /* THE HANDLES ARE PUBLISHED AS NULL, AND THAT IS THE HONEST VALUE.
-     `instagramHandle` is derived SERVER-SIDE on write — this half has never
-     parsed a social URL and `lib/profile/social.ts` says why — so while a link
-     is being typed there is no handle to show. `ProfileCard` falls back to the
-     platform's name for exactly this case, so the card reads *Instagram* until
-     the save comes back with `@ravi.trains`. Guessing the handle here would put
-     a second, looser parser in front of the one the server actually uses. */
+  /* The handles are derived server-side on write, so while a link is being typed there is none to show: the preview
+     falls back to the platform's name until the save comes back with `@ravi.trains`. */
   useEffect(() => {
     publish({
-      instagramUrl: instagram,
-      youtubeUrl: youtube,
-      instagramHandle: instagram === saved.instagramUrl ? saved.instagramHandle : null,
-      youtubeHandle: youtube === saved.youtubeUrl ? saved.youtubeHandle : null,
+      instagramUrl: v.instagram,
+      youtubeUrl: v.youtube,
+      instagramHandle: v.instagram === saved.instagramUrl ? saved.instagramHandle : null,
+      youtubeHandle: v.youtube === saved.youtubeUrl ? saved.youtubeHandle : null,
+      googleReviewsUrl: v.google,
+      websiteUrl: v.website,
+      facebookUrl: v.facebook,
     });
-  }, [publish, instagram, youtube, saved]);
+  }, [publish, v, saved]);
 
-  const ig = instagram.trim();
-  const yt = youtube.trim();
-  const igBroken = touched.ig && ig.length > 0 && !looksLikeInstagram(ig);
-  const ytBroken = touched.yt && yt.length > 0 && !looksLikeYouTubeChannel(yt);
-  const dirty = instagram !== saved.instagramUrl || youtube !== saved.youtubeUrl;
+  const was = valuesOf(saved);
+  const changed = (k: Key) => v[k] !== was[k];
+  const dirty = (Object.keys(v) as Key[]).some(changed);
+
+  function set(k: Key, value: string) {
+    setV((x) => ({ ...x, [k]: value }));
+    if (message) setMessage(null);
+  }
 
   function submit() {
     setMessage(null);
     start(async () => {
-      const result = await saveSocialLinks({ instagramUrl: instagram, youtubeUrl: youtube });
+      const result = await saveSocialLinks({
+        instagramUrl: v.instagram,
+        youtubeUrl: v.youtube,
+        ...(changed('google') ? { googleReviewsUrl: v.google } : {}),
+        ...(changed('website') ? { websiteUrl: v.website } : {}),
+        ...(changed('facebook') ? { facebookUrl: v.facebook } : {}),
+      });
       if (!result.ok) {
         setMessage({ tone: 'err', icon: 'warn', lead: result.message });
         return;
       }
-      // The stored value is not the pasted one — the server strips the share
-      // token and reduces a bare handle to a URL. Showing the record back is
-      // the whole reason the action returns it.
       setSaved(result.identity);
-      setInstagram(result.identity.instagramUrl);
-      setYoutube(result.identity.youtubeUrl);
-      setTouched({ ig: false, yt: false });
-      const count = [result.identity.instagramUrl, result.identity.youtubeUrl].filter(Boolean).length;
+      setV(valuesOf(result.identity));
+      setTouched({});
+      const count = Object.values(valuesOf(result.identity)).filter(Boolean).length;
       setMessage({
         tone: 'ok',
         icon: 'check',
         lead: 'Saved.',
-        rest:
-          count === 0
-            ? 'Your profile no longer links anywhere.'
-            : 'Clients can see what you post before they reply to an invite.',
+        rest: count === 0 ? 'Your page no longer links anywhere.' : 'Your page links to these now.',
       });
     });
   }
 
+  async function copy(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setMessage({ tone: 'err', icon: 'warn', lead: 'Your browser would not copy.', rest: 'Select the link and copy it by hand.' });
+    }
+  }
+
+  const problem = (k: Key): string | null => {
+    const value = v[k].trim();
+    if (!touched[k] || value === '') return null;
+    switch (k) {
+      case 'instagram':
+        if (looksLikeInstagram(value)) return null;
+        return /reel|\/p\//i.test(value)
+          ? 'That is a link to one post. This field wants your account: @yourname.'
+          : 'That doesn’t look like an Instagram profile. Your handle on its own works.';
+      case 'youtube':
+        if (looksLikeYouTubeChannel(value)) return null;
+        return looksLikeVideo(value)
+          ? 'That is a link to one video. This field wants your channel; one intro video goes on Identity.'
+          : 'That doesn’t look like a YouTube channel. Your handle on its own works.';
+      case 'google':
+        return looksLikeGoogleListing(value) ? null : 'That isn’t a Google link. Paste the one from Share on your Maps listing.';
+      case 'website':
+        return looksLikeWebsite(value) ? null : 'That doesn’t look like a web address. It reads like yourname.in.';
+      case 'facebook':
+        return looksLikeFacebook(value) ? null : 'That doesn’t look like a Facebook page. Paste your page’s link, not a post.';
+    }
+  };
+
+  const row = (k: Key) => {
+    const meta = ROWS[k];
+    const err = problem(k);
+    const id = `pf-${k}`;
+    const removable = k === 'website' || k === 'facebook';
+    return (
+      <div key={k} className="scx-row">
+        <span className={`scx-ic scx-ic--${k}`} aria-hidden="true">{ICON[k]}</span>
+        <div className="scx-f">
+          <label className="scx-l" htmlFor={id}>
+            <b>{meta.label}</b>
+            <span> · {meta.why}</span>
+          </label>
+          <div className="scx-in">
+            <input
+              className="ctl"
+              id={id}
+              value={v[k]}
+              maxLength={MAX_SOCIAL_LINK}
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode="url"
+              placeholder={meta.placeholder}
+              disabled={pending}
+              aria-invalid={err ? true : undefined}
+              aria-describedby={`${id}-h`}
+              onBlur={() => setTouched((t) => ({ ...t, [k]: true }))}
+              onChange={(e) => set(k, e.target.value)}
+            />
+            {removable && (
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                label={`Remove ${meta.label}`}
+                icon={<Glyph size={15}><path d="M6 6l12 12M18 6 6 18" /></Glyph>}
+                disabled={pending}
+                onClick={() => {
+                  set(k, '');
+                  if (saved[k === 'website' ? 'websiteUrl' : 'facebookUrl'] === '') setExtra((x) => ({ ...x, [k]: false }));
+                }}
+              />
+            )}
+          </div>
+          {err ? (
+            <p className="fld__e" id={`${id}-h`}>{err}</p>
+          ) : (
+            <span className="scx-h" id={`${id}-h`}>{meta.hint}</span>
+          )}
+          <SavedAs url={was[k]} current={v[k]} handle={k === 'instagram' ? saved.instagramHandle : k === 'youtube' ? saved.youtubeHandle : null} />
+        </div>
+      </div>
+    );
+  };
+
+  const joinHost = join?.exists ? shortLink(join.url) : '';
+
   return (
     <form
+      className="idx scx"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <h2 className="card__t">Social links</h2>
-      <p className="small" style={{ marginTop: 3, maxWidth: 560 }}>
-        Where a client goes to check you, invite or no invite. Both optional, and both yours — we do not repost or count
-        followers.
-      </p>
-
-      {/* ── instagram ────────────────────────────────────────────────────── */}
-      <div className="fld" style={{ marginTop: 22, maxWidth: 560 }}>
-        <label className="fld__l soc__l" htmlFor="pf-instagram">
-          <PlatformMark kind="instagram" /> Instagram <Optional />
-        </label>
-        <input
-          className="ctl"
-          id="pf-instagram"
-          value={instagram}
-          maxLength={MAX_SOCIAL_LINK}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="@yourname"
-          disabled={pending}
-          onBlur={() => setTouched((t) => ({ ...t, ig: true }))}
-          onChange={(e) => {
-            setInstagram(e.target.value);
-            if (message) setMessage(null);
-          }}
-          aria-describedby="pf-instagram-h"
-        />
-        {igBroken ? (
-          <p className="fld__e" style={{ marginTop: 6 }} id="pf-instagram-h">
-            {/* Named rather than generic: a link to one post is the mistake this
-                field actually gets, and it looks completely right until a client
-                taps it and lands on a single reel. */}
-            {/reel|\/p\//i.test(ig)
-              ? 'That is a link to one post. This field wants your account — @yourname.'
-              : 'That doesn’t look like an Instagram profile. Your handle on its own works.'}
+      <section className="idx-card scx-card" aria-labelledby="scx-t">
+        <div className="scx-hd">
+          <h2 className="idx-card__t" id="scx-t">Social links</h2>
+          <p className="idx-card__sub">
+            Where a client goes to check you out before they join. All optional. We don’t post anything or count followers.
           </p>
-        ) : (
-          <span className="fld__h" id="pf-instagram-h">
-            Your handle, or your profile link — we tidy it up.
-          </span>
+        </div>
+        {row('instagram')}
+        {row('youtube')}
+        {row('google')}
+        {extra.website && row('website')}
+        {extra.facebook && row('facebook')}
+        {(!extra.website || !extra.facebook) && (
+          <div className="scx-add">
+            <span>Add:</span>
+            {!extra.website && (
+              <button type="button" className="scx-chip" disabled={pending} onClick={() => setExtra((x) => ({ ...x, website: true }))}>
+                + Website
+              </button>
+            )}
+            {!extra.facebook && (
+              <button type="button" className="scx-chip" disabled={pending} onClick={() => setExtra((x) => ({ ...x, facebook: true }))}>
+                + Facebook page
+              </button>
+            )}
+          </div>
         )}
-        <SavedAs url={saved.instagramUrl} handle={saved.instagramHandle} current={instagram} />
-      </div>
+      </section>
 
-      {/* ── youtube ──────────────────────────────────────────────────────── */}
-      <div className="fld" style={{ marginTop: 18, maxWidth: 560 }}>
-        <label className="fld__l soc__l" htmlFor="pf-youtube">
-          <PlatformMark kind="youtube" /> YouTube <Optional />
-        </label>
-        <input
-          className="ctl"
-          id="pf-youtube"
-          value={youtube}
-          maxLength={MAX_SOCIAL_LINK}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="@yourchannel"
-          disabled={pending}
-          onBlur={() => setTouched((t) => ({ ...t, yt: true }))}
-          onChange={(e) => {
-            setYoutube(e.target.value);
-            if (message) setMessage(null);
-          }}
-          aria-describedby="pf-youtube-h"
-        />
-        {ytBroken ? (
-          <p className="fld__e" style={{ marginTop: 6 }} id="pf-youtube-h">
-            {looksLikeVideo(yt)
-              ? 'That is a link to one video. This field wants your channel — a single video goes on the Identity tab.'
-              : 'That doesn’t look like a YouTube channel. Your handle on its own works.'}
+      <section className="idx-card scx-back" aria-labelledby="scx-back-t">
+        <span className="scx-back__t">
+          <h2 className="idx-card__t" id="scx-back-t">Link back from Instagram</h2>
+          <p className="idx-card__sub">
+            {join?.exists
+              ? 'Put your page link in your Instagram bio and WhatsApp status. People who tap it can see this profile and ask to join.'
+              : 'Set up your join page first, then put its link in your Instagram bio and WhatsApp status.'}
           </p>
-        ) : (
-          <span className="fld__h" id="pf-youtube-h">
-            Your channel, not a video — one intro video goes on the Identity tab.
+        </span>
+        {join?.exists ? (
+          <span className="scx-back__a">
+            <code className="scx-url">{joinHost}</code>
+            <Button variant="primary" size="sm" onClick={() => copy(join.url)}>
+              {copied ? 'Copied' : 'Copy link'}
+            </Button>
           </span>
-        )}
-        <SavedAs url={saved.youtubeUrl} handle={saved.youtubeHandle} current={youtube} />
-      </div>
+        ) : join ? (
+          <Link className="btn btn--secondary btn--sm" href="/clients/join-link">Set up join page</Link>
+        ) : null}
+      </section>
 
       <SavePin pending={pending} dirty={dirty} message={message} />
     </form>
   );
 }
 
-/**
- * What the server actually stored, and a way to check it.
- *
- * Only while the field still holds the saved value — mid-edit it would be
- * pointing at an account the trainer is in the middle of replacing. The handle
- * is preferred over the URL where there is one, because `@ravi.trains` is how
- * the trainer thinks of the account; a `/channel/UC…` URL has no handle and
- * says so by showing the link instead.
- */
-/** THE ONE FACT THAT SAYS THE LINK WORKS gets a line of its own. After a save it used to be a sentence tacked onto the end of the
- *  hint ("…we tidy it up. Saved as @ravi.trains."), the least visible thing on the screen. Drawn only while the field still holds
- *  what was saved. */
+function valuesOf(i: Identity): Record<Key, string> {
+  return { instagram: i.instagramUrl, youtube: i.youtubeUrl, google: i.googleReviewsUrl, website: i.websiteUrl, facebook: i.facebookUrl };
+}
+
+const ROWS: Record<Key, { label: string; why: string; placeholder: string; hint: string }> = {
+  instagram: {
+    label: 'Instagram',
+    why: 'where most clients look first',
+    placeholder: '@yourname',
+    hint: 'Your handle, or paste your profile link. We tidy it up.',
+  },
+  youtube: {
+    label: 'YouTube channel',
+    why: 'your channel; one intro video goes on Identity',
+    placeholder: '@yourchannel',
+    hint: 'Your channel handle or link.',
+  },
+  google: {
+    label: 'Google reviews',
+    why: 'reviews from real clients carry weight',
+    placeholder: 'Paste your Google Maps or business link',
+    hint: 'Open Google Maps, find your listing, tap Share, paste the link here.',
+  },
+  website: {
+    label: 'Website',
+    why: 'your own site',
+    placeholder: 'yourname.in',
+    hint: 'The address as you would type it. We add https:// if it is missing.',
+  },
+  facebook: {
+    label: 'Facebook page',
+    why: 'for clients who look there',
+    placeholder: 'facebook.com/yourpage',
+    hint: 'Your page’s name or link, not a post.',
+  },
+};
+
 function SavedAs({ url, handle, current }: { url: string; handle: string | null; current: string }) {
   if (!url || url !== current) return null;
   return (
     <p className="soc__on">
-      <span aria-hidden="true">✓</span> On your profile:{' '}
+      <span aria-hidden="true">✓</span> On your page:{' '}
       <a href={url} target="_blank" rel="noreferrer noopener">
-        {handle ?? url.replace(/^https:\/\/(www\.)?/, '')}
+        {handle ?? shortLink(url)}
         <span className="vh"> (opens in a new tab)</span>
       </a>
     </p>
   );
 }
 
-/** A small mark beside a platform's name, so the two fields read as two places and not two words. Line glyphs, not logos. */
-function PlatformMark({ kind }: { kind: 'instagram' | 'youtube' }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {kind === 'instagram' ? (
-        <>
-          <rect x="3" y="3" width="18" height="18" rx="5" />
-          <circle cx="12" cy="12" r="4" />
-          <circle cx="17.2" cy="6.8" r=".6" fill="currentColor" />
-        </>
-      ) : (
-        <>
-          <rect x="2.5" y="5.5" width="19" height="13" rx="4" />
-          <path d="M10 9.5v5l4.5-2.5z" fill="currentColor" />
-        </>
-      )}
-    </svg>
-  );
-}
-
-function Optional() {
-  return <span style={{ fontWeight: 400, color: 'var(--tx-ink-3)' }}>optional</span>;
-}
+const ICON: Record<Key, React.ReactNode> = {
+  instagram: (
+    <Glyph size={16}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+      <circle cx="12" cy="12" r="3.8" />
+      <circle cx="17" cy="7" r=".6" fill="currentColor" />
+    </Glyph>
+  ),
+  youtube: (
+    <Glyph size={16}>
+      <rect x="2.5" y="5.5" width="19" height="13" rx="4" />
+      <path d="M10 9.5v5l4.5-2.5z" fill="currentColor" />
+    </Glyph>
+  ),
+  google: (
+    <Glyph size={16}>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+      <circle cx="12" cy="10" r="2.3" />
+    </Glyph>
+  ),
+  website: (
+    <Glyph size={16}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z" />
+    </Glyph>
+  ),
+  facebook: (
+    <Glyph size={16}>
+      <path d="M14.5 8H16V4.8h-2.2C11.3 4.8 10 6.3 10 8.7V11H8v3.2h2V20h3.3v-5.8h2.3l.4-3.2h-2.7V9.1c0-.7.4-1.1 1.2-1.1z" />
+    </Glyph>
+  ),
+};
