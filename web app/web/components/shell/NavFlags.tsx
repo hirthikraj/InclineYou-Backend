@@ -14,8 +14,11 @@ import type { SectionPage } from './nav';
  * here, the flag arrives once from the layout (which already reads the profile for
  * the workspace switcher, so it costs nothing extra), and both surfaces read it.
  *
- * It only hides the ROW. The route answers to anyone, so a bookmark kept after
- * leaving a gym lands on a page that says what to do instead of a 404.
+ * MUTED, NOT HIDDEN (4 Dec 2026, the owner's call). *Gym share* used to be left
+ * out for a trainer with no gym, which left an independent trainer who starts at
+ * a gym no way to find it. Now every trainer sees the row; without a gym it is
+ * drawn muted with *Set up*, and the page itself is where the gym is set up — the
+ * one place a trainer edits it.
  */
 export interface NavFlags {
   /** A gym is on the profile (typed or picked). */
@@ -30,7 +33,7 @@ export function useNavFlags(): NavFlags {
   return useContext(Ctx);
 }
 
-/** The pages of a section this trainer should see. */
+/** The pages of a section as this trainer sees them: all of them, with `off` on a page whose need is not met. */
 export function visiblePages(pages: SectionPage[], flags: NavFlags): SectionPage[] {
-  return pages.filter((p) => p.needs !== 'gym' || flags.hasGym);
+  return pages.map((p) => (p.needs === 'gym' && !flags.hasGym ? { ...p, off: true } : p));
 }

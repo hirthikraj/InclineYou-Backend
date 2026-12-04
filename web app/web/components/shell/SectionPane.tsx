@@ -174,7 +174,7 @@ export function SectionPane({
             {bucket.pages.map((page) => (
               <Link
                 key={page.key}
-                className="pane__i"
+                className={`pane__i${page.off ? ' is-off' : ''}`}
                 href={page.href}
                 {...(page.key === active ? { 'aria-current': 'page' as const } : {})}
               >
@@ -188,6 +188,7 @@ export function SectionPane({
                     that no longer exists does not need either half. */}
                 <span className="pane__l">
                   <span>{page.label}</span>
+                  {page.off && <span className="nav-setup">Set up</span>}
                   {/* Names only (1 Dec 2026). The one-line hints made six rows read
                       as documentation; `hint` stays on the data for the palette. */}
                 </span>

@@ -579,7 +579,7 @@ function MoreSheet({
                 return (
                 <Link
                   key={page.key}
-                  className="launch__t"
+                  className={`launch__t${page.off ? ' is-off' : ''}`}
                   href={page.href}
                   onClick={onClose}
                   {...(page.key === active && d.key === current ? { 'aria-current': 'page' as const } : {})}
@@ -587,7 +587,9 @@ function MoreSheet({
                   {page.icon}
                   <span className="launch__l">
                     <b>{page.label}</b>
-                    {fig ? (
+                    {page.off ? (
+                      <i>Set up your gym to turn it on</i>
+                    ) : fig ? (
                       <i className={`launch__f${fig.tone ? ` launch__f--${fig.tone}` : ''}`}>{fig.text}</i>
                     ) : (
                       page.hint && <i>{page.hint}</i>

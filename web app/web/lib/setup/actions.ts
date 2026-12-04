@@ -231,7 +231,7 @@ export async function saveWorkMode(
     // The server takes `gymName` OR `gymPlace`, never both — a picked place names
     // itself, and a typed name unlinks. And a gym needs `gym_floor` among the
     // training modes (`GYM_NEEDS_FLOOR` otherwise), so a trainer who never ticked
-    // it is not refused: it is added in the same save, as `patchTrainerGym` does
+    // it is not refused: it is added in the same save, as Gym share's `saveGym` (`lib/profile/actions.ts`) does
     // on Packages.
     if (!sellsGym) {
       await patchProfile({ gymName: '' });

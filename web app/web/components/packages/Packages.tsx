@@ -1,12 +1,10 @@
 'use client';
 
-import { GymPicker } from '@/components/profile/GymPicker';
-import type { PlaceHit } from '@/lib/places/types';
 import { useState, useTransition } from 'react';
 
 import { PackCard } from './PackCard';
 import { PackPanel, type PackPreset } from './PackPanel';
-import { addPack, deletePack, saveGym, savePack, setPackStatus, swapPackOrder } from '@/lib/packs/actions';
+import { addPack, deletePack, savePack, setPackStatus, swapPackOrder } from '@/lib/packs/actions';
 import { buildPacks, type PackRow, type PacksData } from '@/lib/packs/compute';
 import type { PackWrite } from '@/lib/packs/api';
 import { PRESETS, SERVICES } from '@/lib/packs/vocab';
@@ -83,11 +81,6 @@ export function Packages({ data, startOnGym = false }: { data: PacksData; startO
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // How you work. Held locally so the gym field can disagree with the server for
-  // as long as it takes to fill in a name.
-  const [gymDraft, setGymDraft] = useState(data.trainer.gymName ?? '');
-  const [gymPlaceDraft, setGymPlaceDraft] = useState<PlaceHit | null | undefined>(undefined);
-
   /** The open panel: who it starts as, the row it edits, or a preset it starts from. */
   const [editing, setEditing] = useState<{ owner: 'trainer' | 'gym'; pack: PackRow | null; preset: PackPreset | null } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -112,8 +105,6 @@ export function Packages({ data, startOnGym = false }: { data: PacksData; startO
   const [list, setList] = useState<'mine' | 'gym'>(
     () => (startOnGym || (view.selling.length === 0 && view.gymSelling.length > 0) ? 'gym' : 'mine'),
   );
-  /* The gym's name is edited on the gym's list, where it is the heading. */
-  const [gymOpen, setGymOpen] = useState(false);
 
   /* A refusal that names a next move keeps its code, so the message can offer it. */
   const [refusedCode, setRefusedCode] = useState<string | null>(null);
@@ -257,54 +248,6 @@ export function Packages({ data, startOnGym = false }: { data: PacksData; startO
   const addHere = () => open(mine || !gym ? 'trainer' : 'gym', null);
   const canAdd = mine || gym !== null;
 
-  /** The gym's name, set or changed in place. Shared by the no-gym prompt and *Change gym*. */
-  const gymForm = (
-    <div className="pkx-gymf">
-      <GymPicker
-        id="pk-gym"
-        label="Which gym"
-        name={gymDraft}
-        place={gymPlaceDraft ?? null}
-        maxLength={80}
-        onChange={(next) => {
-          setGymDraft(next.name);
-          setGymPlaceDraft(next.place as PlaceHit | null);
-        }}
-      />
-      <p className="pkx-hint">Whatever it is called on the board outside. We count how many trainers work at each gym — never who they coach.</p>
-      <div className="row" style={{ gap: 8, marginTop: 12 }}>
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={pending || gymDraft.trim() === (data.trainer.gymName ?? '')}
-          onClick={() =>
-            run(
-              () => saveGym(gymDraft, gymPlaceDraft, data.trainer.trainingModes),
-              gymDraft.trim() === ''
-                ? 'Saved. No gym on your profile now.'
-                : `Saved. ${gymDraft.trim()}'s price list is open.`,
-            )
-          }
-        >
-          {pending ? 'Saving…' : 'Save'}
-        </Button>
-        {gym && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setGymDraft(data.trainer.gymName ?? '');
-              setGymPlaceDraft(undefined);
-              setGymOpen(false);
-            }}
-          >
-            Cancel
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-
   return (
     <>
       <div className="pkx__tools">
@@ -380,23 +323,23 @@ export function Packages({ data, startOnGym = false }: { data: PacksData; startO
             </>
           ) : (
             <>
-              {gym && !gymOpen ? (
+              {/* THE GYM IS SET ON GYM SHARE (4 Dec 2026): one place for it, beside its pay terms. Here it heads the list. */}
+              {gym ? (
                 <div className="pkx-gymhd">
                   <p className="pkx-lead">
                     <b>{gym}</b>’s counter prices. The gym collects; you state only your share.
                   </p>
-                  <Button variant="ghost" size="sm" onClick={() => setGymOpen(true)}>Change gym</Button>
+                  <Button variant="ghost" size="sm" href="/business/gym">Change on Gym share</Button>
                 </div>
               ) : (
                 <Card className="pkx-gymcard">
                   <Card.Body>
-                    <h3 className="pkx-gymcard__t">{gym ? 'Change your gym' : 'Do you also coach at a gym?'}</h3>
-                    {!gym && (
-                      <p className="small" style={{ color: 'var(--tx-ink-3)', margin: '2px 0 12px' }}>
-                        Name it and add what its counter charges. When a client pays the gym, you pick its pack and your share is worked out.
-                      </p>
-                    )}
-                    {gymForm}
+                    <h3 className="pkx-gymcard__t">Do you also coach at a gym?</h3>
+                    <p className="small" style={{ color: 'var(--tx-ink-3)', margin: '2px 0 12px' }}>
+                      Set it up on Gym share, then add what its counter charges here. When a client pays the gym, you pick its
+                      pack and your share is worked out.
+                    </p>
+                    <Button variant="secondary" size="sm" href="/business/gym">Set up Gym share</Button>
                   </Card.Body>
                 </Card>
               )}

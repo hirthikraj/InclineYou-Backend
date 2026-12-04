@@ -172,8 +172,10 @@ export interface SectionPage {
   icon: React.ReactNode;
   label: string;
   href: string;
-  /** Drawn only when the trainer's profile has it — see `NavFlags.tsx`. */
+  /** Drawn muted until the trainer's profile has it — see `NavFlags.tsx`. */
   needs?: 'gym';
+  /** Set by `visiblePages`: the row is drawn muted with *Set up*, because what it needs is not set up yet. */
+  off?: boolean;
   /**
    * One line on what is behind the page, for the hover card (26 Nov 2026).
    * The sidebar shows a section's page NAMES in place; the card is where a
@@ -325,8 +327,8 @@ export const PRIMARY: Destination[] = [
          say they have paid (V50). `/business/transactions` redirects. */
       { key: 'transactions', icon: <Rupee size={17} />, label: 'Payments', href: '/business/payments', hint: 'Every payment, and the ones to confirm' },
       { key: 'packages', icon: <Stack size={17} />, label: 'Packages', href: '/business/packages', hint: 'Your price list' },
-      /* Only for a trainer with a gym: the split on the gym's money and what the gym
-         owes them. `NavFlags.tsx` hides the row; the route stays reachable. */
+      /* The split on the gym's money and what the gym owes them. Without a gym the row is
+         muted with *Set up* (`NavFlags.tsx`, 4 Dec 2026) and the page is where the gym is set up. */
       { key: 'gym', icon: <Wallet size={17} />, label: 'Gym share', href: '/business/gym', needs: 'gym', hint: 'What you and the gym owe each other' },
       { key: 'reports', icon: <Chart size={17} />, label: 'Reports', href: '/business/reports', hint: 'Your year, in numbers' },
       /* *Payment setup* left this list on 1 Dec 2026 (a setting, set once) and came back on 4 Dec 2026 by the owner's

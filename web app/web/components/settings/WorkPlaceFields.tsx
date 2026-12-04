@@ -1,23 +1,19 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { AddChip, Chip, ChipRow } from '@/components/setup/Chips';
 import { AddOwn } from '@/components/setup/AddOwn';
 import { GroupLabel } from '@/components/setup/SetupShell';
-import { GymPicker } from '@/components/profile/GymPicker';
 import type { Identity } from '@/lib/profile/api';
 import type { PlaceHit, StoredGymPlace } from '@/lib/places/types';
 import {
   AREA_CAP,
-  MAX_GYM_NAME,
-  MAX_MAP_LINK,
   TRAINING_MODES,
   cleanArea,
-  looksLikeUrl,
   modeLabel,
 } from '@/lib/profile/work';
-import { WORK_MODES } from '@/lib/setup/options';
 
 /**
  * WHERE YOU WORK — the first half of the profile's *Work & hours* tab.
@@ -47,6 +43,13 @@ import { WORK_MODES } from '@/lib/setup/options';
  * changes something elsewhere in the app — because a profile field that quietly
  * moves a default two screens away is the thing a settings screen owes the
  * trainer a sentence about.
+ *
+ * ── 4 DEC 2026: THE GYM MOVED TO GYM SHARE ──────────────────────────────────
+ *
+ * The *How you are paid* cards, the gym search and the map link left this tab:
+ * the gym is set up, changed and turned off on `/business/gym` (`GymSetup.tsx`,
+ * `saveGym`), and this section shows it read-only with a link there. What
+ * follows is the history of the destructive edit this tab used to carry.
  *
  * ── AND THE ONE DESTRUCTIVE EDIT ────────────────────────────────────────────
  *
@@ -91,11 +94,8 @@ export function WorkPlaceFields({
   disabled?: boolean;
 }) {
   const [addingArea, setAddingArea] = useState(false);
-  const [touchedLink, setTouchedLink] = useState(false);
 
-  const { gymName, mapLink, modes, areas } = value;
-  const link = mapLink.trim();
-  const linkBroken = touchedLink && link.length > 0 && !looksLikeUrl(link);
+  const { gymName, modes, areas } = value;
   const atAreaCap = areas.length >= AREA_CAP;
 
   function toggleMode(id: string) {
@@ -118,110 +118,39 @@ export function WorkPlaceFields({
     <>
       <h2 className="card__t">Where you work</h2>
       <p className="small" style={{ marginTop: 3, maxWidth: 620 }}>
-        Two questions that look like one: the arrangement you are in, and the way you actually
-        coach. A trainer at a gym can still take home visits, so neither answers the other.
+        The gym you coach at, and the way you actually coach. A trainer at a gym can still take
+        home visits, so neither answers the other. The gym is set on Gym share.
       </p>
 
-      <GroupLabel top={22}>How you are paid</GroupLabel>
-      {/* `.card--pick` / `.card--pick-accent`, the same pair the packs step
-          uses for the same three options. Not chips: each carries a second
-          line, and the second line is what stops "Both" being guessed at. */}
-      <div className="row" style={{ gap: 10, alignItems: 'stretch', flexWrap: 'wrap' }}>
-        {WORK_MODES.map((option) => {
-          const on = value.mode === option.id;
-          return (
-            <button
-              key={option.id}
-              className={`card ${on ? 'card--pick-accent' : 'card--pick'}`}
-              type="button"
-              aria-pressed={on}
-              disabled={disabled}
-              style={{ flex: '1 1 180px' }}
-              onClick={() => onChange({ ...value, mode: option.id })}
-            >
-              <div className="card__b" style={{ padding: '13px 14px' }}>
-                <b className="h5" style={{ display: 'block' }}>
-                  {option.label}
-                </b>
-                <span className="small" style={{ display: 'block', marginTop: 4 }}>
-                  {option.note}
-                </span>
-              </div>
-            </button>
-          );
-        })}
+      {/* THE GYM IS SET ON GYM SHARE (4 Dec 2026, the owner's call): one place to set it up, change it or turn it
+          off, beside the pay terms and payouts it drives. Here it is read-only, so the two answers — which gym, and
+          how you coach — stay on their own screens. `mode`, `gymName`, `gymPlace` and `mapLink` still ride in the
+          draft unchanged, so a Save here can never clear or move the gym. */}
+      <GroupLabel top={22}>Your gym</GroupLabel>
+      <div className="wkg">
+        {atGym(value) && gymName ? (
+          <>
+            <span className="wkg__ic" aria-hidden="true">{gymName.trim().charAt(0).toUpperCase()}</span>
+            <span className="wkg__t">
+              <b>{gymName}</b>
+              <small>
+                {saved.mapLink ? <a href={saved.mapLink} target="_blank" rel="noreferrer noopener">Map link</a> : 'No map link'}
+                {' · '}shown on your profile and to your clients
+              </small>
+            </span>
+            <Link className="btn btn--secondary btn--sm" href="/business/gym">Change on Gym share</Link>
+          </>
+        ) : (
+          <>
+            <span className="wkg__ic wkg__ic--none" aria-hidden="true">—</span>
+            <span className="wkg__t">
+              <b>On your own</b>
+              <small>Coach at a gym? Add it on Gym share, with your pay terms and payouts.</small>
+            </span>
+            <Link className="btn btn--secondary btn--sm" href="/business/gym">Set up Gym share</Link>
+          </>
+        )}
       </div>
-      <p className="small" style={{ marginTop: 8, maxWidth: 620 }}>
-        This decides which price lists exist on your packages screen and who is pre-selected to
-        collect when you add a client. It is a default, never a rule — who collects is still
-        decided per client.
-      </p>
-
-      {atGym(value) ? (
-        <>
-          <GroupLabel>The gym or studio</GroupLabel>
-          <div className="fldrow">
-            <div style={{ flex: '1 1 260px' }}>
-              {/* Search first, text second: see `GymPicker`. Most gyms in India are
-                  on the map and a picked one is countable; the ones that are not
-                  are one tap on *Not listed?* away, so the majority answer never
-                  feels like a failure. */}
-              <GymPicker
-                id="pf-gym-name"
-                name={gymName}
-                place={value.gymPlace}
-                disabled={disabled}
-                maxLength={MAX_GYM_NAME}
-                onChange={(next) =>
-                  onChange({
-                    ...value,
-                    gymName: next.name,
-                    gymPlace: next.place,
-                    // A picked place brings its map link; one the trainer already
-                    // pasted is theirs and is never overwritten.
-                    mapLink: !mapLink.trim() && next.place?.mapLink ? next.place.mapLink : mapLink,
-                  })
-                }
-              />
-            </div>
-
-            <div className="fld" style={{ flex: '1 1 300px' }}>
-              <label className="fld__l" htmlFor="pf-map-link">
-                Map link{' '}
-                <span style={{ fontWeight: 400, color: 'var(--tx-ink-3)' }}>optional</span>
-              </label>
-              <input
-                className="ctl"
-                id="pf-map-link"
-                type="url"
-                inputMode="url"
-                value={mapLink}
-                maxLength={MAX_MAP_LINK}
-                disabled={disabled}
-                placeholder="https://maps.app.goo.gl/…"
-                onBlur={() => setTouchedLink(true)}
-                onChange={(e) => onChange({ ...value, mapLink: e.target.value })}
-              />
-              {linkBroken ? (
-                <p className="fld__e" style={{ marginTop: 6 }}>
-                  That doesn’t look like a link. Paste the one from the map’s Share button.
-                </p>
-              ) : (
-                <span className="fld__h">
-                  Stored exactly as you paste it — from Google Maps, Apple Maps, anywhere.{' '}
-                  {saved.mapLink && saved.mapLink === link ? (
-                    <a href={saved.mapLink} target="_blank" rel="noreferrer noopener">
-                      Open it
-                    </a>
-                  ) : (
-                    'Save it, then check it opens.'
-                  )}
-                </span>
-              )}
-            </div>
-          </div>
-        </>
-      ) : null}
 
       <GroupLabel>How you coach</GroupLabel>
       <div className="row" style={{ gap: 10, alignItems: 'stretch', flexWrap: 'wrap' }}>

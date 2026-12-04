@@ -2,12 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 
-import type { PlaceHit } from '@/lib/places/types';
 import {
   PacksApiError,
   deletePackRow,
   patchPack,
-  patchTrainerGym,
   postPack,
   type PackWrite,
 } from './api';
@@ -168,37 +166,3 @@ export async function swapPackOrder(
   return { ok: true };
 }
 
-/**
- * The gym, on the profile — asked on this screen because this is the screen the
- * answer is *about*: a gym's list cannot exist without one (`GYM_PACK_NEEDS_GYM`).
- *
- * A picked place links the gym (and snapshots its name); a typed name is a gym
- * with no place behind it; clearing it sends `gymPlace: null`, which clears the
- * name with it. Choosing a gym adds `gym_floor` to the training modes in the same
- * save — the profile's own rule — so a trainer who never ticked it is not refused
- * for it. Dropping a gym leaves the modes alone.
- */
-export async function saveGym(
-  gymName: string,
-  gymPlace: PlaceHit | null | undefined,
-  trainingModes: string[],
-): Promise<PackResult> {
-  const name = gymName.trim();
-  try {
-    if (name === '' && gymPlace !== undefined && gymPlace !== null) {
-      return { ok: false, message: 'The gym needs a name.' };
-    }
-    const modes = trainingModes.includes('gym_floor') ? trainingModes : [...trainingModes, 'gym_floor'];
-    if (name === '') {
-      await patchTrainerGym({ gymPlace: null });
-    } else if (gymPlace) {
-      await patchTrainerGym({ gymPlace, trainingModes: modes });
-    } else {
-      await patchTrainerGym({ gymName: name, trainingModes: modes });
-    }
-    refresh();
-    return { ok: true };
-  } catch (error) {
-    return fail(error, 'That change');
-  }
-}

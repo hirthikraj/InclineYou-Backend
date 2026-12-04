@@ -301,6 +301,49 @@ export async function saveWorkPlace(input: WorkPlaceInput): Promise<SaveResult> 
   }
 }
 
+export interface GymInput {
+  /** `''` turns Gym share off: the gym and its map link are cleared. */
+  gymName: string;
+  /** The picked directory place; null for a typed gym. */
+  gymPlace: PlaceHit | null;
+  mapLink: string;
+}
+
+/**
+ * THE GYM, FROM THE GYM SHARE PAGE (4 Dec 2026) — the one place a trainer sets, changes or turns off their gym.
+ *
+ * Work & hours used to own it and the Packages page had a second field; both are read-only now. The rules are
+ * `saveWorkPlace`'s: a picked place goes as `gymPlace`, a typed name as `gymName`, never both; a gym needs `gym_floor`
+ * among the training modes, so it is added when missing (read from the stored record — this save does not draw the
+ * modes); and clearing the gym clears the map link with it. Turning Gym share off deletes nothing in the book:
+ * pay terms, payouts and gym packs stay, and come back with the gym.
+ */
+export async function saveGym(input: GymInput): Promise<SaveResult> {
+  const gymName = input.gymName.trim().slice(0, MAX_GYM_NAME);
+  const on = gymName !== '' || input.gymPlace !== null;
+  const mapLink = on ? input.mapLink.trim() : '';
+  if (mapLink.length > 0 && !looksLikeUrl(mapLink)) {
+    return {
+      ok: false,
+      message: 'That doesn’t look like a link. Paste the one from the map’s Share button — it starts with https://',
+    };
+  }
+  try {
+    const current = await getIdentity();
+    const modes = cleanList(current.trainingModes);
+    const identity = await patchIdentity({
+      ...(on && input.gymPlace ? { gymPlace: input.gymPlace } : { gymName: on ? gymName : '' }),
+      mapLink,
+      ...(on && !modes.includes('gym_floor') ? { trainingModes: [...modes, 'gym_floor'] } : {}),
+    });
+    // The layout reads the gym for the Business pane's *Gym share* row.
+    revalidatePath('/', 'layout');
+    return { ok: true, identity: { ...identity, workMode: workModeOf(identity.gymName) } };
+  } catch (error) {
+    return { ok: false, message: messageFor(error) };
+  }
+}
+
 export interface SocialInput {
   instagramUrl: string;
   youtubeUrl: string;

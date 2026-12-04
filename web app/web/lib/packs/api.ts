@@ -3,7 +3,6 @@ import 'server-only';
 import { cache } from 'react';
 
 import { api, ApiError, listAll, type ListEnvelope } from '@/lib/http/client';
-import type { PlaceHit } from '@/lib/places/types';
 /* The shapes live in `compute.ts`, which is client-safe. This module is
    `server-only`, and a client component that imported a VALUE from it — not a
    type, which is erased — would fail the build. */
@@ -215,17 +214,3 @@ export async function deletePackRow(packId: string): Promise<void> {
   await call<null>(`/v1/packs/${packId}`, { method: 'DELETE' });
 }
 
-/**
- * The gym on the profile. A gym needs `gym_floor` among the training modes
- * (`trainer_business_gym_needs_floor`), so choosing one adds the mode in the same
- * save rather than refusing a trainer who never ticked it. `gymPlace: null`
- * clears the link AND the name together; `gymName` alone is a typed gym with no
- * place behind it.
- */
-export async function patchTrainerGym(patch: {
-  gymName?: string;
-  gymPlace?: PlaceHit | null;
-  trainingModes?: string[];
-}): Promise<void> {
-  await call<unknown>('/v1/trainers/me', { method: 'PATCH', body: patch });
-}

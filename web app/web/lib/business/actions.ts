@@ -8,6 +8,8 @@ import type { Period } from '@/lib/money/period';
 import {
   BusinessApiError,
   getGymMoney,
+  getGymPage,
+  type GymPageData,
   getLedgerPage,
   getSummary,
   send,
@@ -109,6 +111,11 @@ export async function loadPackagesForPanel(clientId: string): Promise<Loaded<Pic
 /** The gym page's one read after load: a new period. */
 export async function loadGym(input: { period: Period; now: number }): Promise<Loaded<GymMoney>> {
   return load(() => getGymMoney(input.period, input.now));
+}
+
+/** The whole Gym share page again, after a payout or new terms: every block can move. */
+export async function loadGymPage(month: string): Promise<Loaded<GymPageData>> {
+  return load(() => getGymPage(month));
 }
 
 /**

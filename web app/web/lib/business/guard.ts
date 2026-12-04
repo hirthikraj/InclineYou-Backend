@@ -3,7 +3,7 @@ import 'server-only';
 import { redirect } from 'next/navigation';
 
 import { getToken } from '@/lib/auth/session';
-import { BusinessApiError, getGymStart, getLedgerStart, getOverview, getReportsStart } from './api';
+import { BusinessApiError, getGymPage, getLedgerStart, getOverview, getReportsStart } from './api';
 
 /**
  * The Business pages' guard — the same three outcomes as `requireToday` and
@@ -42,10 +42,11 @@ export async function requireLedger() {
   return guarded(getLedgerStart);
 }
 
-export async function requireGym() {
-  return guarded(getGymStart);
-}
-
 export async function requireReports() {
   return guarded(getReportsStart);
+}
+
+/** The Gym share page (4 Dec 2026): the month book and one month's statement. */
+export async function requireGymPage(month?: string) {
+  return guarded(() => getGymPage(month));
 }

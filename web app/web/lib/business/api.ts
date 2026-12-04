@@ -4,6 +4,9 @@ import 'server-only';
 import { api, ApiError, listAll, type ListEnvelope } from '@/lib/http/client';
 import { currentMonth, previousMonth, type Period } from '@/lib/money/period';
 import { computeRenewals, type RenewalItem } from './overview';
+import { toSession, type SessionWire } from '@/lib/schedule/rows';
+import { getIdentity } from '@/lib/profile/api';
+import type { StoredGymPlace } from '@/lib/places/types';
 
 import {
   ledgerFilterParams,
@@ -538,19 +541,6 @@ export async function getGymMoney(period: Period, now: number): Promise<GymMoney
   return gymMoney(await get<GymWire>(`/v1/money/gym?${gymQuery(period, now)}`));
 }
 
-/** What the gym page opens on: the current month, and whether there is anything to show. */
-export async function getGymStart(): Promise<{
-  now: number;
-  setupComplete: boolean;
-  gym: GymMoney;
-  /** Who the statement PDF says it is from. */
-  trainerName: string | null;
-}> {
-  const now = Date.now();
-  const [me, gym] = await Promise.all([get<MeWire>('/v1/me'), getGymMoney(currentMonth(now), now)]);
-  return { now, setupComplete: me.setupCompletedAt !== null, gym, trainerName: me.name?.trim() || null };
-}
-
 /* ----------------------------------------------------------- practice report ── */
 
 interface PracticeFullWire {
@@ -632,5 +622,152 @@ export async function getPaySetupSide(): Promise<PaySetupSide> {
     owing: o ? { name: o.clientName, total: o.total, pack: o.packs[0] ?? null, due: o.oldestDue } : null,
     renewal: r ? { name: r.clientName, amount: r.amount } : null,
     trainerName: me.name ?? null,
+  };
+}
+
+/* ------------------------------------------------------------ gym share page ── */
+
+/**
+ * THE GYM SHARE PAGE'S READS (4 Dec 2026, redrawn from the reference).
+ *
+ * The page is a month book, not a period view: the months since the terms began down the side, one month's statement
+ * beside them, so it reads `/v1/money/gym` three ways at once —
+ *   · `history`: every month the server will give (from the first terms' month, at most 24 back), for the month list,
+ *     what is owed, and pouring the payouts into months the way the server does;
+ *   · `month`: the month whose statement is open — on arrival the last closed one, the one to send;
+ *   · `current`: the running month, for *December so far*.
+ * Then everything the reference shows that `/v1/money/gym` does not carry: the terms' history (`/v1/gym-arrangements`),
+ * every payout (`/v1/trainer-payouts`, the running terms' gym), the gym price list with how often each sold
+ * (`/v1/packs?owner=gym&include=usage`), and the closed month's sessions still unmarked (the Schedule's own `late`
+ * rule, over the gym's clients). The last three are optional: a failed read leaves its block quiet, never the page.
+ */
+export interface GymPack {
+  id: string;
+  name: string;
+  sessions: number | null;
+  amount: number;
+  trainerSharePercent: number | null;
+  trainerShareAmount: number | null;
+  sold: number;
+}
+
+export interface GymPayoutRow extends Payout {
+  version: string;
+}
+
+export interface GymUnmarked {
+  count: number;
+  /** `yyyy-MM-dd` of the first unmarked session, for the Schedule link. */
+  firstDay: string | null;
+}
+
+export interface GymPageData {
+  now: number;
+  /** The gym on the profile — set, changed and turned off on this page only (4 Dec 2026). `name` is '' without one. */
+  gym: { name: string; place: StoredGymPlace | null; mapLink: string };
+  trainerName: string | null;
+  /** yyyy-MM of the month the statement opens on. */
+  monthKey: string;
+  history: GymMoney;
+  month: GymMoney;
+  current: GymMoney;
+  arrangements: Arrangement[];
+  payouts: GymPayoutRow[] | null;
+  packs: GymPack[] | null;
+  unmarked: GymUnmarked | null;
+}
+
+const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const monthPeriod = (key: string): Period => {
+  const [y, m] = key.split('-').map(Number);
+  return { kind: 'month', year: y, month: m };
+};
+
+interface PackRowWire {
+  id: string; name: string; sessions: number | null; amount: string; owner: string; status: string; orderIndex: number;
+  trainerSharePercent: number | string | null; trainerShareAmount: string | null; soldCount?: number;
+}
+
+interface PayoutListWire { items: (PayoutWire & { version: string })[] }
+
+async function unmarkedIn(monthKey: string, now: number): Promise<GymUnmarked | null> {
+  const [y, m] = monthKey.split('-').map(Number);
+  const from = `${monthKey}-01`;
+  const next = new Date(y, m, 1);
+  const to = `${ym(next)}-01`;
+  const [sessions, clients] = await Promise.all([
+    get<ListEnvelope<SessionWire>>(`/v1/sessions?from=${from}&to=${to}`),
+    listAll<ClientWire>('/v1/clients?view=summary&status=all', (p) => get<ListEnvelope<ClientWire>>(p)),
+  ]);
+  const gym = new Set(clients.filter((c) => c.clientType === 'gym').map((c) => c.id));
+  const start = new Date(y, m - 1, 1).getTime();
+  const late = (sessions.items ?? [])
+    .filter((s) => gym.has(s.clientId) && s.scheduledAt >= start && s.scheduledAt < next.getTime())
+    .map((s) => toSession(s, undefined, now))
+    .filter((s) => s.late)
+    .sort((a, b) => a.at - b.at);
+  const first = late[0] ? new Date(late[0].at) : null;
+  return {
+    count: late.length,
+    firstDay: first ? `${ym(first)}-${String(first.getDate()).padStart(2, '0')}` : null,
+  };
+}
+
+export async function getGymPage(openMonth?: string): Promise<GymPageData & { setupComplete: boolean }> {
+  const now = Date.now();
+  const today = new Date(now);
+  const thisKey = ym(today);
+  const lastKey = ym(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+  const monthKey = openMonth && /^\d{4}-\d{2}$/.test(openMonth) && openMonth <= thisKey ? openMonth : lastKey;
+
+  const [me, arrWire, identity] = await Promise.all([
+    get<MeWire>('/v1/me'),
+    get<ListEnvelope<ArrangementWire>>('/v1/gym-arrangements'),
+    getIdentity().catch(() => null),
+  ]);
+  const arrangements = (arrWire.items ?? []).map(parseArrangement).sort((a, b) => a.startsMonth.localeCompare(b.startsMonth));
+
+  /* From the first terms' month (so every month that owes is in the list and the payouts pour exactly), never more
+     than the server's 24, and never later than the open month. */
+  const floor = ym(new Date(today.getFullYear(), today.getMonth() - 23, 1));
+  let from = arrangements[0]?.startsMonth ?? ym(new Date(today.getFullYear(), today.getMonth() - 5, 1));
+  if (monthKey < from) from = monthKey;
+  if (from < floor) from = floor;
+
+  const [history, month, current, payouts, packs, unmarked] = await Promise.all([
+    get<GymWire>(`/v1/money/gym?from=${from}&to=${thisKey}`).then(gymMoney),
+    getGymMoney(monthPeriod(monthKey), now),
+    monthKey === thisKey ? null : getGymMoney(monthPeriod(thisKey), now),
+    get<PayoutListWire>('/v1/trainer-payouts?limit=200')
+      .then((w) => (w.items ?? []).map((p) => ({ ...payout(p), version: p.version })))
+      .catch(() => null),
+    get<ListEnvelope<PackRowWire>>('/v1/packs?owner=gym&include=usage')
+      .then((w) => (w.items ?? [])
+        .filter((p) => p.owner === 'gym' && p.status !== 'inactive')
+        .sort((a, b) => a.orderIndex - b.orderIndex)
+        .map((p) => ({
+          id: p.id, name: p.name, sessions: p.sessions, amount: n(p.amount),
+          trainerSharePercent: p.trainerSharePercent === null ? null : n(p.trainerSharePercent),
+          trainerShareAmount: maybeN(p.trainerShareAmount), sold: p.soldCount ?? 0,
+        })))
+      .catch(() => null),
+    monthKey < thisKey ? unmarkedIn(monthKey, now).catch(() => null) : Promise.resolve(null),
+  ]);
+
+  return {
+    now,
+    setupComplete: me.setupCompletedAt !== null,
+    trainerName: me.name?.trim() || null,
+    gym: identity
+      ? { name: identity.gymName, place: identity.gymPlace, mapLink: identity.mapLink }
+      : { name: me.gymName ?? '', place: null, mapLink: '' },
+    monthKey,
+    history,
+    month,
+    current: current ?? month,
+    arrangements,
+    payouts,
+    packs,
+    unmarked,
   };
 }

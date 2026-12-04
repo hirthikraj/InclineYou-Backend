@@ -48,7 +48,10 @@ export function BizHeader({
   exportOnPhoneOnly = false,
   setup = false,
   primary,
+  className,
 }: {
+  /** A page's own scope on the header (Gym share's `gsh-ph`, which a phone hides for the top bar's title). */
+  className?: string;
   title: string;
   subtitle: React.ReactNode;
   /**
@@ -81,7 +84,7 @@ export function BizHeader({
        shrink to a zero basis so the picker and the export share the subtitle's
        line instead of taking a second one. See app.css. */
     <PageHeader
-      className="ph--named ph--biz"
+      className={`ph--named ph--biz${className ? ` ${className}` : ''}`}
       title={title}
       sub={subtitle}
       actions={

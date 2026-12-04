@@ -424,11 +424,12 @@ export function Rail({
                             {bucket.pages.map((page) => (
                               <Link
                                 key={page.key}
-                                className="rail__si"
+                                className={`rail__si${page.off ? ' is-off' : ''}`}
                                 href={page.href}
                                 {...(here && page.key === sub.active ? { 'aria-current': 'page' as const } : {})}
                               >
                                 {page.label}
+                                {page.off && <span className="nav-setup">Set up</span>}
                               </Link>
                             ))}
                           </div>
