@@ -107,6 +107,8 @@ interface BookPanelProps {
    * default slot) it is a guess, and step 2 snaps it to the day's first open time.
    */
   exact?: boolean;
+  /** V65 · the trainer's usual session length, used when the client has none of their own. */
+  usualMinutes?: number;
   /** The screen's clock (`useNow`) — no `Date.now()` during render (trap 20). */
   now: number;
   rates: RateSource;
@@ -115,7 +117,7 @@ interface BookPanelProps {
 }
 
 export function BookPanel({
-  dayAt, minute, clients, clientId: asked = null, sessions, windows, hours, loadWeek, now, exact = false, rates, onClose, onBooked,
+  dayAt, minute, clients, clientId: asked = null, sessions, windows, hours, loadWeek, now, exact = false, rates, usualMinutes = 60, onClose, onBooked,
 }: BookPanelProps) {
   /* TWO STEPS (23 Nov 2026; redrawn to the owner's frames 28 Nov 2026). Step 1
      asks WHO and nothing else — two lists, *not booked this week* over the whole
@@ -215,7 +217,7 @@ export function BookPanel({
 
   // The length is the CLIENT's until the trainer says otherwise. `minutes` stays
   // null while it is theirs, so picking a second client re-reads their length.
-  const length = minutes ?? client?.minutes ?? 60;
+  const length = minutes ?? client?.minutes ?? usualMinutes;
   const delivery = mode ?? client?.mode ?? 'floor';
 
   /* ── step 1: the two lists ─────────────────────────────────────────────── */

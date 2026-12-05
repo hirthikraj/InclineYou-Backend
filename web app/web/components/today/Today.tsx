@@ -409,6 +409,7 @@ export function Today({ data }: { data: TodayData }) {
           loadWeek={loadBookWeek}
           now={now}
           rates={rates}
+          usualMinutes={book.usualMinutes}
           onClose={() => setBooking(null)}
           onBooked={() => {
             setBooking(null);

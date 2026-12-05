@@ -286,6 +286,7 @@ export function WeekFields({
   onWeekdays,
   slots,
   onSlots,
+  look = 'chips',
 }: {
   /** The trainer's working hours, 0 = Monday (the `working_hours` convention). */
   hours: WorkingHourWire[];
@@ -300,7 +301,37 @@ export function WeekFields({
   /** weekday (1 = Monday) → `HH:mm` */
   slots: Record<number, string>;
   onSlots: (next: Record<number, string>) => void;
+  /** `cards` — the booking panel's day cards and time grid (`/clients/new`, 5 Dec 2026). `chips` — the original. */
+  look?: 'chips' | 'cards';
 }) {
+  if (look === 'cards') {
+    return (
+      <WeekCards
+        hours={hours} clients={clients} except={except} max={max}
+        weekdays={weekdays} onWeekdays={onWeekdays} slots={slots} onSlots={onSlots}
+      />
+    );
+  }
+  return (
+    <WeekChips
+      hours={hours} clients={clients} except={except} max={max}
+      weekdays={weekdays} onWeekdays={onWeekdays} slots={slots} onSlots={onSlots}
+    />
+  );
+}
+
+type WeekProps = {
+  hours: WorkingHourWire[];
+  clients: ClientScheduleWire[];
+  except?: string | null;
+  max: number | null;
+  weekdays: Set<number>;
+  onWeekdays: (next: Set<number>) => void;
+  slots: Record<number, string>;
+  onSlots: (next: Record<number, string>) => void;
+};
+
+function WeekChips({ hours, clients, except = null, max, weekdays, onWeekdays, slots, onSlots }: WeekProps) {
   /* The two layouts (22 Nov 2026): one time for every picked day, which is how
      most clients train, or a picker per day. And which part of the day each
      picker shows — keyed 'all' or by weekday. */
@@ -480,5 +511,224 @@ export function WeekFields({
       </div>
       {times_}
     </>
+  );
+}
+
+const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/**
+ * THE WEEK AS THE BOOKING PANEL DRAWS A DAY (5 Dec 2026).
+ *
+ * Seven day cards — Mon to Sun, each saying how many of its hours are still free, or the time picked once there is
+ * one — and under them the free hours as a grid split Morning / Afternoon / Evening, the booking panel's `SlotPicker`
+ * classes (`.slotp`) so the two read as one control. It is a WEEK and not a date strip: the cards are standing
+ * weekdays, several can be picked (up to days a week), and a held hour is drawn with who holds it rather than left
+ * out, because "Asha has 7 AM on Mondays" is the reason a trainer is looking for another hour.
+ *
+ * One time for every picked day is the default, as in the chips: a time pressed goes on every picked day it is free
+ * on. *Different time each day* turns that off, and a picked card pressed again then becomes the day being set; a
+ * second press on that day unpicks it.
+ */
+function WeekCards({ hours, clients, except = null, max, weekdays, onWeekdays, slots, onSlots }: WeekProps) {
+  const [same, setSame] = useState(true);
+  const [focus, setFocus] = useState<number | null>(null);
+
+  const full = max !== null && weekdays.size >= max;
+  const over = max !== null && weekdays.size > max;
+  const days = Array.from(weekdays).sort((a, b) => a - b);
+  const pickSlots = (wd: number): PickSlot[] => slotsForDay(wd, hours)
+    .map(sl => ({ ...sl, holder: heldBy(wd, sl.time, clients, except)?.split(' ')[0] ?? null }));
+  const withHours = days.filter(wd => slotsForDay(wd, hours).length > 0);
+  const together = same && withHours.length >= 2;
+  const focusDay = focus !== null && withHours.includes(focus) ? focus : withHours[0] ?? null;
+
+  const toggle = (wd: number) => {
+    if (!weekdays.has(wd)) {
+      const next = new Set(weekdays);
+      next.add(wd);
+      onWeekdays(next);
+      setFocus(wd);
+      /* A day added while one time is shared takes that time, when it is free then. */
+      const shared = new Set(withHours.map(d => slots[d]).filter(Boolean));
+      const t = same && shared.size === 1 ? [...shared][0] : null;
+      if (t && slotsForDay(wd, hours).some(sl => sl.time === t) && !heldBy(wd, t, clients, except)) {
+        onSlots({ ...slots, [wd]: t });
+      }
+      return;
+    }
+    if (!together && withHours.length >= 2 && focusDay !== wd && withHours.includes(wd)) {
+      setFocus(wd);
+      return;
+    }
+    const next = new Set(weekdays);
+    next.delete(wd);
+    const rest = { ...slots };
+    delete rest[wd];
+    onSlots(rest);
+    onWeekdays(next);
+    if (focus === wd) setFocus(null);
+  };
+
+  /* What the grid offers: every hour all the picked days share (held on any of them says which), or one day's. */
+  let offer: PickSlot[] = [];
+  let caption: ReactNode = null;
+  let picked: string | null = null;
+  if (together) {
+    const per = withHours.map(pickSlots);
+    offer = (per[0] ?? [])
+      .filter(sl => per.every(d => d.some(x => x.time === sl.time)))
+      .map(sl => {
+        const at = withHours.findIndex((_, k) => per[k].find(d => d.time === sl.time)?.holder);
+        return at === -1 ? sl : { ...sl, holder: `${per[at].find(d => d.time === sl.time)?.holder} · ${labelOf(withHours[at])}` };
+      });
+    const ts = new Set(withHours.map(wd => slots[wd]).filter(Boolean));
+    picked = ts.size === 1 && withHours.every(wd => slots[wd]) ? [...ts][0] : null;
+    const free = offer.filter(o => !o.holder).length;
+    caption = <>Time · same on {withHours.map(labelOf).join(', ')} · {free === 0 ? 'nothing' : free} free on all</>;
+  } else if (focusDay !== null) {
+    offer = pickSlots(focusDay);
+    picked = slots[focusDay] ?? null;
+    const free = offer.filter(o => !o.holder).length;
+    caption = <>Time · {free === 0 ? 'nothing' : free} open on {DAY_NAMES[focusDay]}</>;
+  }
+
+  const pickTime = (time: string) => {
+    const next = { ...slots };
+    if (together) {
+      const off = picked === time;
+      for (const wd of withHours) {
+        if (off) delete next[wd];
+        else next[wd] = time;
+      }
+    } else if (focusDay !== null) {
+      if (next[focusDay] === time) delete next[focusDay];
+      else next[focusDay] = time;
+    }
+    onSlots(next);
+  };
+
+  const groups = DAY_PARTS
+    .map(p => ({ ...p, slots: offer.filter(o => partOf(o.minute) === p.key) }))
+    .filter(g => g.slots.length > 0);
+  const noHours = days.filter(wd => !withHours.includes(wd));
+
+  return (
+    <div className="slotp wkcards" style={{ ['--i' as string]: 1 }}>
+      <div className="slotp__hd">
+        <div className="slotp__ttl">
+          <p className="slotp__t">Which days, and when <span className="wkcards__opt">optional</span></p>
+          <p className="slotp__h">
+            {weekdays.size ? `${weekdays.size}${max ? ` of ${max}` : ''} picked` : max ? `Pick up to ${max}` : 'Pick their days'}
+            {' · '}your hours, minus the hours others hold
+          </p>
+        </div>
+      </div>
+
+      <div className="slotp__days" role="group" aria-label="Days they train">
+        {WEEKDAYS.map(wd => {
+          const on = weekdays.has(wd.n);
+          const all = pickSlots(wd.n);
+          const free = all.filter(x => !x.holder).length;
+          const time = slots[wd.n];
+          const label = time ? all.find(x => x.time === time)?.label ?? time : null;
+          const [clock, mer] = label ? label.split(' ') : [null, null];
+          const isFocus = on && !together && withHours.length >= 2 && focusDay === wd.n;
+          return (
+            <button
+              key={wd.n}
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              aria-current={isFocus ? 'true' : undefined}
+              aria-label={`${DAY_NAMES[wd.n]}${label ? `, ${label}` : ''}${all.length === 0 ? ', no working hours' : `, ${free} open`}`}
+              disabled={!on && full}
+              title={!on && full ? `${max} days picked. Untick one to choose another.` : undefined}
+              className={[
+                'slotp__day',
+                all.length === 0 ? 'slotp__day--off' : free === 0 ? 'slotp__day--none' : null,
+                isFocus ? 'wkcards__day--focus' : null,
+              ].filter(Boolean).join(' ')}
+              onClick={() => toggle(wd.n)}
+            >
+              <span className="slotp__dl">{wd.label}</span>
+              <b className="slotp__dn">{clock ?? (all.length === 0 ? '–' : free)}</b>
+              <span className="slotp__do">{mer ?? (all.length === 0 ? 'Off' : on ? 'no time' : 'open')}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {over && (
+        <p className="small slotpk__alt" role="status">
+          {weekdays.size} days picked for {max} a week. Untick {weekdays.size - (max ?? 0)}.
+        </p>
+      )}
+
+      {days.length === 0 ? (
+        <div className="wkcards__empty">
+          <span className="wkcards__ghost" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>
+          <span>
+            <b>{max ? `Tap up to ${max} day${max === 1 ? '' : 's'} above` : 'Tap the days they train above'}</b>
+            Their free times show here. Optional — you can set the week later from their file.
+          </span>
+        </div>
+      ) : (
+        <>
+          {offer.length > 0 && (
+            <>
+              <div className="wkcards__caprow">
+                <p className="slotp__cap">{caption}</p>
+                {withHours.length >= 2 && (
+                  <button type="button" className="slotpk__sw" onClick={() => setSame(!same)}>
+                    {same ? 'Different time each day' : 'Same time every day'}
+                  </button>
+                )}
+              </div>
+              {!together && withHours.length >= 2 && (
+                <p className="slotp__h wkcards__how">Tap a picked day to set its time; tap it again to remove it.</p>
+              )}
+              <div className="slotp__grp" role="radiogroup" aria-label="Time">
+                {groups.map(g => (
+                  <div key={g.key} role="group" aria-label={g.label}>
+                    {groups.length > 1 && <p className="slotp__gl" aria-hidden="true">{g.label}</p>}
+                    <div className="slotp__times">
+                      {g.slots.map(sl => sl.holder ? (
+                        <button key={sl.time} type="button" role="radio" aria-checked={false} disabled className="slotp__time wkcards__held" title={`${sl.holder} has it`}>
+                          {sl.label}
+                          <small>{sl.holder}</small>
+                        </button>
+                      ) : (
+                        <button
+                          key={sl.time}
+                          type="button"
+                          role="radio"
+                          aria-checked={picked === sl.time}
+                          className="slotp__time"
+                          onClick={() => pickTime(sl.time)}
+                        >
+                          {sl.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {together && offer.length === 0 && (
+            <p className="slotp__empty">
+              {withHours.map(labelOf).join(', ')} share no hour.{' '}
+              <button type="button" className="slotpk__sw" onClick={() => setSame(false)}>Set a time for each day</button>
+            </p>
+          )}
+          {noHours.length > 0 && (
+            <p className="slotp__empty">
+              No working hours on {noHours.map(wd => DAY_NAMES[wd]).join(' or ')}, so there is no time to offer. Pick
+              another day, or set the hours in your profile’s Work &amp; hours.
+            </p>
+          )}
+        </>
+      )}
+    </div>
   );
 }

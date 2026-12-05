@@ -10,7 +10,7 @@ import { type HourWindow } from './hours';
 import { daysToWire, hoursFromWire, type StoredWindow, type WorkingHourWire } from './hours-wire';
 import { asGender } from './options';
 import type { Pack, PackType } from './money';
-import { termsFromType, typeFromTerms } from '@/lib/packs/vocab';
+import { termsFromType, typeFromTerms, type PackService } from '@/lib/packs/vocab';
 import type { SetupState, SetupStep } from './steps';
 import { readSkipped } from './skipped';
 import { newId } from '@/lib/ids';
@@ -58,6 +58,9 @@ interface TrainerProfile {
   gender?: string | null;
   gymName?: string | null;
   trainingModes?: string[] | null;
+  serviceAreas?: string[] | null;
+  /** V65: a session's usual length; 60 unless the trainer said otherwise. */
+  sessionMinutes?: number | null;
   preferences?: Record<string, unknown>;
   /* ---- identity, V33. Absent on a backend older than this. ---- */
   headline?: string | null;
@@ -100,6 +103,15 @@ export interface TrainerUpdate {
   gymPlace?: import('@/lib/places/types').PlaceHit | null;
   /** Sent only with a gym: the server needs `gym_floor` among them. */
   trainingModes?: string[];
+  /** V34. Free text, the areas a home visit reaches; `[]` clears. */
+  serviceAreas?: string[];
+  sessionMinutes?: number;
+  /** V57: the year they started coaching; the server writes the band it implies. `null` clears. */
+  coachingSince?: number | null;
+  /** V59: {language id → fluent · comfortable · basic}, sent whole. */
+  languageLevels?: Record<string, string>;
+  /** V35: a handle or profile link, stored canonical; `''` clears. A post or reel is refused (400). */
+  instagramUrl?: string;
   /**
    * V33 identity. Same null/empty rule as the rest — omitting leaves the field
    * alone, `''` clears it — with one difference from the lists above: the server
@@ -257,6 +269,8 @@ export async function getPacks(): Promise<Pack[]> {
     validityDays: typeof p.validityDays === 'number' ? p.validityDays : null,
     owner: p.owner === 'gym' ? ('gym' as const) : ('trainer' as const),
     orderIndex: num(p.orderIndex),
+    service: p.service ?? 'floor',
+    trainerSharePercent: p.trainerSharePercent == null ? null : num(p.trainerSharePercent),
   }));
 }
 
@@ -269,6 +283,8 @@ interface PackWire {
   amount: string | number;
   owner: string;
   orderIndex: number;
+  service?: PackService;
+  trainerSharePercent?: string | number | null;
 }
 
 export interface PackInput {
@@ -281,6 +297,8 @@ export interface PackInput {
   orderIndex: number;
   /** A gym's package only — the trainer's part as a percentage of the price. */
   trainerSharePercent?: number | null;
+  /** Where it is delivered; in person when not said (the old setup form never asked). */
+  service?: PackService;
 }
 
 /**
@@ -290,7 +308,7 @@ export interface PackInput {
  * is in-person; the Packages page asks it.
  */
 export async function createPack(input: PackInput): Promise<void> {
-  const terms = termsFromType(input.type, input.sessions, input.validityDays);
+  const terms = termsFromType(input.type, input.sessions, input.validityDays, input.service ?? 'floor');
   await call('/v1/packs', {
     method: 'POST',
     body: JSON.stringify({
@@ -357,6 +375,9 @@ export async function getSetupState(): Promise<SetupState> {
     workMode: null,
     gymName: profile.gymName ?? null,
     hoursCount: hours.length,
+    trainingModes: profile.trainingModes ?? [],
+    serviceAreas: profile.serviceAreas ?? [],
+    sessionMinutes: profile.sessionMinutes ?? 60,
     packCount: packs.length,
     skipped,
     setupComplete: profile.setupComplete,

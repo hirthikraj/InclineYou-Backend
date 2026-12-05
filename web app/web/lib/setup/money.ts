@@ -34,6 +34,10 @@ export interface Pack {
   /** Whose price list this belongs on. The gym's counter sets its own. */
   owner: 'trainer' | 'gym';
   orderIndex: number;
+  /** Where it is delivered (R24); `floor` when the server says nothing. */
+  service?: 'floor' | 'home_visit' | 'remote' | 'programming';
+  /** A gym's package: what the trainer keeps of its price, in percent. */
+  trainerSharePercent?: number | null;
 }
 
 /**

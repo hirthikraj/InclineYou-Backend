@@ -241,7 +241,10 @@ public class SessionJdbcRepository {
      */
     public Optional<ClientStanding> lockClient(UUID trainerId, UUID clientId) {
         return jdbc.query("""
-                SELECT c.status, c.membership_status, cs.session_duration_minutes, c.client_type
+                -- V65: no client length falls to the trainer's usual one, which the booking's 60 now stands behind.
+                SELECT c.status, c.membership_status, c.client_type,
+                       coalesce(cs.session_duration_minutes,
+                                (SELECT tb.session_minutes FROM trainer_business tb WHERE tb.trainer_id = c.trainer_id)) AS session_duration_minutes
                 FROM client c LEFT JOIN client_schedule cs ON cs.client_id = c.id
                 WHERE c.id = :cid::uuid AND c.trainer_id = :tid::uuid AND c.deleted_at IS NULL
                 FOR UPDATE OF c

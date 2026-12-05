@@ -1,362 +1,652 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
-import { GymPicker } from '@/components/profile/GymPicker';
-import type { PlaceHit } from '@/lib/places/types';
 import { MessageSlot } from '@/components/auth/MessageSlot';
-import { IconPlus } from '@/components/auth/Icons';
-import { addPack, leavePacks, removePack, saveWorkMode, skipStep } from '@/lib/setup/actions';
-import { perSession, rupees, type Pack } from '@/lib/setup/money';
-import { WORK_MODES, type WorkMode } from '@/lib/setup/options';
-import type { SetupState } from '@/lib/setup/steps';
-import { PackSheet, type PackFields } from './PackSheet';
-import { GroupLabel, StepHead } from './SetupShell';
-import { StepFoot, skipHomeAction } from './StepFoot';
+import { IconCheck, IconDumbbell, IconPlus } from '@/components/auth/Icons';
+import { addPack, leavePacks, removePack, skipStep } from '@/lib/setup/actions';
+import { autoName, perSession, rupees, type Pack, type PackType } from '@/lib/setup/money';
+import { initialsOf } from '@/lib/setup/options';
+import { SETUP_PARTS, partOf } from '@/lib/setup/parts';
+import { STEP_LABELS, stepAfter, stepBefore, stepHref, type SetupState } from '@/lib/setup/steps';
+import { PERIOD_CHOICES, periodLabel, type PackService } from '@/lib/packs/vocab';
+import { avatarToken } from '@/lib/today/time';
+import { SetupFrame } from './SetupFrame';
+import { skipHomeAction } from './StepFoot';
 import { useStepAction } from './useStepAction';
-import { Button } from '@/web-components/ui/Button';
 
 /**
- * Frame 5d · `/setup/packs` — step 7, the price before the pipe.
+ * Step 4 · WHAT YOU SELL (5 Dec 2026, from the reference): your own packs, and the gym's if you coach for one.
  *
- * **How you work is asked first, because it decides which price lists exist.** An
- * independent trainer sells their own packs; a gym-employed one sells what the
- * gym's counter sets; plenty do both — freelance in the morning, the gym's floor
- * in the evening — and keep two lists. The answer is a **defaults hint, never a
- * gate**: who actually collects, and the gym's share, are still decided per
- * client at add-client time, because the mix changes month to month.
+ * Packs are written as they are added (`addPack`), so a trainer who stops halfway keeps their prices; Continue only
+ * moves on, and wants one pack on any list — *one pack is enough to start*. Which lists show follows step 2's answer: a
+ * gym on file is *for a gym* or *both* (the wire cannot tell them apart), and the switch here only chooses which lists
+ * to draw; it saves nothing, and changing where you coach is step 2's.
  *
- * **Skippable, and Continue is not the way to skip it.** Continue holds until
- * every list the chosen mode says exists has at least one price on it, and
- * **Skip** passes on the whole step — which is a different and honest answer,
- * one button away.
- *
- * The hold used to apply only to the gym's list, on the grounds that plenty of
- * trainers quote per client. That is true, and it is what Skip is for: because
- * `leavePacks` returns a destination without marking the step answered or
- * skipped, Continue on an empty list advanced and then sent the trainer back
- * here on their next sign-in. Same defect as the three list steps, same fix.
- *
- * Packs are written as they are added rather than at the end, so a trainer who
- * quits halfway still has their prices.
+ * Left out of the reference, on purpose:
+ *   · the starting shapes' prices — a shape fills the form, the price is the trainer's to type (no sample figures);
+ *   · *we'll check a bigger pack costs less per session* — nothing checks it;
+ *   · *the gym sets these prices and adds the packs* — no gym is on the product yet (the gym platform is not built), so
+ *     the trainer writes down what the gym's counter charges, and what they keep of each, as they always have;
+ *   · *goes on your page* — the join page shows the packs picked for it in Joining, not every pack.
  */
+
+type Basis = 'sessions' | 'period';
+type View = 'independent' | 'gym' | 'both';
+
+interface Draft {
+  service: PackService;
+  basis: Basis;
+  sessions: string;
+  amount: string;
+  validity: string;
+  period: number;
+  name: string;
+  share: string;
+}
+
+const SERVICES: { id: PackService; label: string; note: string }[] = [
+  { id: 'floor', label: 'In person', note: 'On a gym floor or studio' },
+  { id: 'home_visit', label: 'Home visit', note: 'You go to the client' },
+  { id: 'remote', label: 'Online', note: 'Video sessions' },
+  { id: 'programming', label: 'Programming', note: 'A plan only, no sessions' },
+];
+
+/** Starting shapes, no prices: what a pack is, filled into the form for the trainer to price. */
+const SHAPES: { key: string; title: string; note: string; service: PackService; basis: Basis; sessions: number; validity: number | null; mode?: string }[] = [
+  { key: 'twelve', title: '12 sessions', note: 'In person · 60 days', service: 'floor', basis: 'sessions', sessions: 12, validity: 60 },
+  { key: 'eight', title: '8 sessions', note: 'In person · 45 days', service: 'floor', basis: 'sessions', sessions: 8, validity: 45 },
+  { key: 'home', title: '12 home visits', note: 'Home visit · 60 days', service: 'home_visit', basis: 'sessions', sessions: 12, validity: 60, mode: 'home_visit' },
+  { key: 'online', title: 'Monthly · online', note: 'Online · a month', service: 'remote', basis: 'period', sessions: 0, validity: null, mode: 'online' },
+];
+
+const blank = (service: PackService = 'floor'): Draft => ({
+  service, basis: service === 'programming' ? 'period' : 'sessions', sessions: '12', amount: '', validity: '', period: 30, name: '', share: '',
+});
+
+const digits = (s: string) => Number(s.replace(/\D/g, '')) || 0;
+
+function serviceWord(s: PackService): string {
+  return s === 'floor' ? 'in person' : s === 'home_visit' ? 'home visits' : s === 'remote' ? 'online' : 'programming';
+}
+
+/** The draft as a pack, as far as it goes — for the preview and for Add. */
+function readDraft(d: Draft) {
+  const count = d.basis === 'period' ? 0 : digits(d.sessions);
+  const type: PackType = d.basis === 'period' ? 'monthly' : count === 1 ? 'single' : 'session_pack';
+  const amount = digits(d.amount);
+  const validityDays = d.basis === 'period' ? d.period : digits(d.validity) || null;
+  const share = digits(d.share);
+  const name = d.name.trim()
+    || (d.basis === 'period' ? `${periodLabel(d.period)} · ${serviceWord(d.service)}`
+      : d.service === 'home_visit' && count > 1 ? `${count} home visits` : autoName(type, count));
+  return { type, count, amount, validityDays, share, name };
+}
+
+/** `12 sessions · use within 60 days`, `Unlimited for 1 month`. */
+function terms(basis: Basis, count: number, validityDays: number | null): string {
+  if (basis === 'period') return `Unlimited for ${periodLabel(validityDays ?? 30)}`;
+  const n = `${count} session${count === 1 ? '' : 's'}`;
+  return validityDays ? `${n} · use within ${validityDays} days` : `${n} · no expiry`;
+}
+
+function packTerms(p: Pack): string {
+  return terms(p.type === 'monthly' ? 'period' : 'sessions', p.type === 'single' ? 1 : (p.sessions ?? 0), p.validityDays);
+}
+
 export function PacksForm({ state, packs }: { state: SetupState; packs: Pack[] }) {
   const { run, pending, message, setMessage } = useStepAction();
-  const [mode, setMode] = useState<WorkMode | null>(
-    // A trainer with a gym on file from before `workMode` existed was shown both
-    // price lists, so `both` is the faithful reading of pre-workMode data.
-    state.workMode ?? (state.gymName ? 'both' : null),
-  );
-  const [gymName, setGymName] = useState(state.gymName ?? '');
-  /** `undefined` until the trainer touches the gym field, so a save that never did leaves a stored link alone. */
-  const [gymPlace, setGymPlace] = useState<PlaceHit | null | undefined>(undefined);
-  const [adding, setAdding] = useState<'trainer' | 'gym' | null>(null);
-  const [pressed, setPressed] = useState(false);
+  const gymName = state.gymName?.trim() || null;
+  const [view, setView] = useState<View>(gymName ? 'both' : 'independent');
+  const [open, setOpen] = useState<'trainer' | 'gym' | null>(packs.length === 0 ? 'trainer' : null);
+  const [shape, setShape] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft>(() => blank());
+  /** What Continue needs answered: no pack yet, or a pack started and not added. Cleared by any edit. */
+  const [ask, setAsk] = useState<'empty' | 'draft' | null>(null);
 
   const mine = packs.filter((p) => p.owner === 'trainer');
   const theirs = packs.filter((p) => p.owner === 'gym');
+  const sellsOwn = view !== 'gym';
+  const sellsGym = view !== 'independent' && gymName != null;
+  const here = partOf('packs');
+  const next = stepAfter('packs');
+  const back = stepBefore('packs');
+  const skipHome = skipHomeAction(state, run);
+  const shapes = SHAPES.filter((s) => !s.mode || state.trainingModes.includes(s.mode));
 
-  const sellsOwn = mode === 'independent' || mode === 'both';
-  const sellsGym = mode === 'gym' || mode === 'both';
-  const trimmedGym = gymName.trim();
-  /** The gym is only real once it has a name — an unnamed price list belongs to nobody. */
-  const gym = sellsGym && trimmedGym.length > 0 ? trimmedGym : null;
-  const needsGymPacks = gym != null && theirs.length === 0;
-  /**
-   * The same hold, on the trainer's own list — and the same bug as the three
-   * list steps. `leavePacks` returns a destination without marking the step
-   * answered or skipped, so Continue with an empty price list used to advance
-   * and then send the trainer back here on their next sign-in.
-   *
-   * The old rule held only the gym case, on the grounds that "plenty of trainers
-   * quote a number per client". True — and that answer is **Skip**, which is one
-   * button away and says so. Continue means "this is my price list", and an
-   * empty list is not one.
-   */
-  const needsOwnPacks = sellsOwn && mine.length === 0;
-
-  /** Opening or closing the panel retires anything the slot said about it. */
-  function panel(which: 'trainer' | 'gym' | null) {
-    setAdding(which);
+  function touch() {
     if (message) setMessage(null);
+    if (ask) setAsk(null);
   }
 
-  function add(fields: PackFields, owner: 'trainer' | 'gym') {
-    setAdding(null);
+  function openForm(owner: 'trainer' | 'gym', d: Draft = blank(), key: string | null = null) {
+    setOpen(owner);
+    setDraft(d);
+    setShape(key);
+    touch();
+  }
+
+  function pickShape(s: (typeof SHAPES)[number]) {
+    openForm('trainer', {
+      ...blank(s.service),
+      basis: s.basis,
+      sessions: s.basis === 'sessions' ? String(s.sessions) : '12',
+      validity: s.validity ? String(s.validity) : '',
+      // A price already typed stays: picking another shape should not throw it away.
+      amount: open === 'trainer' ? draft.amount : '',
+    }, s.key);
+  }
+
+  function close() {
+    setOpen(null);
+    setShape(null);
+    setDraft(blank());
+  }
+
+  function add() {
+    if (!open) return;
+    const r = readDraft(draft);
+    const owner = open;
     run(() =>
-      addPack({ ...fields, owner, orderIndex: packs.length }).then(async (result) => {
-        // A gym package with no gym on the profile is a price nobody can
-        // attribute: the Money screen would have nothing to head the group
-        // with. So the name goes up the moment the first one is added, not a
-        // screen later.
-        if (result.ok && owner === 'gym' && mode) await saveWorkMode(mode, trimmedGym, gymPlace);
-        return result;
+      addPack({
+        name: r.name,
+        type: r.type,
+        sessions: r.type === 'monthly' ? null : r.type === 'single' ? 1 : r.count,
+        amount: r.amount,
+        validityDays: r.validityDays,
+        owner,
+        orderIndex: packs.length,
+        service: draft.service,
+        ...(owner === 'gym' ? { trainerSharePercent: r.share } : {}),
+      }).then((res) => {
+        if (res.ok) close();
+        return res;
       }),
     );
   }
 
   function submit() {
-    setPressed(true);
-    /**
-     * MEASURED BUG, FIXED. A trainer who opened the pack panel, typed a name, a
-     * count and a price, and then pressed Continue lost all of it without a
-     * word: `leavePacks` navigates, and the panel's fields are local state on a
-     * screen that has gone. The panel's own primary is the only thing that
-     * writes a pack, so the step has to say which button they meant.
-     */
-    if (adding !== null) {
-      setMessage({
-        tone: 'warn',
-        icon: 'warn',
-        lead: 'Finish the pack you started, or cancel it.',
-        rest: 'Nothing in that panel is saved until you press Add — and Continue would leave without it.',
-      });
+    setMessage(null);
+    if (open !== null && (draft.amount || draft.name)) {
+      setAsk('draft');
       return;
     }
-    if (mode === null) return;
-    if (sellsGym && trimmedGym.length === 0) return;
-    if (needsGymPacks || needsOwnPacks) return;
-    // Written before leaving, in case an answer was edited after the packages
-    // were added — the profile has to end up saying what the screen said.
-    run(async () => {
-      const saved = await saveWorkMode(mode, sellsGym ? trimmedGym : '', gymPlace);
-      return saved.ok ? leavePacks() : saved;
+    if (packs.length === 0) {
+      setAsk('empty');
+      return;
+    }
+    run(() => leavePacks());
+  }
+
+  /** "Add a pack" on the prompt: open the form on the list this trainer sells from, and put the cursor in its price. */
+  function startPack() {
+    const owner = sellsOwn ? 'trainer' : 'gym';
+    if (open !== owner) openForm(owner);
+    else touch();
+    requestAnimationFrame(() => {
+      const price = document.getElementById(`pk-a-${owner}`);
+      price?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      price?.focus({ preventScroll: true });
     });
   }
 
+  const draftRead = readDraft(draft);
+  const draftValid = draftRead.amount > 0 && (draft.basis === 'period' || draftRead.count > 0)
+    && (open !== 'gym' || (draftRead.share > 0 && draftRead.share <= 100));
+
+  const sub = sellsGym && sellsOwn
+    ? `Your own packs, plus the ones ${gymName} sells. One pack is enough to start.`
+    : sellsGym
+      ? `The packs ${gymName} sells, and what you keep of each. One is enough to start.`
+      : 'The packs you sell, and what each one costs. One pack is enough to start.';
+
   return (
-    <>
-      <StepHead
-        title="What do you sell?"
-        sub="A price list set now is what makes every later screen work: selling a pack becomes picking one, and “₹750 a session” gets computed instead of guessed."
-      />
-
-      <GroupLabel top={22}>First, how you work — it decides which price lists exist</GroupLabel>
-      {/* MEASURED BUG, FIXED. These three set `border` inline — which is the
-          exact defect `app.css` documents for frame 3a's two exits: an inline
-          `border` outranks every selector, so `button.card:hover`'s border
-          change never fires and all three cards are HOVER-DEAD. They also set
-          `border-color` a second time on top of `.tinted`, which already sets
-          it. `.card--pick` and `.card--pick-accent` were written for exactly
-          this shape on 3a and carry the hover and focus states the inline
-          version had no way to express, so this is the second caller rather
-          than a second copy. */}
-      <div className="row stp__row" style={{ gap: 10, alignItems: 'stretch', flexWrap: 'wrap' }}>
-        {WORK_MODES.map((option) => {
-          const on = mode === option.id;
-          return (
-            <button
-              key={option.id}
-              className={`card ${on ? 'card--pick-accent' : 'card--pick'}`}
-              type="button"
-              aria-pressed={on}
-              style={{ flex: '1 1 180px' }}
-              onClick={() => setMode(option.id)}
-            >
-              {/* `.h5` and `.small`, the same two classes Preflight's rows use.
-                  These were 13.5/ink and 12/ink-3/1.45 declared inline — a third
-                  type scale in a flow that already has one. */}
-              <div className="card__b" style={{ padding: '13px 14px' }}>
-                <b className="h5" style={{ display: 'block' }}>
-                  {option.label}
-                </b>
-                <span className="small" style={{ display: 'block', marginTop: 4 }}>
-                  {option.note}
-                </span>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-      {pressed && mode === null ? (
-        <p className="fld__e" style={{ marginTop: 8 }}>
-          Pick one — it decides which price lists to set up.
-        </p>
-      ) : null}
-
-      {sellsOwn ? (
+    <SetupFrame
+      current="packs"
+      state={state}
+      out={skipHome ? <button type="button" className="stf__later" onClick={skipHome} disabled={pending}>Finish later</button> : null}
+      notice={
+        ask === 'empty' ? (
+          <StepAsk
+            title="Add one pack to get started"
+            body="One is enough to start, and you can add the rest any time. Or skip this and set your prices when your first client signs up."
+            primary={{ label: 'Add a pack', onClick: startPack }}
+            secondary={{ label: 'Skip this step', onClick: () => run(() => skipStep('packs')) }}
+            onClose={() => setAsk(null)}
+            pending={pending}
+          />
+        ) : ask === 'draft' ? (
+          <StepAsk
+            title="You started a pack and didn't add it"
+            body={draftValid ? `Add “${draftRead.name}” before you go on, or drop it.` : 'Give it a price to add it, or drop it.'}
+            primary={draftValid ? { label: 'Add pack', onClick: () => { setAsk(null); add(); } } : { label: 'Give it a price', onClick: startPack }}
+            secondary={{ label: 'Drop it', onClick: () => { close(); setAsk(null); } }}
+            onClose={() => setAsk(null)}
+            pending={pending}
+          />
+        ) : message ? (
+          <MessageSlot message={message} />
+        ) : null
+      }
+      foot={
         <>
-          <GroupLabel>Your own packs</GroupLabel>
-          <PackTable packs={mine} pending={pending} onRemove={(id) => run(() => removePack(id))} />
-          {adding === 'trainer' ? (
-            <PackSheet
-              owner="trainer"
-              gymName={gym}
-              pending={pending}
-              onAdd={(fields) => add(fields, 'trainer')}
-              onCancel={() => panel(null)}
-            />
-          ) : (
-            <Button
-              variant="secondary"
-              style={{ marginTop: 12 }}
-              onClick={() => panel('trainer')}
-            >
-              <IconPlus size={14} />
-              {mine.length === 0 ? 'Add a pack' : 'Add another'}
-            </Button>
-          )}
-          {pressed && needsOwnPacks ? (
-            <p className="fld__e" style={{ marginTop: 10, maxWidth: '64ch' }}>
-              Add one, or skip the step — Continue means “this is my price list”, and this one is
-              empty.
-            </p>
-          ) : null}
+          {back ? <Link className="stf__back" href={stepHref(back)}>Back</Link> : <span />}
+          <span className="stf__note">One pack is enough to start.</span>
+          <button type="button" className="stf__skip" disabled={pending} onClick={() => run(() => skipStep('packs'))}>
+            Skip this step
+          </button>
+          <button type="button" className="stf__go stf__go--ink" disabled={pending} onClick={submit}>
+            {pending ? 'Saving…' : next ? <>Continue<span className="stf__to"> <span aria-hidden="true">→</span> {STEP_LABELS[next]}</span></> : 'Continue'}
+          </button>
         </>
-      ) : null}
+      }
+    >
+      <div className="stn">
+        <div className="stn__form">
+          <p className="stn__k">Step {here + 1} of {SETUP_PARTS.length} · {SETUP_PARTS[here].title}</p>
+          <h1 className="stn__h">What do clients pay for?</h1>
+          <p className="stn__sub">{sub}</p>
 
-      {sellsGym ? (
-        <>
-          <GroupLabel>The gym you work at</GroupLabel>
-          <div style={{ maxWidth: 420 }}>
-            <GymPicker
-              id="gym"
-              label="Which gym"
-              name={gymName}
-              place={gymPlace ?? null}
-              invalid={pressed && trimmedGym.length === 0}
-              onChange={(next) => {
-                setGymName(next.name);
-                setGymPlace(next.place as PlaceHit | null);
-              }}
-            />
-            <span className="fld__h" style={{ marginTop: 6, display: 'block' }}>
-              {pressed && trimmedGym.length === 0
-                ? 'The gym needs a name before its packages can be attributed to it'
-                : 'Their share of a session is set per client, when you add them.'}
-            </span>
+          <div className="stp__from">
+            <span>From step 2, you coach</span>
+            <div className="stp__seg" role="radiogroup" aria-label="Which price lists to show">
+              {(
+                [
+                  ['independent', 'On my own'],
+                  ['gym', 'For a gym'],
+                  ['both', 'Both'],
+                ] as [View, string][]
+              ).map(([id, label]) =>
+                id !== 'independent' && !gymName ? (
+                  <Link key={id} href={stepHref('coach')} className="stp__segl">{label}</Link>
+                ) : (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={view === id}
+                    disabled={pending}
+                    onClick={() => {
+                      setView(id);
+                      if ((id === 'gym' && open === 'trainer') || (id === 'independent' && open === 'gym')) close();
+                    }}
+                  >
+                    {label}
+                  </button>
+                ),
+              )}
+            </div>
           </div>
 
-          {gym ? (
-            <>
-              <GroupLabel>What {gym} sells</GroupLabel>
-              <PackTable
-                packs={theirs}
-                pending={pending}
-                empty="Their counter’s prices, not yours. You’ll pick one of these whenever the gym collects instead of you."
-                onRemove={(id) => run(() => removePack(id))}
-              />
-              {adding === 'gym' ? (
-                <PackSheet
-                  owner="gym"
-                  gymName={gym}
-                  pending={pending}
-                  onAdd={(fields) => add(fields, 'gym')}
-                  onCancel={() => panel(null)}
-                />
+          {sellsOwn ? (
+            <section className="stp__sec" aria-labelledby="own-h">
+              <div className="stn__lrow">
+                <h2 className="stp__h" id="own-h">Your packs</h2>
+                <span className="stp__aside">You set the price and collect the money</span>
+              </div>
+              <PackList packs={mine} pending={pending} onRemove={(id) => run(() => removePack(id))} />
+
+              <p className="stn__l stp__start">{mine.length ? 'Add another, starting from one of these' : 'Start from one of these'}</p>
+              <div className="stp__shapes" role="radiogroup" aria-label="Start from a usual pack">
+                {shapes.map((s) => (
+                  <button
+                    key={s.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={open === 'trainer' && shape === s.key}
+                    className="stp__shape"
+                    data-svc={s.service}
+                    disabled={pending}
+                    onClick={() => pickShape(s)}
+                  >
+                    <b><i aria-hidden="true" />{s.title}</b>
+                    <small>{s.note}</small>
+                  </button>
+                ))}
+              </div>
+
+              {open === 'trainer' ? (
+                <PackForm owner="trainer" gymName={gymName} draft={draft} setDraft={(d) => { setDraft(d); touch(); }} pending={pending} onAdd={add} onCancel={close} />
               ) : (
-                <Button
-                  variant="secondary"
-                  style={{ marginTop: 12 }}
-                  onClick={() => panel('gym')}
-                >
-                  <IconPlus size={14} />
-                  {theirs.length === 0 ? `Add a ${gym} package` : 'Add another'}
-                </Button>
+                <button type="button" className="stp__new" disabled={pending} onClick={() => openForm('trainer')}>
+                  <IconPlus size={14} /> {mine.length ? 'Add another pack' : 'Make one from scratch'}
+                </button>
               )}
-              {pressed && needsGymPacks ? (
-                <p className="fld__e" style={{ marginTop: 10, maxWidth: '64ch' }}>
-                  Add at least one, or skip the step — adding a client who pays at the counter has
-                  nothing to pick otherwise.
-                </p>
-              ) : null}
-            </>
+            </section>
           ) : null}
-        </>
-      ) : null}
 
-      <MessageSlot message={message} />
+          {sellsGym ? (
+            <section className="stp__sec" aria-labelledby="gym-h">
+              <div className="stn__lrow">
+                <h2 className="stp__h" id="gym-h">{gymName}&rsquo;s packs</h2>
+                <span className="stp__aside">The gym collects</span>
+              </div>
+              <p className="stp__info">
+                Write down what {gymName}&rsquo;s counter charges, and what you keep of each. You sell them to your clients;
+                the gym takes the money and pays you your share.
+              </p>
+              <PackList packs={theirs} pending={pending} gym onRemove={(id) => run(() => removePack(id))} />
+              {open === 'gym' ? (
+                <PackForm owner="gym" gymName={gymName} draft={draft} setDraft={(d) => { setDraft(d); touch(); }} pending={pending} onAdd={add} onCancel={close} />
+              ) : (
+                <button type="button" className="stp__new" disabled={pending} onClick={() => openForm('gym')}>
+                  <IconPlus size={14} /> {theirs.length ? `Add another ${gymName} pack` : `Add a pack ${gymName} sells`}
+                </button>
+              )}
+            </section>
+          ) : null}
 
-      <p className="small" style={{ maxWidth: '66ch' }}>
-        Per-session is computed, never typed — it is the number a client asks about.
-        {mode === 'both' ? ' You picked Both, so there are two lists: yours, and the gym’s own packages, which their counter sets.' : null}
-        <br />
-        <br />
-        Skipping the whole step is fine — plenty of trainers quote a number per client. But{' '}
-        <b>Continue wants at least one price on every list you said exists</b>, because adding a
-        client later asks who collects and then needs the matching prices. Skip is the honest way
-        past; an empty list is not.
-      </p>
+        </div>
 
-      <StepFoot
-        step="packs"
-        pending={pending}
-        onContinue={submit}
-        onSkip={() => run(() => skipStep('packs'))}
-        onSkipHome={skipHomeAction(state, run)}
-      />
-    </>
+        <Preview
+          state={state}
+          mine={sellsOwn ? mine : []}
+          theirs={sellsGym ? theirs : []}
+          gymName={sellsGym ? gymName : null}
+          draft={open ? { owner: open, basis: draft.basis, service: draft.service, ...readDraft(draft) } : null}
+        />
+      </div>
+    </SetupFrame>
   );
 }
 
-/**
- * A price list, as a table.
- *
- * The phone reads one pack at a time; a desk compares rows — and comparing is
- * the whole reason per-session is on screen. Retiring is by status, never a
- * delete: a pack a package points at can never be removed, and rightly, because
- * retiring a price must not rewrite what was sold.
- */
-function PackTable({
-  packs,
+function PackList({ packs, pending, gym, onRemove }: { packs: Pack[]; pending: boolean; gym?: boolean; onRemove: (id: string) => void }) {
+  if (packs.length === 0) return null;
+  return (
+    <ul className="stp__list">
+      {packs.map((p) => {
+        const per = perSession(p);
+        const keep = gym && p.trainerSharePercent ? Math.round((p.amount * p.trainerSharePercent) / 100) : null;
+        return (
+          <li key={p.id} data-svc={p.service ?? 'floor'}>
+            <span className="stp__lname">
+              <b><i aria-hidden="true" />{p.name}</b>
+              <small>{packTerms(p)}</small>
+            </span>
+            <span className="stp__lprice">
+              <b>{rupees(p.amount)}</b>
+              <small>{keep != null ? `You keep ${rupees(keep)} · ${p.trainerSharePercent}%` : per != null ? `${rupees(per)} a session` : 'For the period'}</small>
+            </span>
+            <button type="button" className="stp__rm" disabled={pending} onClick={() => onRemove(p.id)} aria-label={`Remove ${p.name}`}>
+              Remove
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function PackForm({
+  owner,
+  gymName,
+  draft,
+  setDraft,
   pending,
-  empty = 'Nothing yet. Most trainers start with one or two.',
-  onRemove,
+  onAdd,
+  onCancel,
 }: {
-  packs: Pack[];
+  owner: 'trainer' | 'gym';
+  gymName: string | null;
+  draft: Draft;
+  setDraft: (d: Draft) => void;
   pending: boolean;
-  empty?: string;
-  onRemove: (id: string) => void;
+  onAdd: () => void;
+  onCancel: () => void;
 }) {
-  if (packs.length === 0) {
-    return (
-      <p className="small" style={{ maxWidth: '60ch' }}>
-        {empty}
-      </p>
-    );
-  }
+  const r = readDraft(draft);
+  const gym = owner === 'gym';
+  const per = r.type === 'monthly' ? null : perSession({ type: r.type, sessions: r.count, amount: r.amount });
+  const shareOk = !gym || (r.share > 0 && r.share <= 100);
+  const valid = r.amount > 0 && (draft.basis === 'period' || r.count > 0) && shareOk;
+  const keep = gym && r.amount > 0 && shareOk ? Math.round((r.amount * r.share) / 100) : null;
+  const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
 
   return (
-    // §11 sets `white-space:nowrap` on every cell, so four columns is about
-    // 460px at its narrowest — wider than a phone and not compressible, because
-    // per-session BESIDE price is the whole reason this is a table rather than a
-    // list. So the wrapper scrolls and the table keeps its scale, which is the
-    // same call `.dr` makes one step earlier for the same reason.
-    <div className="tblwrap" style={{ maxWidth: 560 }}>
-    <table className="tbl" style={{ width: '100%' }}>
-      <thead>
-        <tr>
-          <th>Pack</th>
-          <th style={{ textAlign: 'right' }}>Price</th>
-          <th style={{ textAlign: 'right' }}>Per session</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {packs.map((pack) => (
-          <tr key={pack.id}>
-            <td className="strong">{pack.name}</td>
-            <td className="num">{rupees(pack.amount)}</td>
-            <td className="num" style={{ color: 'var(--tx-accent-text)' }}>
-              {/* A monthly fee has no session count to divide by, and an
-                  invented one would be the guess this column exists to
-                  replace. An em dash says "not applicable" rather than zero. */}
-              {perSession(pack) != null ? rupees(perSession(pack)!) : '—'}
-            </td>
-            <td style={{ textAlign: 'right' }}>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={pending}
-                onClick={() => onRemove(pack.id)}
-              >
-                Remove
-              </Button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <section className="stp__card" aria-labelledby="pk-h">
+      <div className="stp__chead">
+        <h3 id="pk-h">{gym ? `New ${gymName ?? 'gym'} pack` : 'New pack'}</h3>
+        <button type="button" className="stp__x" aria-label="Close the new pack" onClick={onCancel}>×</button>
+      </div>
+
+      <div className="stp__cbody">
+        <p className="stn__l" id={`svc-l-${owner}`}>Where it happens</p>
+        <div className="stp__svcs" role="radiogroup" aria-labelledby={`svc-l-${owner}`}>
+          {SERVICES.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={draft.service === s.id}
+              className="stp__svc"
+              data-svc={s.id}
+              disabled={pending}
+              onClick={() => set({ service: s.id, basis: s.id === 'programming' ? 'period' : draft.basis })}
+            >
+              <b><i aria-hidden="true" />{s.label}</b>
+              <small>{s.note}</small>
+            </button>
+          ))}
+        </div>
+
+        <p className="stn__l stp__gap" id={`basis-l-${owner}`}>What they get</p>
+        <div className="stp__basis" role="radiogroup" aria-labelledby={`basis-l-${owner}`}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={draft.basis === 'sessions'}
+            disabled={pending || draft.service === 'programming'}
+            onClick={() => set({ basis: 'sessions' })}
+          >
+            A set number of sessions
+          </button>
+          <button type="button" role="radio" aria-checked={draft.basis === 'period'} disabled={pending} onClick={() => set({ basis: 'period' })}>
+            Unlimited for a time
+          </button>
+        </div>
+
+        <div className="stp__grid">
+          {draft.basis === 'sessions' ? (
+            <div className="fld">
+              <label className="fld__l" htmlFor={`pk-n-${owner}`}>Sessions</label>
+              <input id={`pk-n-${owner}`} className="ctl ctl--num" inputMode="numeric" value={draft.sessions} disabled={pending}
+                onChange={(e) => set({ sessions: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+            </div>
+          ) : (
+            <div className="fld">
+              <label className="fld__l" htmlFor={`pk-p-${owner}`}>How long</label>
+              <select id={`pk-p-${owner}`} className="ctl" value={draft.period} disabled={pending} onChange={(e) => set({ period: Number(e.target.value) })}>
+                {PERIOD_CHOICES.map((c) => <option key={c.days} value={c.days}>{c.label}</option>)}
+              </select>
+            </div>
+          )}
+          <div className="fld">
+            <label className="fld__l" htmlFor={`pk-a-${owner}`}>{gym ? `What ${gymName ?? 'the gym'} charges` : 'Price'}</label>
+            <div className="affix">
+              <span className="affix__p">₹</span>
+              <input id={`pk-a-${owner}`} className="ctl ctl--num" inputMode="numeric" value={draft.amount} placeholder="9000" disabled={pending}
+                onChange={(e) => set({ amount: e.target.value.replace(/\D/g, '').slice(0, 7) })} />
+            </div>
+          </div>
+          {draft.basis === 'sessions' ? (
+            <div className="fld stp__wide">
+              <label className="fld__l" htmlFor={`pk-v-${owner}`}>Use within (days) <span className="stn__opt">optional</span></label>
+              <input id={`pk-v-${owner}`} className="ctl ctl--num" inputMode="numeric" value={draft.validity} placeholder="No expiry" disabled={pending}
+                onChange={(e) => set({ validity: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
+            </div>
+          ) : null}
+          {gym ? (
+            <div className="fld stp__wide">
+              <label className="fld__l" htmlFor="pk-s">You keep, of that price</label>
+              <div className="affix">
+                <span className="affix__p">%</span>
+                <input id="pk-s" className="ctl ctl--num" inputMode="numeric" value={draft.share} placeholder="60" disabled={pending}
+                  onChange={(e) => set({ share: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+              </div>
+              <span className="fld__h">
+                {keep != null ? `You get ${rupees(keep)} · ${gymName ?? 'the gym'} keeps ${rupees(r.amount - keep)}` : 'Your share of each pack the gym sells.'}
+              </span>
+            </div>
+          ) : null}
+          <div className="fld stp__wide">
+            <label className="fld__l" htmlFor={`pk-name-${owner}`}>Name <span className="stn__opt">optional</span></label>
+            <input id={`pk-name-${owner}`} className="ctl" value={draft.name} placeholder={r.name} maxLength={60} disabled={pending}
+              onChange={(e) => set({ name: e.target.value })} />
+            <span className="fld__h">Leave it blank to use &ldquo;{r.name}&rdquo;.</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="stp__see">
+        <p>How clients see it</p>
+        <div className="stp__seecard" data-svc={draft.service}>
+          <b>{r.name}</b>
+          <small>{terms(draft.basis, r.count, r.validityDays)}</small>
+          <strong>{r.amount > 0 ? rupees(r.amount) : 'Your price'}</strong>
+          {per != null && per > 0 ? <small>{rupees(per)} a session</small> : null}
+        </div>
+      </div>
+
+      <div className="stp__cfoot">
+        <span>Changing a price later never changes a pack somebody already bought.</span>
+        <button type="button" className="stp__cancel" onClick={onCancel} disabled={pending}>Cancel</button>
+        <button type="button" className="stp__add" disabled={!valid || pending} onClick={onAdd}>
+          {pending ? 'Adding…' : 'Add pack'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+type DraftView = ReturnType<typeof readDraft> & { owner: 'trainer' | 'gym'; basis: Basis; service: PackService };
+
+/** The prompt above the footer: what Continue needs, and the two ways forward. */
+function StepAsk({
+  title,
+  body,
+  primary,
+  secondary,
+  onClose,
+  pending,
+}: {
+  title: string;
+  body: string;
+  primary: { label: string; onClick: () => void };
+  secondary: { label: string; onClick: () => void };
+  onClose: () => void;
+  pending: boolean;
+}) {
+  return (
+    <div className="sask" role="alertdialog" aria-labelledby="sask-t" aria-describedby="sask-b">
+      <span className="sask__ic" aria-hidden="true"><IconPlus size={16} /></span>
+      <span className="sask__tx">
+        <b id="sask-t">{title}</b>
+        <small id="sask-b">{body}</small>
+      </span>
+      <span className="sask__act">
+        <button type="button" className="sask__sec" disabled={pending} onClick={secondary.onClick}>{secondary.label}</button>
+        <button type="button" className="sask__go" disabled={pending} onClick={primary.onClick} autoFocus>{primary.label}</button>
+      </span>
+      <button type="button" className="sask__x" aria-label="Close" onClick={onClose}>×</button>
     </div>
+  );
+}
+
+function Preview({
+  state,
+  mine,
+  theirs,
+  gymName,
+  draft,
+}: {
+  state: SetupState;
+  mine: Pack[];
+  theirs: Pack[];
+  gymName: string | null;
+  draft: DraftView | null;
+}) {
+  const initials = initialsOf(state.name);
+  const ownDraft = draft && draft.owner === 'trainer' && draft.amount > 0 ? draft : null;
+  const gymDraft = draft && draft.owner === 'gym' && draft.amount > 0 ? draft : null;
+  const gymCount = theirs.length + (gymDraft ? 1 : 0);
+  const any = mine.length + theirs.length > 0 || ownDraft != null || gymDraft != null;
+  const sets = [
+    { on: mine.length > 0 || ownDraft != null, t: 'A receipt on the client’s portal for each payment' },
+    { on: any, t: 'Sessions left, on every client' },
+    { on: any, t: 'A renewal reminder on Today when 2 sessions are left' },
+    ...(gymName ? [{ on: gymCount > 0, t: 'Your gym share statement, each month' }] : []),
+  ];
+
+  return (
+    <aside className="stn__side" aria-label="Your packs, as clients see them">
+      <p className="stn__live"><i aria-hidden="true" />Your page, live</p>
+      <div className="stc__card">
+        <div className="stc__me">
+          <span className="av stc__av" style={{ background: avatarToken(state.name) }}>{initials || '?'}</span>
+          <span>
+            <b>{state.name || 'Your name'}</b>
+            {state.headline ? <small>{state.headline}</small> : null}
+          </span>
+        </div>
+        <div className="stc__where2">
+          <p>Train with me</p>
+          {mine.length > 0 || ownDraft ? (
+            <ul className="stp__plist">
+              {mine.map((p) => (
+                <PreviewPack key={p.id} name={p.name} terms={packTerms(p)} amount={p.amount} per={perSession(p)} />
+              ))}
+              {ownDraft ? (
+                <PreviewPack
+                  name={ownDraft.name}
+                  terms={terms(ownDraft.basis, ownDraft.count, ownDraft.validityDays)}
+                  amount={ownDraft.amount}
+                  per={ownDraft.type === 'monthly' ? null : perSession({ type: ownDraft.type, sessions: ownDraft.count, amount: ownDraft.amount })}
+                  draft
+                />
+              ) : null}
+            </ul>
+          ) : (
+            <small className="stc__none">Price a pack to see it here</small>
+          )}
+          {gymName ? (
+            <div className="stp__atgym">
+              <span className="stc__ric"><IconDumbbell size={14} /></span>
+              <span>
+                <b>At {gymName}</b>
+                <small>{gymCount > 0 ? `${gymCount} gym pack${gymCount === 1 ? '' : 's'}, paid at the counter` : 'Paid at the gym’s counter'}</small>
+              </span>
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <div className="stc__sets">
+        <p>This sets up for you</p>
+        <ul>
+          {sets.map((x) => (
+            <li key={x.t} data-on={x.on || undefined}>
+              <span aria-hidden="true">{x.on ? <IconCheck size={10} /> : null}</span>
+              {x.t}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </aside>
+  );
+}
+
+function PreviewPack({ name, terms: t, amount, per, draft }: { name: string; terms: string; amount: number; per: number | null; draft?: boolean }) {
+  return (
+    <li data-draft={draft || undefined}>
+      <span>
+        <b>{name}</b>
+        <small>{t}</small>
+        {draft ? <em>Not added yet</em> : null}
+      </span>
+      <span>
+        <b>{rupees(amount)}</b>
+        {per != null && per > 0 ? <small>{rupees(per)} a session</small> : null}
+      </span>
+    </li>
   );
 }

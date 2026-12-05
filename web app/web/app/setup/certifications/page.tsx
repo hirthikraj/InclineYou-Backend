@@ -1,15 +1,14 @@
-import { CertificationsForm } from '@/components/setup/CertificationsForm';
-import { SetupShell } from '@/components/setup/SetupShell';
+import { KnownForForm } from '@/components/setup/KnownForForm';
+import { getIdentity } from '@/lib/profile/api';
 import { requireSetup } from '@/lib/setup/guard';
 
-export const metadata = { title: 'Certifications · InclineYou' };
+export const metadata = { title: 'Known for · InclineYou' };
 
-/** Step 4 of 8. Optional, and the one step that says outright what we don't check. */
+/**
+ * Step 6 · known for (redesigned 5 Dec 2026). Experience, specialities, certifications and languages are one page now;
+ * each of the four routes draws it, so a link to any of them (the intro, the Done screen, a skipped step) lands here.
+ */
 export default async function Page() {
-  const state = await requireSetup();
-  return (
-    <SetupShell current="certifications" state={state}>
-      <CertificationsForm state={state} />
-    </SetupShell>
-  );
+  const [state, identity] = await Promise.all([requireSetup(), getIdentity()]);
+  return <KnownForForm state={state} identity={identity} />;
 }

@@ -1,15 +1,14 @@
-import { LanguagesForm } from '@/components/setup/LanguagesForm';
-import { SetupShell } from '@/components/setup/SetupShell';
+import { KnownForForm } from '@/components/setup/KnownForForm';
+import { getIdentity } from '@/lib/profile/api';
 import { requireSetup } from '@/lib/setup/guard';
 
-export const metadata = { title: 'Languages · InclineYou' };
+export const metadata = { title: 'Known for · InclineYou' };
 
-/** Step 5 of 8 — the one field no competitor asks for. Skippable, like all but step 1. */
+/**
+ * Step 6 · known for (redesigned 5 Dec 2026). Experience, specialities, certifications and languages are one page now;
+ * each of the four routes draws it, so a link to any of them (the intro, the Done screen, a skipped step) lands here.
+ */
 export default async function Page() {
-  const state = await requireSetup();
-  return (
-    <SetupShell current="languages" state={state}>
-      <LanguagesForm state={state} />
-    </SetupShell>
-  );
+  const [state, identity] = await Promise.all([requireSetup(), getIdentity()]);
+  return <KnownForForm state={state} identity={identity} />;
 }

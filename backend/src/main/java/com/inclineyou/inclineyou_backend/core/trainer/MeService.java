@@ -53,6 +53,6 @@ public class MeService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Workspace not found");
         }
         return new MeResponse(row.id(), row.name(), row.phone(), row.setupCompletedAt(), row.gymName(),
-                row.workspace(), row.gymPlace());
+                row.workspace(), row.gymPlace(), row.sessionMinutes());
     }
 }

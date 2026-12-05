@@ -4,14 +4,19 @@ import { useRef, useState } from 'react';
 
 import { MessageSlot } from '@/components/auth/MessageSlot';
 import { finishFromName, saveName } from '@/lib/setup/actions';
-import { GENDERS, initialsOf, labelFor, type Gender } from '@/lib/setup/options';
+import { SETUP_PARTS } from '@/lib/setup/parts';
+import { GENDERS, initialsOf, type Gender } from '@/lib/setup/options';
 import { avatarToken } from '@/lib/today/time';
 import type { SetupState } from '@/lib/setup/steps';
-import { Chip, ChipRow } from './Chips';
-import { GroupLabel, StepHead } from './SetupShell';
-import { StepFoot } from './StepFoot';
+import { SetupFrame } from './SetupFrame';
 import { useStepAction } from './useStepAction';
-import { Card } from '@/web-components/ui/Card';
+
+/** Lines to start the headline from, tapped in whole; nothing in them is anybody's real detail. */
+const HEADLINE_STARTS = [
+  'Strength & fat-loss coach',
+  'Personal trainer · gym, home and online',
+  'Helping beginners get strong',
+];
 
 /** Long enough for a full South Indian name, short enough to fit an invite line. */
 const MAX_NAME = 60;
@@ -22,14 +27,6 @@ const MAX_NAME = 60;
  * 39 of it.
  */
 const MAX_HEADLINE = 80;
-
-/**
- * When the counter appears. A character count sitting under an empty field is
- * a word limit presented as a warning, and it teaches a trainer to write to the
- * number instead of to the reader. It shows up once the ceiling is close enough
- * to be real information.
- */
-const COUNTER_FROM = 60;
 
 /**
  * Frame 5a · `/setup/name` — the only answer that cannot be skipped.
@@ -67,6 +64,11 @@ const COUNTER_FROM = 60;
  * phone the dock is at the bottom of the screen and the message it just produced
  * is above the fold behind it.
  */
+/* REDESIGNED 5 Dec 2026 from the reference: the step in `SetupFrame` (six parts across the top, Back and the primary
+   across the bottom), the fields on the left and "your page, live" on the right — the card a client sees, and the
+   name as an invite shows it. The rules above are unchanged: name and gender both required, Continue never dead,
+   focus taken to what is missing. The reference's photo card is left out (there is no image store), and its gender
+   row says "optional", which this step is not. */
 export function NameForm({ state }: { state: SetupState }) {
   const { run, pending, message, setMessage } = useStepAction();
   const [name, setName] = useState(state.name);
@@ -127,228 +129,187 @@ export function NameForm({ state }: { state: SetupState }) {
     run(() => finishFromName(trimmed, headline, gender));
   }
 
+  const cta = empty ? 'Add your name to continue' : missingGender ? 'Pick one to continue' : 'Continue';
+  const part = SETUP_PARTS[0];
+
   return (
-    <>
-      <StepHead
-        title="What should clients call you?"
-        sub="This is the name on every invite and receipt you send."
-      />
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <div className={`fld${showError ? ' fld--err' : ''}`} style={{ marginTop: 24, maxWidth: 420 }}>
-          <label className="fld__l" htmlFor="nm">
-            Your name
-          </label>
-          <input
-            className="ctl"
-            id="nm"
-            ref={input}
-            style={{ height: 44, fontSize: 16 }}
-            value={name}
-            maxLength={MAX_NAME}
-            autoFocus
-            autoComplete="name"
-            autoCapitalize="words"
-            autoCorrect="off"
-            placeholder="Ravi Kannan"
+    <SetupFrame
+      current="name"
+      state={state}
+      out={
+        /* Always drawn; pressed with an answer missing it does what Continue does — says which, and goes there. */
+        <button type="button" className="stf__later" onClick={skipHome} disabled={pending}>
+          Finish later
+        </button>
+      }
+      foot={
+        <>
+          <button type="button" className="stf__back" disabled>
+            Back
+          </button>
+          <span className="stf__note">Only your name and how clients see you are required.</span>
+          <button
+            type="submit"
+            form="name-form"
+            className="stf__go"
+            data-ready={complete || undefined}
             disabled={pending}
-            aria-invalid={showError ? true : undefined}
-            aria-describedby="nm-h"
-            onBlur={() => setTouched(true)}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (touched && e.target.value.trim().length > 0) setTouched(false);
-              if (message) setMessage(null);
-            }}
-          />
-          {/* The error replaces the hint, in the hint's place, right under the box it is about (22 Nov 2026) — it was
-              drawn at the foot of the form, ~450px below the field. */}
-          <span className="fld__h" id="nm-h" aria-live="polite">
-            {showError ? (
-              <span className="fld__e">
-                <b>Your name is the one thing we can’t skip.</b> A client receiving an invite has to see who it is from.
-              </span>
-            ) : (
-              'Use the name your clients already know you by.'
-            )}
-          </span>
-        </div>
+          >
+            {pending ? 'Saving…' : cta}
+          </button>
+        </>
+      }
+    >
+      <div className="stn">
+        <form
+          id="name-form"
+          className="stn__form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <p className="stn__k">Step 1 of {SETUP_PARTS.length} · {part.title}</p>
+          <h1 className="stn__h">What should clients call you?</h1>
+          <p className="stn__sub">This name goes on every invite, reminder and receipt you send.</p>
 
-        {/*
-          THE SECOND MANDATORY ANSWER, AND THE ONLY OTHER ONE IN THE FLOW.
+          <div className={`fld${showError ? ' fld--err' : ''} stn__fld`}>
+            <label className="fld__l" htmlFor="nm">Your name</label>
+            <input
+              className="ctl stn__in"
+              id="nm"
+              ref={input}
+              value={name}
+              maxLength={MAX_NAME}
+              autoFocus
+              autoComplete="name"
+              autoCapitalize="words"
+              autoCorrect="off"
+              placeholder="e.g. Ravi Kannan"
+              disabled={pending}
+              aria-invalid={showError ? true : undefined}
+              aria-describedby="nm-h"
+              onBlur={() => setTouched(true)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (touched && e.target.value.trim().length > 0) setTouched(false);
+                if (message) setMessage(null);
+              }}
+            />
+            <span className="fld__h" id="nm-h" aria-live="polite">
+              {showError ? (
+                <span className="fld__e">
+                  <b>Your name is the one thing we can’t skip.</b> A client receiving an invite has to see who it is from.
+                </span>
+              ) : (
+                'The name your clients already know you by.'
+              )}
+            </span>
+          </div>
 
-          A chip row rather than a `Select`, matching the four other pick-one
-          answers in this flow — and a select would be worse here than
-          elsewhere: four options behind a closed control makes *Prefer not to
-          say* something a trainer has to open a menu to discover, which is the
-          opposite of what an opt-out is for.
-
-          `radiogroup` and not a list of toggle buttons. `Chip` emits
-          `aria-pressed`, which is right for the many-select rows (specialities,
-          languages) and wrong here — pressed/not-pressed on four independent
-          buttons says nothing about the four being ONE answer, so a reader gets
-          no "1 of 4" and arrowing does not move between them. The role goes on
-          the container, where it costs nothing and says the true thing.
-        */}
-        <GroupLabel top={22}>How clients see you</GroupLabel>
-        <p className="small" style={{ maxWidth: '62ch', marginTop: -2 }}>
-          Clients filter on this — a great many are looking for a woman trainer specifically, and
-          no other app lets them ask.
-        </p>
-        <div role="radiogroup" aria-label="Gender" aria-describedby="gd-msg" aria-invalid={genderErr || undefined} ref={chips}>
-          <ChipRow top={10}>
-            {GENDERS.map((option) => (
-              <Chip
-                key={option.id}
-                label={option.label}
-                pressed={gender === option.id}
-                disabled={pending}
-                onClick={() => {
-                  setGender(option.id as Gender);
-                  setGenderErr(false);
-                  if (message) setMessage(null);
-                }}
-              />
-            ))}
-          </ChipRow>
-        </div>
-        <div id="gd-msg" aria-live="polite">
-          {genderErr && (
-            <p className="fld__e stp__err">
-              <b>Pick one.</b> “Prefer not to say” is a real answer — it is stored as one, so we stop asking and nobody
-              has to guess.
+          <div className="stn__grp">
+            <p className="stn__l" id="gd-l">You are</p>
+            <p className="stn__hint">
+              Many clients, women especially, look for a trainer of a certain gender. Clients filter on it;
+              &ldquo;Prefer not to say&rdquo; is a real answer and is stored as one.
             </p>
-          )}
-        </div>
+            <div
+              className="stn__seg"
+              role="radiogroup"
+              aria-labelledby="gd-l"
+              aria-describedby="gd-msg"
+              aria-invalid={genderErr || undefined}
+              ref={chips}
+            >
+              {GENDERS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={gender === option.id}
+                  disabled={pending}
+                  onClick={() => {
+                    setGender(option.id as Gender);
+                    setGenderErr(false);
+                    if (message) setMessage(null);
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <div id="gd-msg" aria-live="polite">
+              {genderErr && (
+                <p className="fld__e stp__err">
+                  <b>Pick one.</b> “Prefer not to say” is a real answer — it is stored as one, so we stop asking.
+                </p>
+              )}
+            </div>
+          </div>
 
-        {/* The optional half of the step. No `Skip` beside it and none needed —
-            leaving a field empty IS skipping it, and the step's own Continue
-            already carries the name. */}
-        <div className="fld" style={{ marginTop: 18, maxWidth: 420 }}>
-          <label className="fld__l" htmlFor="hl">
-            One line about you{' '}
-            {/* Same inline marker `PackSheet` uses for a field-level optional.
-                Not `.wiz__opt` — that one is the rail's, and it is sized and
-                positioned for a step row. */}
-            <span style={{ fontWeight: 400, color: 'var(--tx-ink-3)' }}>optional</span>
-          </label>
-          <input
-            className="ctl"
-            id="hl"
-            style={{ height: 44, fontSize: 16 }}
-            value={headline}
-            maxLength={MAX_HEADLINE}
-            autoComplete="off"
-            /* A headline is a sentence fragment, not a name: sentence case is
-               what a trainer would type and `words` would fight them on every
-               word after the first. */
-            autoCapitalize="sentences"
-            placeholder="Strength & fat-loss coach · Indiranagar"
-            disabled={pending}
-            aria-describedby="hl-h"
-            onChange={(e) => {
-              setHeadline(e.target.value);
-              if (message) setMessage(null);
-            }}
-          />
-          <span className="fld__h" id="hl-h">
-            What you coach, and where. It sits under your name wherever a client sees you.
-            {headline.length >= COUNTER_FROM ? (
-              <>
-                {' '}
-                <b className="tnum">{MAX_HEADLINE - headline.length}</b> left.
-              </>
-            ) : null}
-          </span>
-        </div>
+          <div className="fld stn__fld">
+            <label className="fld__l stn__lrow" htmlFor="hl">
+              <span>One line about you <span className="stn__opt">optional</span></span>
+              <span className="stn__count tnum" aria-hidden="true">{headline.length}/{MAX_HEADLINE}</span>
+            </label>
+            <input
+              className="ctl stn__in"
+              id="hl"
+              value={headline}
+              maxLength={MAX_HEADLINE}
+              autoComplete="off"
+              autoCapitalize="sentences"
+              placeholder="What you coach, and where"
+              disabled={pending}
+              aria-describedby="hl-h"
+              onChange={(e) => {
+                setHeadline(e.target.value);
+                if (message) setMessage(null);
+              }}
+            />
+            <div className="stn__starts" id="hl-h">
+              <span>Tap one to start:</span>
+              {HEADLINE_STARTS.map((line) => (
+                <button key={line} type="button" disabled={pending} onClick={() => setHeadline(line)}>
+                  {line}
+                </button>
+              ))}
+            </div>
+          </div>
 
-        {/* `.card`, not six inline declarations that add up to one. The radius,
-            the ground, the hairline and the shadow are §04's card — and using it
-            makes this the same object as the packs panel, the skip note and the
-            completion meter, which are the only other boxes in the flow. */}
-        {initials ? (
-          <Card style={{ marginTop: 22, maxWidth: 420 }}>
-            <Card.Body style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
-              <span className="av av--lg" style={{ background: avatarToken(name) }}>
-                {initials}
-              </span>
-              {/* `minWidth:0` so a long headline ellipses instead of pushing the
-                  avatar out of the card — a flex item's min-width is `auto`,
-                  which is the same trap `DayRibbon`'s scroller hit in the other
-                  axis. */}
-              <span style={{ minWidth: 0 }}>
-                <b style={{ display: 'block' }}>{name.trim()}</b>
-                {headline.trim() ? (
-                  <span
-                    className="small"
-                    style={{
-                      display: 'block',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {headline.trim()}
-                  </span>
-                ) : (
-                  <span className="small" style={{ display: 'block' }}>
-                    This is how a client sees you on an invite.
-                  </span>
-                )}
-                {/* The gender is on the card only once it has been answered,
-                    and `undisclosed` is deliberately NOT drawn: printing
-                    "Prefer not to say" on a trainer's own client-facing card
-                    publishes the decline as if it were the disclosure. It is
-                    stored, the filter honours it, and the card stays quiet. */}
-                {gender && gender !== 'undisclosed' ? (
-                  <span className="small ink3" style={{ display: 'block', marginTop: 2 }}>
-                    {labelFor(gender, GENDERS)}
-                  </span>
-                ) : null}
-              </span>
-            </Card.Body>
-          </Card>
-        ) : null}
+          <MessageSlot message={message} />
+        </form>
 
-        {/* The promise the card used to carry in its body, kept out of it now
-            that the body is a preview. It is worth a line on its own: a trainer
-            who reads their initials as the permanent answer has been told
-            something false, and photos are a pass of their own — the backend has
-            no image store yet. */}
-        {initials ? (
-          <p className="small" style={{ marginTop: 8, maxWidth: 420 }}>
-            Your initials stand in until profile photos arrive.
-          </p>
-        ) : null}
+        <Preview name={trimmed} headline={headline.trim()} initials={initials} />
+      </div>
+    </SetupFrame>
+  );
+}
 
-        {/* What is left for the shared slot is the SERVER's answer — a failed save — which belongs to the whole step,
-            not to one field. Field errors are drawn under their fields above. */}
-        <MessageSlot message={message} />
-
-        <p className="small" style={{ maxWidth: '62ch' }}>
-          This is the only step we keep. All seven after it can be skipped, and{' '}
-          <b>Finish later</b> takes you straight into the app once these two are answered — the rest
-          moves to your profile, where you can finish it whenever you like.
+/** "Your page, live": the card a client sees, and the name as an invite carries it, drawn from the fields as typed. */
+function Preview({ name, headline, initials }: { name: string; headline: string; initials: string }) {
+  return (
+    <aside className="stn__side" aria-label="Your page, as it fills in">
+      <p className="stn__live"><i aria-hidden="true" />Your page, live</p>
+      <div className="stn__card">
+        <div className="stn__band" />
+        <span className={initials ? "av stn__av" : "stn__av"} style={initials ? { background: avatarToken(name) } : undefined}>
+          {initials || '?'}
+        </span>
+        <b className={name ? undefined : 'stn__ph'}>{name || 'Your name'}</b>
+        <span className={headline ? 'stn__line' : 'stn__line stn__ph'}>{headline || 'One line about you'}</span>
+        <span className="stn__bones" aria-hidden="true"><i /><i /></span>
+        <span className="stn__bones stn__bones--lines" aria-hidden="true"><i /><i /></span>
+        <span className="stn__ask" aria-hidden="true">Ask to join</span>
+      </div>
+      <div className="stn__chat">
+        <p className="stn__bubble">
+          A message from <b>{name || 'your name'}</b> with your personal link to join on InclineYou.
         </p>
-
-        <StepFoot
-          step="name"
-          pending={pending}
-          onContinue={submit}
-          /* No `onSkip`: this is the step that cannot be passed on, and a Skip
-             here would be the one control the whole flow is built to refuse.
-             `onSkipHome` appears the moment BOTH answers are on the screen —
-             which is what "once name is filled" means on the screen that is
-             filling it. Before that it would be a button whose only possible
-             outcome is the error message already sitting above it. */
-          onSkipHome={complete ? skipHome : undefined}
-        />
-      </form>
-    </>
+        <small>How your name reaches a client: on the invite you send from your own WhatsApp</small>
+      </div>
+      {/* Photos are a pass of their own — the backend has no image store — so the card says what stands in. */}
+      <p className="stn__fine">Your initials stand in for a photo.</p>
+    </aside>
   );
 }

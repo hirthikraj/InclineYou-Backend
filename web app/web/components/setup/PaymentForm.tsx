@@ -1,341 +1,376 @@
 'use client';
 
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 
 import { MessageSlot } from '@/components/auth/MessageSlot';
-import { IconRupee, IconWarn } from '@/components/auth/Icons';
-import { finishWithUpi, skipStep } from '@/lib/setup/actions';
-import { UPI_HANDLES } from '@/lib/setup/options';
+import { IconCheck, IconRupee } from '@/components/auth/Icons';
+import { RENEWAL_SESSIONS } from '@/lib/business/overview';
+import { savePayment, skipStep } from '@/lib/setup/actions';
+import { rupees, type Pack } from '@/lib/setup/money';
+import { SETUP_PARTS, partOf } from '@/lib/setup/parts';
+import { STEP_LABELS, stepAfter, stepBefore, stepHref, type SetupState } from '@/lib/setup/steps';
 import { isUpiFormat, selfTestLink, upiSuggestions } from '@/lib/setup/upi';
-import type { SetupState } from '@/lib/setup/steps';
-import { AddChip, Chip, ChipRow } from './Chips';
-import { StepHead } from './SetupShell';
-import { StepFoot, skipHomeAction } from './StepFoot';
-import { useStepAction } from './useStepAction';
-import { Button } from '@/web-components/ui/Button';
-import { Checkbox } from '@/web-components/ui/Checkbox';
-import { Card } from '@/web-components/ui/Card';
 import { QrCode } from '@/web-components/ui/QrCode';
+import { Switch } from '@/web-components/ui/Switch';
+import { Tag } from '@/web-components/ui/Tag';
+import { SetupFrame } from './SetupFrame';
+import { skipHomeAction } from './StepFoot';
+import { useStepAction } from './useStepAction';
 
 /**
- * Frame 5e · `/setup/payment` — step 8, where it stops being a form.
+ * Step 5 · GETTING PAID (5 Dec 2026, from the reference): where clients' money goes, and what a client sees of it.
  *
- * We check that a UPI ID **looks like** a UPI ID. We are not calling a payment
- * provider, so we cannot confirm the account exists or that it belongs to this
- * trainer, and **one wrong letter passes this check and sends the money to a
- * stranger**. That is a real risk to somebody's income, and the honest response
- * to it is a read-back and a ₹1 self-transfer, not a green tick.
+ * Two things are stored, the same two Business → Payment setup stores (`PUT /v1/business/payments`): the UPI ID and
+ * *Let clients pay part of a pack*. Everything else the reference draws as a switch is drawn as what is TRUE, the owner's
+ * call for Payment setup (3 Dec 2026): cash and bank transfer are always there to record, and money owed shows on Today
+ * from its due date — the trainer sends each reminder from their own WhatsApp.
  *
- * **The day a provider is wired in, the read-back is replaced by a name lookup**
- * — not softened into the word "verified", which is exactly what this screen
- * would become by accident.
+ * THE ₹1 (22 Nov 2026, kept): we check that an ID has the shape of one, never that it is the trainer's, and one wrong
+ * letter sends a client's money to a stranger. So an ID is saved only with the trainer's tick that their own ₹1
+ * arrived. The reference's *You can continue now and test the ₹1 later* holds — Continue is live without the tick — but
+ * it then saves no ID (the one on file, if any, stays), which is what makes *Clients only see this ID after your ₹1
+ * test* true: there is no "untested" flag to keep, the ID simply is not on file yet. Until it is, clients settle in cash.
  *
- * **Five chips and a way out, instead of a text field and a hope.** §16's
- * decision, and the one thing this half does that the phone cannot: the common
- * shape in India is `<phone>@<psp>`, and the phone number is the one string this
- * product has just proved correct by sending a code to it — so the typo surface
- * for the majority case is a handle, not eleven characters.
- *
- * **Finish is live even when there is nothing to finish with**, for the reason
- * `NameForm` records: a greyed-out primary explains nothing, and this screen has
- * two distinct ways of being incomplete that want two different sentences —
- * nothing picked at all, which points at the chips, and something typed that is
- * not a UPI ID, which points at the field and moves focus into it. Skip stays
- * beside it the whole time, so nobody is trapped either way.
+ * Left out of the reference, on purpose:
+ *   · the *On my own / For a gym / Both* switch — it changed nothing here; where you coach is step 2's, and the gym line
+ *     at the bottom follows it;
+ *   · *When money is owed · 3 of 3 on · Change* — there are no reminder rules to change; the row says what happens;
+ *   · *We'll tell you when it's ready* under autopay — nothing would tell them.
  */
-export function PaymentForm({ state }: { state: SetupState }) {
+
+/** Which app each handle usually comes from — the second line on a chip, so a trainer finds theirs by the app they use. */
+const HANDLE_APP: Record<string, string> = {
+  '@okhdfcbank': 'GPay · HDFC',
+  '@ybl': 'PhonePe',
+  '@paytm': 'Paytm',
+  '@oksbi': 'GPay · SBI',
+  '@upi': 'BHIM',
+};
+
+function appOf(id: string): string {
+  const at = id.indexOf('@');
+  return at < 0 ? '' : HANDLE_APP[id.slice(at)] ?? '';
+}
+
+function prettyPhone(phone: string): string {
+  const d = phone.replace(/\D/g, '').slice(-10);
+  return d.length === 10 ? `+91 ${d.slice(0, 5)} ${d.slice(5)}` : phone;
+}
+
+export function PaymentForm({ state, packs, partPayments: storedPart, savedUpi }: {
+  state: SetupState;
+  packs: Pack[];
+  partPayments: boolean;
+  savedUpi: string;
+}) {
   const { run, pending, message, setMessage } = useStepAction();
   const suggestions = upiSuggestions(state.phone);
+  const saved = savedUpi.trim();
 
-  const [upi, setUpi] = useState(state.upiId);
-  /** Open when the trainer wants a local part that is not their own number. */
-  const [typing, setTyping] = useState(state.upiId !== '' && !suggestions.includes(state.upiId));
+  const [upi, setUpi] = useState(saved);
+  const [typing, setTyping] = useState(saved !== '' && !suggestions.includes(saved));
   const [touched, setTouched] = useState(false);
-  /**
-   * The trainer's word that the ₹1 arrived in their own account. Required to
-   * continue with an ID (22 Nov 2026): the shape check cannot tell a stranger's
-   * ID from theirs, and the ₹1 can. Reset whenever the ID changes — a tick given
-   * for one ID is not a tick for the next.
-   *
-   * Starts ticked for an ID already on the account: the trainer put it there
-   * themselves, and asking again on a return visit is friction with no new
-   * information. Picking that same ID back after changing it ticks it again.
-   */
-  const savedUpi = state.upiId.trim();
-  const [confirmed, setConfirmed] = useState(savedUpi !== '' && isUpiFormat(savedUpi));
+  /** The trainer's word that their own ₹1 arrived. An ID already on file was theirs to put there. Reset on any change. */
+  const [tested, setTested] = useState(saved !== '' && isUpiFormat(saved));
+  const [partPayments, setPartPayments] = useState(storedPart);
   const input = useRef<HTMLInputElement>(null);
+
+  const here = partOf('payment');
+  const next = stepAfter('payment');
+  const back = stepBefore('payment');
+  const skipHome = skipHomeAction(state, run);
 
   const trimmed = upi.trim();
   const valid = isUpiFormat(trimmed);
   const showError = touched && trimmed.length > 0 && !valid;
+  /** The ID a client would see after Continue: a tested one, else the one already on file. */
+  const live = valid && tested ? trimmed : saved && isUpiFormat(saved) ? saved : '';
+  const gymName = state.gymName?.trim() || null;
+  const gymPacks = packs.filter((p) => p.owner === 'gym');
+  const shares = Array.from(new Set(gymPacks.map((p) => p.trainerSharePercent).filter((s): s is number => s != null && s > 0)));
 
-  function submit() {
-    if (valid && confirmed) {
-      run(() => finishWithUpi(trimmed));
-      return;
-    }
-    // An ID that looks right but nobody has proved: Continue is disabled until the tick (22 Nov 2026), so this is
-    // unreachable from the button — kept so a keyboard submit can never save an unproved ID either.
-    if (valid) return;
-    setTouched(true);
-    if (trimmed.length === 0 && !typing && suggestions.length > 0) {
-      // Nothing chosen. The field is not even on screen, so there is nothing to
-      // focus and the sentence has to point at the chips instead.
-      setMessage({
-        // Amber: payment has a Skip. See CertificationsForm for the rule.
-        tone: 'warn',
-        icon: 'warn',
-        lead: 'Pick one of the five, or type your own.',
-        rest: 'Or press Skip this step — we ask again the first time you collect from a client.',
-      });
-      return;
-    }
-    // Something typed that is not a UPI ID, or no chips to offer. Open the field
-    // if it is closed and put the cursor in it — on a phone the dock is at the
-    // bottom of the screen and the message it just produced is above the fold.
-    setTyping(true);
-    requestAnimationFrame(() => input.current?.focus());
+  function clear() {
+    if (message) setMessage(null);
   }
 
   function pick(value: string) {
     setUpi(value);
     setTyping(false);
     setTouched(false);
-    setConfirmed(savedUpi !== '' && value === savedUpi);
-    if (message) setMessage(null);
+    setTested(saved !== '' && value === saved);
+    clear();
   }
 
+  function submit() {
+    if (trimmed && !valid) {
+      setTouched(true);
+      setTyping(true);
+      requestAnimationFrame(() => input.current?.focus());
+      return;
+    }
+    run(() => savePayment({ upiId: valid && tested ? trimmed : null, partPayments }));
+  }
+
+  const note = valid && !tested
+    ? 'You can continue now and test the ₹1 later.'
+    : live
+      ? 'Clients can pay you by UPI.'
+      : 'You can add your UPI ID later in Business.';
+
   return (
-    <>
-      <StepHead
-        title={valid ? 'Read this back to yourself' : 'How should clients pay you?'}
-        sub={
-          valid
-            ? 'This is where your clients’ money will go. Check every character.'
-            : 'Your UPI ID. Money goes straight to you — InclineYou never holds it.'
-        }
-      />
-
-      {suggestions.length > 0 ? (
-        <div style={{ marginTop: 16, maxWidth: 560 }}>
-          <p className="micro">Built from your number, which we just verified</p>
-          {/* `ChipRow` and `Chip`, not `.wk` and a hand-styled button.
-              §16's frame draws the picked chip with `background:accent-soft;
-              border-color:accent-line; color:accent-text` set INLINE — which is
-              what a generator emits, and it made step 8 the only step in this
-              flow where a chosen chip is a soft tint rather than the solid lime
-              `.chip[aria-pressed="true"]` gives it on steps 2 through 6. One
-              flow, one pressed state; and on the screen whose entire job is
-              *read this back to yourself*, the unambiguous fill is also the
-              better of the two. `.wk` went with it — it is the week-key row
-              from the schedule sheet, and a chip row here should be the same
-              chip row as everywhere else, gap included. */}
-          <ChipRow top={8}>
-            {suggestions.map((value) => (
-              <Chip
-                key={value}
-                label={value}
-                mono
-                pressed={value === trimmed}
-                onClick={() => pick(value)}
-              />
-            ))}
-            <AddChip
-              label="Type a different one"
-              icon={false}
-              pressed={typing}
-              onClick={() => {
-                setTyping(true);
-                setUpi('');
-              }}
-            />
-          </ChipRow>
-        </div>
-      ) : null}
-
-      {/* Open when the trainer asked for it, and always when we have no number
-          to build the chips from. A picker with nothing in front of the handle
-          is worse than a plain field. */}
-      {typing || suggestions.length === 0 ? (
-        <div
-          className={`fld${showError ? ' fld--err' : ''}`}
-          style={{ marginTop: 18, maxWidth: 420 }}
-        >
-          <label className="fld__l" htmlFor="upi">
-            UPI ID
-          </label>
-          <input
-            className="ctl mono"
-            id="upi"
-            ref={input}
-            style={{ height: 44, fontSize: 16 }}
-            value={upi}
-            autoFocus={typing}
-            autoCapitalize="none"
-            autoCorrect="off"
-            autoComplete="off"
-            spellCheck={false}
-            inputMode="email"
-            placeholder="name@okhdfcbank"
-            aria-invalid={showError ? true : undefined}
-            aria-describedby="upi-msg"
-            onBlur={() => setTouched(true)}
-            onChange={(e) => {
-              setUpi(e.target.value.trim());
-              setConfirmed(savedUpi !== '' && e.target.value.trim() === savedUpi);
-              if (touched && isUpiFormat(e.target.value)) setTouched(false);
-              if (message) setMessage(null);
-            }}
-          />
-          <span className="fld__h">Open GPay, PhonePe or Paytm → your profile → UPI ID</span>
-        </div>
-      ) : null}
-
-      <div id="upi-msg">
-        {showError ? (
-          /* Not "invalid format", which sends somebody back to the same typo.
-             The message names the character and the handles a trainer in India
-             is likeliest to hold. */
-          <div className="msg msg--err" aria-live="polite">
-            <IconWarn size={15} />
-            <span>
-              <b>A UPI ID has an @ in it.</b> Yours probably ends {UPI_HANDLES[0]} or{' '}
-              {UPI_HANDLES[1]} — it looks like <b>yourname@handle</b>, and the handle depends on the
-              app you use.
-            </span>
-          </div>
-        ) : (
-          <MessageSlot message={message} />
-        )}
-      </div>
-
-      {valid ? (
+    <SetupFrame
+      current="payment"
+      state={state}
+      out={skipHome ? <button type="button" className="stf__later" onClick={skipHome} disabled={pending}>Finish later</button> : null}
+      notice={message ? <MessageSlot message={message} /> : null}
+      foot={
         <>
-          <Card
-            tone="acc"
-            style={{ maxWidth: 520 }}
-          >
-            <p className="micro" style={{ color: 'var(--tx-accent-text)' }}>
-              YOUR UPI ID
-            </p>
-            {/* 21px so every character is checkable, and it WRAPS rather than
-                truncating — an ellipsised UPI ID defeats the entire purpose
-                of this screen. */}
-            <p
-              className="mono"
-              style={{
-                fontSize: 21,
-                fontWeight: 600,
-                color: 'var(--tx-ink)',
-                marginTop: 9,
-                letterSpacing: '.01em',
-                overflowWrap: 'anywhere',
-              }}
-            >
-              {trimmed}
-            </p>
-          </Card>
+          {back ? <Link className="stf__back" href={stepHref(back)}>Back</Link> : <span />}
+          <span className="stf__note">{note}</span>
+          <button type="button" className="stf__skip" disabled={pending} onClick={() => run(() => skipStep('payment'))}>
+            Skip this step
+          </button>
+          <button type="button" className="stf__go stf__go--ink" disabled={pending} onClick={submit}>
+            {pending ? 'Saving…' : next ? <>Continue<span className="stf__to"> <span aria-hidden="true">→</span> {STEP_LABELS[next]}</span></> : 'Continue'}
+          </button>
+        </>
+      }
+    >
+      <div className="stn">
+        <div className="stn__form">
+          <p className="stn__k">Step {here + 1} of {SETUP_PARTS.length} · {SETUP_PARTS[here].title}</p>
+          <h1 className="stn__h">Where should clients&rsquo; money go?</h1>
+          <p className="stn__sub">Clients pay you straight into your bank. The money never passes through InclineYou.</p>
 
-          {/* ── ONE WARNING, ITS ANSWER, ONE QUIET LINE (22 Nov 2026) ──────────────────────────────────────────
-              It was two amber notes and a trust box — three alerts in a row about one ID, the second one wider than
-              the column (it had no measure) and amber for what is a tip. Now: the warning, the button that answers
-              it directly under it, and one neutral line that is the reassurance before the press and the fallback
-              after it. All three share the ID card's width (`.stp__upichk`). */}
-          <div className="stp__upichk">
-            <div className="msg msg--warn">
-              <IconWarn size={15} />
+          <section className="sgp__sec" aria-labelledby="gp-upi">
+            <h2 className="stp__h" id="gp-upi">Your UPI ID</h2>
+            {suggestions.length ? (
+              <p className="stn__hint">
+                Made from {prettyPhone(state.phone)}, the number you just verified. GPay, PhonePe and Paytm all work, with no fees.
+              </p>
+            ) : null}
+
+            {suggestions.length ? (
+              <div className="sgp__ids" role="radiogroup" aria-labelledby="gp-upi">
+                {suggestions.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={!typing && trimmed === id}
+                    className="sgp__id"
+                    disabled={pending}
+                    onClick={() => pick(id)}
+                  >
+                    {/* Breaks only at the @, never inside the handle: a split handle is the misreading this step exists to stop. */}
+                    <b>{id.slice(0, id.indexOf('@'))}<wbr />{id.slice(id.indexOf('@'))}</b>
+                    <small>{appOf(id)}</small>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={typing}
+                  className="sgp__id sgp__id--own"
+                  disabled={pending}
+                  onClick={() => {
+                    setTyping(true);
+                    if (suggestions.includes(trimmed)) setUpi('');
+                    setTested(false);
+                    clear();
+                    requestAnimationFrame(() => input.current?.focus());
+                  }}
+                >
+                  <b>Type a different one</b>
+                </button>
+              </div>
+            ) : null}
+
+            {typing || !suggestions.length ? (
+              <div className={`fld sgp__fld${showError ? ' fld--err' : ''}`}>
+                <label className="fld__l" htmlFor="gp-upi-in">UPI ID</label>
+                <input
+                  id="gp-upi-in"
+                  ref={input}
+                  className="ctl mono"
+                  value={upi}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  autoComplete="off"
+                  spellCheck={false}
+                  inputMode="email"
+                  placeholder="name@okhdfcbank"
+                  aria-invalid={showError || undefined}
+                  aria-describedby="gp-upi-h"
+                  disabled={pending}
+                  onBlur={() => setTouched(true)}
+                  onChange={(e) => {
+                    const v = e.target.value.trim();
+                    setUpi(v);
+                    setTested(saved !== '' && v === saved);
+                    if (touched && isUpiFormat(v)) setTouched(false);
+                    clear();
+                  }}
+                />
+                <span className="fld__h" id="gp-upi-h">
+                  {showError
+                    ? 'A UPI ID has an @ in it, like yourname@okhdfcbank. The part after the @ depends on your app.'
+                    : 'Open GPay, PhonePe or Paytm → your profile → UPI ID.'}
+                </span>
+              </div>
+            ) : null}
+
+            {valid ? (
+              <>
+                <div className="sgp__read">
+                  <div className="stn__lrow">
+                    <span className="sgp__cap">Clients will pay</span>
+                    {tested ? <Tag tone="ok">Tested by you</Tag> : <Tag tone="warn">Not tested yet</Tag>}
+                  </div>
+                  <p className="sgp__vpa">{trimmed}</p>
+                  <small>Check it against the one your UPI app shows under your profile.</small>
+                </div>
+
+                <div className="sgp__test" data-done={tested || undefined}>
+                  <div className="sgp__testtx">
+                    <p>
+                      <b>We checked the shape, not the account.</b> One wrong letter sends money to a stranger, so pay
+                      yourself ₹1 to be sure. Clients only see this ID after your ₹1 test; until then they pay you by cash.
+                    </p>
+                    <label className="sgp__tick">
+                      <input
+                        type="checkbox"
+                        checked={tested}
+                        disabled={pending}
+                        onChange={(e) => { setTested(e.target.checked); clear(); }}
+                      />
+                      <span><b>The ₹1 arrived in my account.</b> This UPI ID is mine.</span>
+                    </label>
+                  </div>
+                  <a className="sgp__qr" href={selfTestLink(trimmed, state.name)} aria-label={`Pay ₹1 to ${trimmed} with a UPI app`}>
+                    <span className="sgp__qrdesk">
+                      <QrCode key={trimmed} value={selfTestLink(trimmed, state.name)} label={`UPI payment code for ₹1 to ${trimmed}`} size={96} />
+                      <small>Scan to pay ₹1</small>
+                    </span>
+                    <span className="sgp__qrtouch"><IconRupee size={14} /> Pay ₹1 with a UPI app</span>
+                  </a>
+                </div>
+              </>
+            ) : null}
+          </section>
+
+          <section className="sgp__sec" aria-labelledby="gp-other">
+            <h2 className="stp__h" id="gp-other">Other ways to pay you</h2>
+            <div className="sgp__rows">
+              <div className="sgp__row">
+                <span>
+                  <b>Cash</b>
+                  <small>Handed to you at a session. Record it in Payments the same day.</small>
+                </span>
+                <span className="sgp__always">Always on</span>
+              </div>
+              <div className="sgp__row">
+                <span>
+                  <b>Bank transfer</b>
+                  <small>For bigger packs, by NEFT or IMPS. Recorded the same way.</small>
+                </span>
+                <span className="sgp__always">Always on</span>
+              </div>
+              <div className="sgp__row">
+                <span>
+                  <b>Let clients pay part of a pack</b>
+                  <small>A client can tell you they&rsquo;ve paid some of what&rsquo;s left, and you confirm it.</small>
+                </span>
+                <Switch checked={partPayments} disabled={pending} onChange={(v) => { setPartPayments(v); clear(); }} label="Let clients pay part of a pack" />
+              </div>
+            </div>
+          </section>
+
+          <div className="sgp__rows sgp__owed">
+            <div className="sgp__row">
               <span>
-                <b>We checked the shape, not the account.</b> One wrong letter passes this check and sends your money
-                to a stranger — send yourself ₹1 to be sure it is yours.
+                <b>When money is owed</b>
+                <small>
+                  It shows on Today from the due date, and a renewal when {RENEWAL_SESSIONS} sessions are left. You send
+                  each reminder yourself, on WhatsApp.
+                </small>
               </span>
             </div>
-
-            {/* ── THE ₹1, ON SIGHT (22 Nov 2026) ─────────────────────────────────────────────────────────────────
-                No button any more: the QR is the proof, drawn as soon as the ID has the right shape. It carries the
-                same `upi://pay` link (₹1, this ID, this name), so a laptop hands it to the phone's camera — and on
-                a phone, where you cannot scan your own screen, the code itself is the link and a tap opens the UPI
-                app. Keyed by the ID so picking another chip draws a fresh code. */}
-            {/* 22 Nov 2026: drawn at 200px — the anchor around it was an inline flex item that collapsed, so a 152px
-                code rendered at ~72 — and the words beside it are three numbered steps instead of a paragraph. */}
-            {/* ── THE DEVICE DECIDES, NOT THE WIDTH (22 Nov 2026) ──────────────────────────────────────────────────
-                A phone cannot scan its own screen, so on touch the 200px code was the largest thing on the page and the
-                useful action — open the UPI app — hid behind "tap the code". Touch gets a full-width button carrying the
-                same `upi://pay` link; a fine pointer that can hover (a desk) keeps the code for the phone's camera. The
-                portal's pay card (`.phpay__phone` / `.phpay__desk`) draws the same line for the same reason. Both are
-                in the markup and CSS picks one, so nothing flashes on hydration. */}
-            <Button
-              href={selfTestLink(trimmed, state.name)}
-              variant="secondary"
-              size="lg"
-              className="stp__upipay"
-            >
-              <IconRupee size={15} />
-              Pay ₹1 with a UPI app
-            </Button>
-            <div className="stp__upiqr">
-              <a href={selfTestLink(trimmed, state.name)} aria-label={`Pay ₹1 to ${trimmed} with a UPI app`} className="stp__upicode">
-                <QrCode key={trimmed} value={selfTestLink(trimmed, state.name)} label={`UPI payment code for ₹1 to ${trimmed}`} size={200} />
-              </a>
-              <ol className="stp__upisteps">
-                <li>
-                  <span className="stp__upidesk">
-                    <b>Scan with GPay, PhonePe or Paytm.</b> ₹1 to <span className="mono">{trimmed}</span> is filled in.
-                  </span>
-                  <span className="stp__upitouch">
-                    <b>Tap Pay ₹1 above.</b> Your UPI app opens with ₹1 to <span className="mono">{trimmed}</span> filled in.
-                  </span>
-                </li>
-                <li>
-                  <b>Check the name your app shows.</b> If it is not yours, this is the wrong ID — pick another above.
-                </li>
-                <li>
-                  <b>Tick below once the ₹1 arrives.</b>
-                </li>
-              </ol>
-            </div>
-
-            <Checkbox
-              align="start"
-              checked={confirmed}
-              onChange={(e) => {
-                setConfirmed(e.target.checked);
-                if (message) setMessage(null);
-              }}
-              label={
-                <>
-                  <b className="ink">The ₹1 arrived in my account.</b> This UPI ID is mine.
-                </>
-              }
-            />
-            {/* Why Continue is disabled, said where the answer is. Skip is the way on without the ₹1. */}
-            {!confirmed && (
-              <p className="small ink3 stp__upinote">
-                Continue unlocks when you tick this. Can’t do it now? <b>Skip this step</b> saves nothing — we ask again
-                the first time you collect from a client.
-              </p>
-            )}
           </div>
-        </>
-      ) : (
-        <div className="trust" style={{ marginTop: 18, maxWidth: '66ch' }}>
-          <IconRupee size={15} />
-          <span>
-            <b>Skipping is fine.</b> We’ll ask again the first time you try to collect from a client —
-            which is when it actually matters, and when the amount is on the screen beside it.
-          </span>
-        </div>
-      )}
 
-      <StepFoot
-        step="payment"
-        pending={pending}
-        onContinue={submit}
-        /* A valid ID needs the tick before it can be saved (22 Nov 2026). With nothing picked Continue stays live and
-           says which way to go — the rule `NameForm` records for a primary that would otherwise explain nothing. */
-        continueDisabled={valid && !confirmed}
-        onSkip={() => run(() => skipStep('payment'))}
-        onSkipHome={skipHomeAction(state, run)}
-      />
-    </>
+          <p className="sgp__soon">
+            <Tag tone="info">Coming soon</Tag> <b>Autopay with Razorpay</b>, for renewals that pay themselves.
+          </p>
+
+          {gymName ? (
+            <p className="sgp__gym">
+              For gym clients, {gymName} collects
+              {shares.length === 1 ? <> and pays you {shares[0]}%</> : gymPacks.length ? <> and pays you your share of each pack</> : null}.
+              Your statement for each month is in Business › Gym.
+            </p>
+          ) : null}
+        </div>
+
+        <Preview state={state} packs={packs} upi={live} pendingUpi={valid && !tested ? trimmed : ''} partPayments={partPayments} gymName={gymName} shares={shares} />
+      </div>
+    </SetupFrame>
+  );
+}
+
+/** What a client reads on their portal's Money screen, in its words (`components/portal/money/MoneyView.tsx`). */
+function Preview({ state, packs, upi, pendingUpi, partPayments, gymName, shares }: {
+  state: SetupState;
+  packs: Pack[];
+  upi: string;
+  pendingUpi: string;
+  partPayments: boolean;
+  gymName: string | null;
+  shares: number[];
+}) {
+  const own = packs.find((p) => p.owner === 'trainer');
+  const first = state.name.trim().split(/\s+/)[0] || 'your trainer';
+  const sets = [
+    { on: !!upi, t: upi ? `UPI ID: ${upi}` : 'UPI ID: not saved yet' },
+    { on: true, t: 'Cash and bank transfer, recorded by you' },
+    { on: partPayments, t: partPayments ? 'Part payments on' : 'Part payments off' },
+    ...(gymName ? [{ on: shares.length > 0, t: shares.length === 1 ? `Gym share at ${shares[0]}%, with a monthly statement` : 'Gym share, with a monthly statement' }] : []),
+  ];
+
+  return (
+    <aside className="stn__side" aria-label="What a client sees">
+      <p className="stn__live"><i aria-hidden="true" />What clients see</p>
+      <div className="stc__card">
+        <p className="sgp__pcap">A client&rsquo;s portal · Money</p>
+        <div className="stc__where2">
+          <div className="sgp__owe">
+            <small>You owe</small>
+            <b>{own ? rupees(own.amount) : 'Your price'}</b>
+            <span>{own ? `What’s left on your ${own.name} pack` : 'What’s left on your pack'}</span>
+          </div>
+          {upi ? (
+            <span className="sgp__pbtn sgp__pbtn--ink"><IconRupee size={13} /> Pay with UPI</span>
+          ) : (
+            <span className="sgp__pnone">
+              {pendingUpi ? 'Pay with UPI appears here after your ₹1 test.' : 'Pay with UPI appears here once your UPI ID is saved.'}
+            </span>
+          )}
+          <span className="sgp__pbtn">I&rsquo;ve paid</span>
+          {partPayments ? <small className="sgp__pmeta">They can say they paid part of it.</small> : null}
+          <small className="sgp__pcash">Paying cash? Settle it with {first} directly.</small>
+        </div>
+      </div>
+      <div className="stc__sets">
+        <p>Fills in Business › Payment setup</p>
+        <ul>
+          {sets.map((s) => (
+            <li key={s.t} data-on={s.on || undefined}>
+              <span aria-hidden="true">{s.on ? <IconCheck size={10} /> : null}</span>
+              {s.t}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </aside>
   );
 }

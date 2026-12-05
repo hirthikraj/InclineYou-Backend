@@ -31,6 +31,17 @@ import type { Gender, WorkMode } from './options';
 export const SETUP_STEPS = [
   'name',
   /*
+   * HOW YOU COACH (5 Dec 2026, from the reference): whose clients they are and where you train them, asked right after
+   * the name because it decides which price lists the next step draws. The work mode was asked at the top of the packs
+   * step until now; it moved here, and the packs step reads the gym this one saved.
+   */
+  'coach',
+  /*
+   * WHEN YOU WORK, THIRD (5 Dec 2026, from the reference): the week right after how you coach, before the money — a
+   * new client's days and times are picked from it, and the price list reads better once the week is on the page.
+   */
+  'hours',
+  /*
    * THE MONEY FIRST, THE PROFILE LAST (reordered 6 Nov 2026).
    *
    * A trainer's first real use of the product is *add a client and record what
@@ -44,8 +55,6 @@ export const SETUP_STEPS = [
    */
   'packs',
   'payment',
-  // When you work — the diary's week, and the slots a new client is offered.
-  'hours',
   'experience',
   'specialities',
   'certifications',
@@ -61,6 +70,7 @@ export function isSetupStep(value: string): value is SetupStep {
 /** What the rail calls each step. Shorter than the screen headlines. */
 export const STEP_LABELS: Record<SetupStep, string> = {
   name: 'Your name',   // and, optionally, the line under it
+  coach: 'How you coach',
   experience: 'Experience',
   specialities: 'Specialities',
   certifications: 'Certifications',
@@ -80,6 +90,7 @@ export const STEP_LABELS: Record<SetupStep, string> = {
  */
 export const STEP_HINTS: Record<SetupStep, string> = {
   name: "the only step we can't skip",
+  coach: 'two taps',
   experience: 'one tap',
   specialities: 'up to 5',
   certifications: 'skippable',
@@ -179,6 +190,12 @@ export interface SetupState {
   gymName: string | null;
   /** How many working-hour windows exist across the week. Count only. */
   hoursCount: number;
+  /** V34 — where the trainer coaches: `gym_floor` · `home_visit` · `online` · `hybrid`. */
+  trainingModes: string[];
+  /** V34 — the localities a home-visit trainer covers. Free text. */
+  serviceAreas: string[];
+  /** V65: a session's usual length in minutes, 60 until the trainer says otherwise. */
+  sessionMinutes: number;
   /** How many active packs are on the price list, both lists counted. */
   packCount: number;
   /** Steps the trainer explicitly passed on. Distinct from "not reached yet". */
@@ -197,6 +214,8 @@ export function isAnswered(step: SetupStep, state: SetupState): boolean {
          back — leaving the one step the flow refuses to skip half-answered and
          nothing on the screen saying so. */
       return state.name.trim().length > 0 && state.gender !== null;
+    case 'coach':
+      return state.trainingModes.length > 0;
     case 'experience':
       return state.experience !== null;
     case 'specialities':

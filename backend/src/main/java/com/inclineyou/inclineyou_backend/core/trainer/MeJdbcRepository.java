@@ -34,7 +34,7 @@ public class MeJdbcRepository {
     public Optional<MeRow> find(UUID trainerId, UUID tenantId) {
         return jdbc.query("""
                 SELECT t.id::text AS id, t.name, u.phone, t.setup_completed_at,
-                       b.gym_name,
+                       b.gym_name, COALESCE(b.session_minutes, 60) AS session_minutes,
                        g.id::text AS g_id, g.place_id AS g_place_id, g.name AS g_name,
                        g.address AS g_address, g.city AS g_city, g.map_link AS g_map_link,
                        w.id::text AS w_id, w.name AS w_name, w.currency AS w_currency,
@@ -58,10 +58,11 @@ public class MeJdbcRepository {
                             rs.getString("w_currency"), rs.getString("w_country"), rs.getString("w_timezone")),
                     gymPlaceId == null ? null : new GymPlaceView(gymPlaceId, rs.getString("g_place_id"),
                             rs.getString("g_name"), rs.getString("g_address"), rs.getString("g_city"),
-                            rs.getString("g_map_link")));
+                            rs.getString("g_map_link")),
+                    rs.getInt("session_minutes"));
         }).stream().findFirst();
     }
 
     public record MeRow(String id, String name, String phone, Long setupCompletedAt, String gymName,
-                        Workspace workspace, GymPlaceView gymPlace) {}
+                        Workspace workspace, GymPlaceView gymPlace, int sessionMinutes) {}
 }

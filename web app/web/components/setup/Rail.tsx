@@ -228,6 +228,9 @@ function answerFor(step: SetupStep, state: SetupState): string {
          this is the trainer's own record of what they said, not the card a
          client reads — `NameForm`'s preview is the one that stays quiet. */
       return state.gender ? `${state.name} · ${labelFor(state.gender, GENDERS)}` : state.name;
+    case 'coach':
+      return [state.gymName, state.trainingModes.includes('home_visit') ? 'home visits' : null, state.trainingModes.includes('online') ? 'online' : null]
+        .filter(Boolean).join(' · ');
     case 'experience':
       return state.experience ? labelFor(state.experience, EXPERIENCE_BANDS) : '';
     case 'specialities':

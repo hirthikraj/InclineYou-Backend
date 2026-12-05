@@ -57,7 +57,7 @@ public class ClientScheduleService {
                 throw ApiException.validation("slots: a start is a whole minute (HH:mm), no seconds");
             }
         }
-        requireNoOverlap(req);
+        requireNoOverlap(req, repo.usualMinutes(trainerId));
 
         var client = lockClient(trainerId, clientId);
         if (client.archived()) throw archived();
@@ -133,10 +133,11 @@ public class ClientScheduleService {
     /**
      * One person cannot be in two sessions (18 Nov 2026): two slots of one day that overlap (Monday 07:00 for an hour and
      * 07:30) booked the client into both, every week, and the top-up kept doing it. A slot's length is its own, else the
-     * week's, else 60 — the same fallback the booking uses. Back to back is fine.
+     * week's, else the trainer's usual length (V65; 60 unless they said otherwise) — the same fallback the booking uses.
+     * Back to back is fine.
      */
-    private static void requireNoOverlap(PutScheduleRequest req) {
-        int fallback = req.sessionDurationMinutes() != null ? req.sessionDurationMinutes() : 60;
+    private static void requireNoOverlap(PutScheduleRequest req, int usual) {
+        int fallback = req.sessionDurationMinutes() != null ? req.sessionDurationMinutes() : usual;
         var byDay = new java.util.TreeMap<Integer, List<PutScheduleRequest.Slot>>();
         for (var s : req.slots()) byDay.computeIfAbsent(s.weekday(), d -> new ArrayList<>()).add(s);
         for (var day : byDay.entrySet()) {

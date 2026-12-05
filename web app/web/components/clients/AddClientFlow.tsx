@@ -17,7 +17,7 @@ import { adultCutoff, checkBirthDate } from '@/lib/clients/adult';
 import { DateField } from '@/web-components/ui/DateField';
 import { bookSession } from '@/lib/schedule/actions';
 import { Glyph } from '@/components/shell/Icons';
-import { avatarToken, initials, rupees, isoWeekday, startOfDay, dayStamp, DAY_MS, formatMinute } from '@/lib/today/time';
+import { avatarToken, initials, rupees, isoWeekday, startOfDay, dayStamp, DAY_MS, formatMinute, WEEKDAYS_LONG } from '@/lib/today/time';
 import { packSubtitle, type Pack } from '@/lib/setup/money';
 import { Button } from '@/web-components/ui/Button';
 import { Card } from '@/web-components/ui/Card';
@@ -27,8 +27,11 @@ import { KeyValueRow } from '@/web-components/ui/KeyValue';
 import { ListRow, ListRowNumber } from '@/web-components/ui/ListRow';
 import { EmptyState } from '@/web-components/ui/EmptyState';
 import {
-  DaysPerWeekField, Sec, SlotGroups, WEEKDAYS, WeekFields, halfHours, hhmm,
+  DAY_PARTS, DaysPerWeekField, Sec, WEEKDAYS, WeekFields, halfHours, hhmm, partOf,
 } from './WeekFields';
+import { SlotPicker as DayTimePicker } from '@/web-components/ui/SlotPicker';
+
+const DAY_PART_LABEL = Object.fromEntries(DAY_PARTS.map(p => [p.key, p.label])) as Record<string, string>;
 import { InviteButton } from './InviteButton';
 import { GENDERS, asGender, type Gender } from '@/lib/clients/gender';
 import { addDaysIso, LEAD_SOURCES, shortDay, todayIso, type LeadSource } from '@/lib/clients/lead';
@@ -504,6 +507,20 @@ function InviteNow({ clientId, name, phone }: { clientId: string; name: string; 
  * `shell` is the only thing that differs, and it differs in four places: the
  * dialog wrapper, Escape, what the ✕ means, and whether the title is an `<h1>`.
  */
+/* The route's foot buttons (the setup frame's `.stf__go` and `.stf__skip`). Components rather than helpers called
+   during render, so the handlers they carry are only ever touched on a press. */
+function FrameGo({ busy, onClick, children }: { busy: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" className="stf__go" data-ready={busy ? undefined : ''} disabled={busy} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+function FrameSkip({ busy, onClick, children }: { busy: boolean; onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" className="stf__skip" disabled={busy} onClick={onClick}>{children}</button>;
+}
+
 export function AddClientFlow({
   data,
   shell,
@@ -862,6 +879,15 @@ export function AddClientFlow({
      recomputed every render, which would slide "today" out of the list the
      instant the clock ticked past midnight mid-session. */
   const [demoDates] = useState(() => nextDates(14, Date.now()));
+  /* The booking panel's strip (5 Dec 2026): seven of the fourteen at a time, and the one whose hours are shown. */
+  /* Read once with the dates: a slot already behind the clock today is not offered. */
+  const [demoOpenedAt] = useState(() => Date.now());
+  /* It opens on the first day with a free half-hour, not on today: late in the evening today has nothing left, and
+     a picker that opens on "nothing open" reads as a diary with no room. */
+  const [demoDayAt, setDemoDayAt] = useState(() => demoDates.find(d =>
+    demoSlotsForDate(d, data.workingHours).some(sl => sl.at > demoOpenedAt && !demoSlotTaken(sl.at, DEMO_DURATION_MINUTES, data.sessions)),
+  ) ?? demoDates[0]);
+  const [demoStrip, setDemoStrip] = useState(() => (demoDates.indexOf(demoDayAt) >= 7 ? 7 : 0));
 
   /* ── what the band says ────────────────────────────────────────────────
      The head's whole argument is that a trainer filling four steps wants to
@@ -1227,11 +1253,9 @@ export function AddClientFlow({
      box. The band / body / foot classes keep their `adrawer__*` names because
      that is where they were written and measured — renaming fifteen verified
      rules to buy a prefix is churn on a surface that is already right. */
-  const Title = shell === 'page' ? 'h1' : 'span';
 
-  const flow = (
-    <>
-        {/* ═══ THE ASCENT — identity, ridge and rungs on one dark plate ═══ */}
+  /* The drawer's dark plate. The route draws its own frame (`pageFrame` below) and never renders this. */
+  const ascent = (
         <header className="ascent">
 
           {/* line one · the client assembling */}
@@ -1246,12 +1270,8 @@ export function AddClientFlow({
             </span>
 
             <span className="ascent__id">
-              {/* An `<h1>` on the route and a `<span>` in the dialog. A page
-                  owes the document a heading — this shell's own pass records a
-                  screen whose heading list "came back empty" — and a dialog
-                  does not, because `aria-label` on `role="dialog"` names it.
-                  The band IS the header on both, so there is no second copy. */}
-              <Title className="ascent__name">{trimmed || 'Add a client'}</Title>
+              {/* A span: `aria-label` on `role="dialog"` names the drawer. The route's `<h1>` is in `pageFrame`. */}
+              <span className="ascent__name">{trimmed || 'Add a client'}</span>
               <span className="ascent__sub" data-tone={band.tone} aria-live="polite">
                 <span key={band.key}>{band.text}</span>
               </span>
@@ -1358,19 +1378,17 @@ export function AddClientFlow({
             })}
           </div>
         </header>
+  );
 
-        {/* Error banner */}
-        {error && (
-          <div style={{ padding: '12px 20px 0' }}>
-            <div className="why why--warn" role="alert" style={{ padding: '8px 12px' }}>
-              <p style={{ margin: 0 }}>{error}</p>
-            </div>
-          </div>
-        )}
+  const errorBanner = error ? (
+    <div className="why why--warn" role="alert" style={{ padding: '8px 12px' }}>
+      <p style={{ margin: 0 }}>{error}</p>
+    </div>
+  ) : null;
 
-        {/* ── Body ── */}
-        <div className="adrawer__body">
-          <div className="adstage" key={step} data-dir={dir}>
+  /* The steps themselves — one copy, drawn inside either shell's stage. */
+  const stepBody = (
+          <>
 
             {/* STEP 1 — WHO */}
             {step === 1 && (
@@ -1677,60 +1695,58 @@ export function AddClientFlow({
                   </p>
                 </div>
 
-                {demoDates.map((dateAt, i) => {
-                  const allSlots = demoSlotsForDate(dateAt, data.workingHours);
-                  if (allSlots.length === 0) {
-                    return (
-                      <div key={dateAt} style={{ ['--i' as string]: i + 1 }}>
-                        <Sec k={dayStamp(dateAt)} n="no working hours set for this day" />
-                      </div>
-                    );
-                  }
-                  /* Today's own hours may already be behind you — a 6am slot
-                     offered at 3pm is not a demo anybody can walk into. Every
-                     later date in the list is still wholly in the future, so
-                     this can only empty out the first row. */
-                  const slots = allSlots.filter(s => s.at > Date.now());
-                  if (slots.length === 0) {
-                    return (
-                      <div key={dateAt} style={{ ['--i' as string]: i + 1 }}>
-                        <Sec k={dayStamp(dateAt)} n="already past" />
-                      </div>
-                    );
-                  }
+                {/* THE DEMO, AS THE BOOKING PANEL PICKS A TIME (5 Dec 2026): seven day cards with what is still open on
+                    each, then that day's free half-hours under Morning / Afternoon / Evening. A slot that clashes with a
+                    booked session, or is already behind the clock today, is not offered. */}
+                {(() => {
+                  const freeOn = (dateAt: number) => demoSlotsForDate(dateAt, data.workingHours)
+                    .filter(sl => sl.at > demoOpenedAt && !demoSlotTaken(sl.at, DEMO_DURATION_MINUTES, data.sessions));
+                  const strip = demoDates.slice(demoStrip, demoStrip + 7);
+                  const times = freeOn(demoDayAt);
+                  const hasHours = demoSlotsForDate(demoDayAt, data.workingHours).length > 0;
+                  const dayName = WEEKDAYS_LONG[isoWeekday(demoDayAt)];
+                  const pickedMinute = demoAt !== null && startOfDay(demoAt) === demoDayAt
+                    ? Math.round((demoAt - demoDayAt) / 60_000)
+                    : null;
+                  const moveStrip = (to: number) => {
+                    setDemoStrip(to);
+                    setDemoDayAt(demoDates[to]);
+                  };
                   return (
-                    <div key={dateAt} style={{ ['--i' as string]: i + 1 }}>
-                      <Sec k={dayStamp(dateAt)} n={demoAt !== null && slots.some(s => s.at === demoAt) ? 'picked' : undefined} />
-                      <SlotGroups
-                        slots={slots}
-                        render={slot => {
-                          const taken = demoSlotTaken(slot.at, DEMO_DURATION_MINUTES, data.sessions);
-                          const isPicked = demoAt === slot.at;
-                          if (taken) {
-                            return (
-                              <span key={slot.time} className="slot slot--held" aria-disabled="true">
-                                {slot.label}
-                                <small>booked</small>
-                              </span>
-                            );
-                          }
-                          return (
-                            <button
-                              key={slot.time}
-                              className={`slot${isPicked ? ' slot--on' : ''}`}
-                              type="button"
-                              aria-pressed={isPicked}
-                              onClick={() => setDemoAt(isPicked ? null : slot.at)}
-                            >
-                              {slot.label}
-                              <small>{isPicked ? 'picked' : 'free'}</small>
-                            </button>
-                          );
+                    <div style={{ ['--i' as string]: 1 }}>
+                      <DayTimePicker
+                        title="Day"
+                        hint={demoStrip === 0 ? 'Next 7 days' : 'The week after'}
+                        days={strip.map((at, i) => {
+                          const all = demoSlotsForDate(at, data.workingHours);
+                          return {
+                            at,
+                            label: demoStrip === 0 && i === 0 ? 'Today' : WEEKDAYS_LONG[isoWeekday(at)].slice(0, 3),
+                            date: new Date(at).getDate(),
+                            open: freeOn(at).length,
+                            note: all.length === 0 ? 'Off' : demoAt !== null && startOfDay(demoAt) === at ? 'picked' : undefined,
+                            muted: all.length === 0,
+                          };
+                        })}
+                        dayAt={demoDayAt}
+                        onDay={setDemoDayAt}
+                        onPrevWeek={demoStrip > 0 ? () => moveStrip(0) : undefined}
+                        onNextWeek={demoStrip === 0 ? () => moveStrip(7) : undefined}
+                        stepLabels={['Next 7 days', 'The week after']}
+                        caption={<>Time · {times.length === 0 ? 'nothing' : times.length} open on {dayName}</>}
+                        times={times.map(sl => ({ minute: sl.minute, label: sl.label, group: DAY_PART_LABEL[partOf(sl.minute)] }))}
+                        minute={pickedMinute}
+                        onTime={m => {
+                          const at = instantAt(demoDayAt, m);
+                          setDemoAt(demoAt === at ? null : at);
                         }}
+                        empty={hasHours
+                          ? `Nothing free on ${dayName}. Try another day.`
+                          : `No working hours on ${dayName}.`}
                       />
                     </div>
                   );
-                })}
+                })()}
                 {/* ── OR WHEN TO GET BACK TO THEM (V48) — for the prospect who is not ready for a demo, and for the
                     one who is: the day they land on Today's queue. Optional; saved with whichever press ends the
                     flow. */}
@@ -1950,6 +1966,7 @@ export function AddClientFlow({
                   <DaysPerWeekField value={perWeek} onChange={setPerWeek} />
                 </div>
                 <WeekFields
+                  look="cards"
                   hours={data.workingHours}
                   clients={data.clients}
                   except={createdClientId}
@@ -2017,10 +2034,10 @@ export function AddClientFlow({
                 )}
               </>
             )}
-          </div>
-        </div>
+          </>
+  );
 
-        {/* ── Footer ── */}
+  const drawerFoot = (
         <div className="adrawer__foot">
           {step === 1 && (
             <>
@@ -2142,11 +2159,206 @@ export function AddClientFlow({
             </>
           )}
 
-          {shell === 'drawer' && (
-            <span className="adfoot__esc"><kbd>Esc</kbd> closes</span>
-          )}
+          <span className="adfoot__esc"><kbd>Esc</kbd> closes</span>
         </div>
-    </>
+  );
+
+  /* ═══ THE ROUTE'S FRAME (5 Dec 2026) — the setup flow's step frame, on a page ═══════════════════════════════════
+
+     The drawer keeps its dark ascent plate; the route moved to the frame the redesigned setup steps use
+     (`SetupFrame`, `.stf` / `.stn`): the steps as progress segments with the way out, the step's question as the
+     page's `<h1>`, the form beside a sticky "live" card of the client as they fill in, and a pinned foot with Back,
+     a note and the primary. The card is the ascent's argument kept — a trainer filling these steps watches the
+     person appear — drawn as the file they are about to open instead of a ridge. Step bodies are the drawer's,
+     unchanged. */
+  const pageStep = stepDefs[step - 1];
+  const pageHead = ((): { h: string; sub: string } => {
+    if (step === 1) return { h: 'Who are you adding?', sub: 'Their name, number, date of birth and gender. Clients must be 18 or over.' };
+    if (step === 2) return { h: 'Where do they stand?', sub: 'A prospect is still deciding. An active client is starting — and buys from your list or the gym’s.' };
+    if (step === 3 && status === 'prospect') return { h: 'Book a demo, or a day to call back', sub: 'Both optional. They are already on your roster as a prospect.' };
+    if (step === 3) return { h: 'What are they buying?', sub: 'Sell a pack now, or on the day they pay.' };
+    if (step === 4) return { h: 'How often will they train?', sub: 'Days a week picks which plans fit. Which days, and when, can wait.' };
+    return { h: 'Start them on a plan', sub: 'Optional — you can assign one later from their file.' };
+  })();
+
+  const pageNote = ((): string => {
+    if (step === 1) return createdClientId ? 'On your roster — Continue saves what you changed' : 'Nothing is saved until step 2';
+    if (step === 2) return createdClientId ? 'Continue saves what you changed' : 'Continue adds them to your roster';
+    if (step === 3 && status === 'prospect') return 'Finish keeps them as a prospect';
+    if (step === 3) return 'A pack can be sold later too';
+    if (step === 4) return 'Which days and times are optional';
+    return 'Finish opens their file';
+  })();
+
+  /* The foot's buttons per step, as JSX and not as an object of handlers: the same presses the drawer's foot makes,
+     in the setup frame's order — Back, the note, an optional skip, the primary. */
+  const goLabel = (label: string) => <>{label}<span className="stf__to"> <span aria-hidden="true">→</span></span></>;
+  const finishProspectNow = () => {
+    if (submitting) return;
+    setSubmitting(true);
+    void finishProspect().finally(() => setSubmitting(false));
+  };
+  const backTo: Step | null = step === 1 ? null : ((step - 1) as Step);
+  const pageActions = (() => {
+    if (step === 1) {
+      return <FrameGo busy={submitting} onClick={() => void handleStep1Continue()}>{submitting ? 'Saving…' : goLabel(createdClientId ? 'Save and continue' : 'Continue')}</FrameGo>;
+    }
+    if (step === 2) {
+      return (
+        <FrameGo busy={submitting || !status || !clientType} onClick={() => void handleTypeContinue()}>
+          {submitting ? 'Saving…' : goLabel(createdClientId ? 'Save and continue' : 'Add and continue')}
+        </FrameGo>
+      );
+    }
+    if (step === 3 && status === 'prospect') {
+      return demoAt !== null ? (
+        <>
+          <FrameSkip busy={submitting} onClick={finishProspectNow}>Skip the demo</FrameSkip>
+          <FrameGo busy={submitting} onClick={() => void handleBookDemo()}>{submitting ? 'Booking…' : 'Book demo and finish'}</FrameGo>
+        </>
+      ) : <FrameGo busy={submitting} onClick={finishProspectNow}>{submitting ? 'Saving…' : 'Finish'}</FrameGo>;
+    }
+    if (step === 3) return <FrameGo busy={submitting} onClick={() => void handleMoneyContinue()}>{submitting ? 'Saving…' : goLabel('Continue')}</FrameGo>;
+    if (step === 4) return <FrameGo busy={submitting} onClick={() => void handleWeekContinue()}>{submitting ? 'Saving…' : goLabel('Continue')}</FrameGo>;
+    return eligibleTemplates.length > 0 && selectedTemplateId ? (
+      <>
+        <FrameSkip busy={submitting} onClick={goToClient}>Skip for now</FrameSkip>
+        <FrameGo busy={submitting} onClick={() => void handleApplyTemplate()}>{submitting ? 'Applying…' : 'Apply and finish'}</FrameGo>
+      </>
+    ) : <FrameGo busy={submitting} onClick={goToClient}>Finish</FrameGo>;
+  })();
+
+  /* What the card says, row by row. A row nobody has answered yet is drawn as a placeholder, not left out, so the
+     card is the same shape from the first keystroke and its emptiness is the list of what is left. */
+  const previewRows = ((): { k: string; v: string | null }[] => {
+    const genderText = gender ? GENDERS.find(g => g.value === gender)?.label ?? null : null;
+    const rows: { k: string; v: string | null }[] = [
+      { k: 'Age', v: dobAge !== null ? `${dobAge}` : null },
+      { k: 'Gender', v: genderText },
+      { k: 'Status', v: status ? STATUS_INFO[status].label : null },
+      { k: 'Buys from', v: clientType ? (clientType === 'gym' ? `${gymLabel} · gym` : 'You · independent') : null },
+    ];
+    if (status === 'prospect') {
+      rows.push(
+        { k: 'Heard via', v: leadSource ? LEAD_SOURCES.find(x => x.id === leadSource)?.label ?? null : null },
+        { k: 'Interested in', v: leadPack ? data.packs.find(p => p.id === leadPack)?.name ?? null : null },
+        { k: 'Demo', v: demoAt !== null ? `${dayStamp(demoAt)} · ${formatMinute(Math.round((demoAt - startOfDay(demoAt)) / 60_000))}` : null },
+        { k: 'Follow up', v: followUp ? shortDay(followUp) : null },
+      );
+    } else {
+      const times = Object.entries(selectedSlots)
+        .sort(([a], [b]) => Number(a) - Number(b))
+        .map(([wd, t]) => {
+          const [h, m] = t.split(':').map(Number);
+          return `${WEEKDAYS.find(w => w.n === Number(wd))?.label ?? ''} ${formatMinute(h * 60 + m)}`;
+        });
+      const tpl = selectedTemplateId ? data.templates.find(t => t.id === selectedTemplateId) : null;
+      rows.push(
+        { k: 'Pack', v: picked ? `${picked.name} · ${rupees(Number(picked.amount))}` : null },
+        { k: 'Week', v: perWeek !== null ? `${perWeek} day${perWeek === 1 ? '' : 's'} a week` : null },
+        { k: 'Times', v: times.length ? times.join(', ') : null },
+        { k: 'Plan', v: tpl?.name ?? null },
+      );
+    }
+    return rows;
+  })();
+
+  const pageFrame = (
+    <div className="acflow acflow--page ncp">
+      <header className="ncp__top">
+        <ol
+          className="stf__parts ncp__parts"
+          aria-label={`Step ${step} of ${stepDefs.length}: ${pageStep.label}`}
+          style={{ gridTemplateColumns: `repeat(${stepDefs.length}, minmax(0, 120px))` }}
+        >
+          {stepDefs.map(s => {
+            const state = s.n === step ? 'now' : s.n < step || s.n <= maxStep ? 'done' : undefined;
+            const inner = (
+              <>
+                <i />
+                <span>{s.label}{s.optional && <small> · optional</small>}</span>
+              </>
+            );
+            return (
+              <li key={s.n} data-s={state} aria-current={s.n === step ? 'step' : undefined}>
+                {s.n !== step && s.n <= maxStep ? (
+                  <button type="button" className="ncp__rung" onClick={() => goStep(s.n)} disabled={submitting} aria-label={`Go to ${s.label}`}>
+                    {inner}
+                  </button>
+                ) : (
+                  <div className="ncp__rung">{inner}</div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        {/* A phone's top row: where you are, in words, beside the way out — the segments drop under it. */}
+        <span className="ncp__now" aria-hidden="true">
+          <b>{step}/{stepDefs.length}</b> {pageStep.label}{pageStep.optional ? ' · optional' : ''}
+        </span>
+        <span className="stf__right">
+          <button type="button" className="stf__later ncp__cancel" onClick={cancel}>Cancel</button>
+        </span>
+      </header>
+
+      <div className="ncp__body">
+        <div className="stn ncp__grid">
+          <div className="ncp__form">
+            <p className="stn__k">
+              Step {step} of {stepDefs.length} · {pageStep.label}{pageStep.optional ? ' · optional' : ''}
+            </p>
+            <h1 className="stn__h">{pageHead.h}</h1>
+            <p className="stn__sub">{pageHead.sub}</p>
+            {errorBanner && <div className="ncp__err">{errorBanner}</div>}
+            <div className="adstage ncp__stage" key={step} data-dir={dir}>{stepBody}</div>
+          </div>
+
+          <aside className="stn__side ncp__side" aria-label="The client, as they fill in" data-empty={trimmed ? undefined : ''} data-step={step}>
+            <p className="stn__live"><i aria-hidden="true" />{createdClientId ? 'On your roster' : 'Their file, live'}</p>
+            <div className="stn__card ncp__card">
+              <div className="stn__band" />
+              <span
+                className={trimmed ? 'av stn__av' : 'stn__av'}
+                style={trimmed ? { background: avatarToken(seatId) } : undefined}
+                aria-hidden="true"
+              >
+                {trimmed ? initials(trimmed) : '?'}
+              </span>
+              <b className={trimmed ? undefined : 'stn__ph'}>{trimmed || 'Their name'}</b>
+              <span className="ncp__phone" data-tone={band.tone} aria-live="polite">
+                {digits.length > 0 ? band.text : <span className="stn__ph">+91 · their number</span>}
+              </span>
+              <dl className="ncp__rows">
+                {previewRows.map(r => (
+                  <div key={r.k}>
+                    <dt>{r.k}</dt>
+                    <dd className={r.v ? undefined : 'stn__ph'}>{r.v ?? '—'}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <p className="stn__fine">
+              {createdClientId
+                ? 'Each Continue from here saves as you go. Back edits what is already saved.'
+                : 'Nothing is written until Continue on step 2 adds them to your roster.'}
+            </p>
+          </aside>
+        </div>
+      </div>
+
+      <footer className="stf__foot ncp__foot">
+        <button
+          type="button"
+          className="stf__back"
+          disabled={backTo === null || submitting}
+          onClick={() => { if (backTo !== null) goStep(backTo); }}
+        >
+          Back
+        </button>
+        <span className="stf__note">{pageNote}</span>
+        {pageActions}
+      </footer>
+    </div>
   );
 
   /* ── the two shells ── */
@@ -2164,7 +2376,12 @@ export function AddClientFlow({
           onClick={cancel}
         />
         <div className="adrawer acflow" role="dialog" aria-modal="true" aria-label="Add a client">
-          {flow}
+          {ascent}
+          {errorBanner && <div style={{ padding: '12px 20px 0' }}>{errorBanner}</div>}
+          <div className="adrawer__body">
+            <div className="adstage" key={step} data-dir={dir}>{stepBody}</div>
+          </div>
+          {drawerFoot}
         </div>
       </>
     );
@@ -2175,5 +2392,5 @@ export function AddClientFlow({
      floor for free — the same three-part box the dialog has, without being one.
      No scrim and no `aria-modal`: the tab bar and the rail stay live, because
      this IS a destination and the shell around it is not covered. */
-  return <div className="acflow acflow--page">{flow}</div>;
+  return pageFrame;
 }

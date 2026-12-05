@@ -93,7 +93,11 @@ public record UpdateTrainerRequest(
         @Size(max = 500, message = "at most 500 characters") String websiteUrl,
         @Size(max = 500, message = "at most 500 characters") String facebookUrl,
         /* ---- V63 (5 Dec 2026), Settings → Client portal. Null leaves alone, and so does each key inside it left out. ---- */
-        @jakarta.validation.Valid ClientPortalSettings.RulesPatch portalRules
+        @jakarta.validation.Valid ClientPortalSettings.RulesPatch portalRules,
+        /* ---- V65 (5 Dec 2026), setup's When you work. Null leaves alone. ---- */
+        /** A session's usual length in minutes: 15–240, in steps of 5. */
+        @jakarta.validation.constraints.Min(value = 15, message = "15 to 240 minutes")
+        @jakarta.validation.constraints.Max(value = 240, message = "15 to 240 minutes") Integer sessionMinutes
 ) {
     /**
      * The five capped fields are REFUSED over their cap (V33–V35), measured

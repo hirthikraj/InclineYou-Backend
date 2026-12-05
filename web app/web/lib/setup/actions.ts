@@ -18,6 +18,9 @@ import { DEFAULT_DAYS, DEFAULT_WINDOWS, type HourWindow, mergeWindows, sameWindo
 import { asGender, asWorkMode } from './options';
 import { clearSkipped, dropSkipped, markSkipped } from './skipped';
 import { destinationAfter, isAnswered, isOptional, type SetupStep } from './steps';
+import { isUpiFormat } from './upi';
+import { api, ApiError } from '@/lib/http/client';
+import type { BusinessWire } from '@/lib/practice/types';
 
 /**
  * One action per step, and every one of them writes before it returns a
@@ -159,6 +162,72 @@ export async function saveList(
 }
 
 /**
+ * Step 6 · KNOWN FOR (5 Dec 2026, from the reference) — the four profile steps on one page, plus Instagram, in ONE
+ * PATCH and then the end of the flow.
+ *
+ * The four stay four steps in `SETUP_STEPS` (the progress, the skip record and Done read them), so each is marked as
+ * it was answered: a list with something on it, a band or a year, and the rest recorded as skipped — the same reading
+ * Skip on each of the old pages made. One write, so an Instagram link the server refuses (a post, a reel) costs nothing
+ * else: the page says why and nothing has been half-saved.
+ */
+export async function saveKnownFor(input: {
+  specialities: string[];
+  /** A year, or null to leave the year alone and use the band. */
+  coachingSince: number | null;
+  band: string | null;
+  languages: string[];
+  languageLevels: Record<string, string>;
+  certifications: string[];
+  instagram: string;
+}): Promise<StepResult> {
+  const list = (ids: string[], cap = 25) => Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean))).slice(0, cap);
+  const specialities = list(input.specialities, 5);
+  const languages = list(input.languages);
+  const certifications = list(input.certifications);
+  const thisYear = new Date().getFullYear();
+  const year = input.coachingSince != null && input.coachingSince >= 1950 && input.coachingSince <= thisYear ? input.coachingSince : null;
+  if (input.coachingSince != null && year == null) {
+    return { ok: false, error: { status: 400, detail: `Started in: a year between 1950 and ${thisYear}.` } };
+  }
+  const levels = Object.fromEntries(Object.entries(input.languageLevels).filter(([id, l]) => languages.includes(id) && /^(fluent|comfortable|basic)$/.test(l)));
+  try {
+    await patchProfile({
+      specialities,
+      languages,
+      languageLevels: levels,
+      certifications,
+      ...(year != null ? { coachingSince: year } : input.band ? { experienceBand: input.band } : {}),
+      ...(input.instagram.trim() ? { instagramUrl: input.instagram.trim() } : {}),
+    });
+    const answers: [SetupStep, boolean][] = [
+      ['specialities', specialities.length > 0],
+      ['experience', year != null || !!input.band],
+      ['languages', languages.length > 0],
+      ['certifications', certifications.length > 0],
+    ];
+    for (const [step, has] of answers) {
+      if (has) await answered(step);
+      else await markSkipped(step);
+    }
+    return await finishSetup('/setup/done');
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Skip on Known for: all four profile steps at once, then the end of the flow. */
+export async function skipKnownFor(): Promise<StepResult> {
+  try {
+    for (const step of ['experience', 'specialities', 'certifications', 'languages'] as SetupStep[]) {
+      if (!isAnswered(step, await getSetupState())) await markSkipped(step);
+    }
+    return await finishSetup('/setup/done');
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/**
  * Step 6. The working week.
  *
  * One `PATCH /v1/working-hours` naming only the weekdays whose answer changed — a
@@ -166,7 +235,7 @@ export async function saveList(
  * is replaced wholesale by the server, and a day the picker unticked goes in
  * with `windows: []`, which is how a rest day is spelled.
  */
-export async function saveHours(perDay: HourWindow[][]): Promise<StepResult> {
+export async function saveHours(perDay: HourWindow[][], sessionMinutes?: number): Promise<StepResult> {
   const merged = Array.from({ length: 7 }, (_, d) => mergeWindows(perDay[d] ?? []));
   // No hours on any day is a skip spelled out. Writing an empty week here
   // would close all seven days, which is a different and much louder answer
@@ -188,6 +257,13 @@ export async function saveHours(perDay: HourWindow[][]): Promise<StepResult> {
       changes.push({ weekday, windows: merged[weekday] });
     }
     if (changes.length > 0) await patchWorkingHours(changes);
+    // V65: the usual session length, asked on the same step. A whole number of 5-minute steps, 15 to 240.
+    if (sessionMinutes !== undefined) {
+      if (!Number.isInteger(sessionMinutes) || sessionMinutes < 15 || sessionMinutes > 240 || sessionMinutes % 5 !== 0) {
+        return { ok: false, error: { status: 400, detail: 'Pick how long a usual session is.' } };
+      }
+      await patchProfile({ sessionMinutes });
+    }
     await answered('hours');
     return await onward('hours');
   } catch (error) {
@@ -241,6 +317,49 @@ export async function saveWorkMode(
       await patchProfile({ gymName: trimmed, trainingModes: await modesWithGymFloor() });
     }
     return { ok: true, next: '' };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/**
+ * Step 2 · how you coach (5 Dec 2026). Whose clients they are and where you train them, in one write.
+ *
+ * `workMode` is not on the v1.1 trainer, so the answer is stored the way `saveWorkMode` stores it: a gym on the profile
+ * (a picked place, or a typed name) for *for a gym* and *both*, none for *on my own*. Where they train is V34's
+ * `trainingModes`, and a gym always carries `gym_floor` (`GYM_NEEDS_FLOOR`); the home-visit areas go with home visits
+ * and are cleared without them, so the join page never lists areas for a trainer who stopped visiting. What the trainer
+ * keeps of a gym pack is not here: it is set on each gym pack, on the next step.
+ */
+export async function saveCoach(input: {
+  mode: string;
+  places: string[];
+  gymName: string;
+  /** `undefined` leaves a stored link alone; `null` unlinks; a place links it. */
+  gymPlace?: PlaceHit | null;
+  areas: string[];
+}): Promise<StepResult> {
+  const mode = asWorkMode(input.mode);
+  if (!mode) return { ok: false, error: { status: 400, detail: 'Pick whose clients they are.' } };
+  const withGym = mode === 'gym' || mode === 'both';
+  const gymName = input.gymName.trim();
+  if (withGym && gymName.length === 0 && !input.gymPlace) {
+    return { ok: false, error: { status: 400, detail: 'Add the gym’s name so clients know where to come.' } };
+  }
+  const allowed = new Set(['gym_floor', 'home_visit', 'online']);
+  const places = [...new Set(input.places.filter((p) => allowed.has(p)))];
+  if (withGym && !places.includes('gym_floor')) places.unshift('gym_floor');
+  if (places.length === 0) return { ok: false, error: { status: 400, detail: 'Pick at least one place you train clients.' } };
+  const home = places.includes('home_visit');
+  const areas = home ? input.areas.map((a) => a.trim()).filter(Boolean).slice(0, 10) : [];
+  try {
+    await patchProfile({
+      ...(withGym ? (input.gymPlace ? { gymPlace: input.gymPlace } : { gymName }) : { gymName: '' }),
+      trainingModes: places,
+      serviceAreas: areas,
+    });
+    await answered('coach');
+    return { ok: true, next: destinationAfter('coach', await getSetupState()) };
   } catch (error) {
     return failure(error);
   }
@@ -301,6 +420,37 @@ export async function finishWithUpi(upiId: string): Promise<StepResult> {
     // itself — `onward` does, if nothing is owed after it.
     return await onward('payment');
   } catch (error) {
+    return failure(error);
+  }
+}
+
+/**
+ * Step 5 · GETTING PAID (5 Dec 2026, from the reference): the UPI ID and *Let clients pay part of a pack*, one write to
+ * `PUT /v1/business/payments` (the workspace's business, V46/V50 — the same Save as Business → Payment setup).
+ *
+ * `upiId` is null when the trainer goes on without the ₹1 tick: the ID is then NOT saved, and the one already on file (if
+ * any) is kept, because the 22 Nov rule stands — no ID reaches a client's *Pay with UPI* until its owner has seen their
+ * own ₹1 arrive. The step counts as answered when an ID is on file after the write, else as skipped, so the completion
+ * meter asks again.
+ */
+export async function savePayment(input: { upiId: string | null; partPayments: boolean }): Promise<StepResult> {
+  const upi = input.upiId?.trim() || null;
+  if (upi && !isUpiFormat(upi)) {
+    return { ok: false, error: { status: 400, detail: 'That doesn’t look like a UPI ID — it should look like name@bank.' } };
+  }
+  try {
+    const current = await api<BusinessWire>('/v1/business');
+    const kept = upi ?? current.upiVpa ?? null;
+    if (kept !== (current.upiVpa ?? null) || input.partPayments !== current.partPayments) {
+      await api<BusinessWire>('/v1/business/payments', { method: 'PUT', body: { upiVpa: kept, partPayments: input.partPayments } });
+    }
+    if (kept) await answered('payment');
+    else await markSkipped('payment');
+    return await onward('payment');
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, error: { status: error.status ?? 0, detail: error.problem?.detail ?? null } };
+    }
     return failure(error);
   }
 }

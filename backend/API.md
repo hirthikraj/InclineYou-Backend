@@ -489,6 +489,13 @@ with a sentence naming what the field wants. Back on `GET`/`PATCH /v1/trainers/m
 `GET /v1/join/{slug}` as `trainerGoogleReviewsUrl`, `trainerWebsiteUrl` and `trainerFacebookUrl` (absent when not set).
 Nothing reads, counts or posts to them.
 
+**`sessionMinutes` (V65, 5 Dec 2026)** is `trainer_business.session_minutes`, asked on setup's *When you work*: a
+session's usual length, 15–240 in steps of 5, default 60. `PATCH /v1/trainers/me` takes it (absent leaves it; off the
+grid or out of range `400 VALIDATION`); `GET /v1/trainers/me` and `GET /v1/me` answer it. It replaced a literal 60 in
+three places, always last: a booking's own length, then the slot's, then the client's week, then this —
+`POST /v1/sessions` with no `durationMinutes`, standing slots booked ahead (`PUT /v1/clients/{id}/schedule`, the
+top-up) and that route's overlap check.
+
 **The join page (V62, 5 Dec 2026).** `join_link.show_prices` (default true) is on `GET`/`PUT /v1/join-link` as
 `showPrices`; the PUT takes it as optional, and absent or null keeps the stored value. While it is off the open card's plans
 answer `amount: null` — the amount is never sent. The open card also gains `showPrices`, `mostChosenPlanId` (the

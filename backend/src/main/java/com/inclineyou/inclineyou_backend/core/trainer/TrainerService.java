@@ -220,6 +220,11 @@ public class TrainerService {
                 : link(() -> SocialLink.website(req.websiteUrl()), "websiteUrl: must be a web address — yourname.in"));
         if (req.facebookUrl() != null) b.setFacebookUrl(req.facebookUrl().isBlank() ? null
                 : link(() -> SocialLink.facebook(req.facebookUrl()), "facebookUrl: must be a Facebook page — facebook.com/yourpage"));
+        // V65: refused off the 5-minute grid rather than rounded, like every capped field here.
+        if (req.sessionMinutes() != null) {
+            if (req.sessionMinutes() % 5 != 0) throw ApiException.validation("sessionMinutes: in steps of 5 minutes");
+            b.setSessionMinutes(req.sessionMinutes().shortValue());
+        }
         // V57, the Experience tab.
         if (req.coachingSince() != null) {
             Integer y = req.coachingSince().value();
@@ -667,7 +672,8 @@ public class TrainerService {
                 b.isOnlineAnywhere(),
                 b.getGoogleReviewsUrl(),
                 b.getWebsiteUrl(),
-                b.getFacebookUrl()
+                b.getFacebookUrl(),
+                b.getSessionMinutes()
         );
     }
 

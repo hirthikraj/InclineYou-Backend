@@ -32,7 +32,7 @@ public class SessionBookingService {
     private final SessionChargeService charges;
 
     private static final Set<String> MODES = Set.of("floor", "home_visit", "remote");
-    /** When neither the request nor the client's schedule says how long. */
+    /** When neither the request, the client's schedule nor the trainer's usual length (V65) says how long. */
     private static final int FALLBACK_MINUTES = 60;
     private static final int MAX_NOTES = 2000;
     /** How far back a booking may be written (a session logged late) and how far ahead (a block booked early). */

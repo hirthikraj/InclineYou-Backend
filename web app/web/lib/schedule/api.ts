@@ -80,6 +80,8 @@ interface MeWire {
   phone: string | null;
   setupCompletedAt: number | null;
   gymName: string | null;
+  /** V65 · a session's usual length; absent from a server that predates it. */
+  sessionMinutes?: number | null;
 }
 
 /** L2 · `WorkingHoursService.WorkingHourResponse` — weekday 1 = Monday, times "HH:mm". */
@@ -166,6 +168,8 @@ export interface ScheduleData {
     gymName: string | null;
     gymSharePercent: number | null;
     setupComplete: boolean;
+    /** V65 · how long a booking runs when the client has no length of their own. */
+    sessionMinutes: number;
   };
   /** The instant the server derived this from. The browser ticks on from it. */
   now: number;
@@ -280,6 +284,7 @@ export const getSchedule = cache(
         gymName: me?.gymName ?? null,
         gymSharePercent: null,
         setupComplete: me?.setupCompletedAt != null,
+        sessionMinutes: me?.sessionMinutes || 60,
       },
       now,
     };

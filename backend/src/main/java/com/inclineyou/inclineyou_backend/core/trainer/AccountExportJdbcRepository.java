@@ -44,7 +44,7 @@ public class AccountExportJdbcRepository {
                            tb.clients_before, tb.coached_places, tb.experience_with, tb.highlights, tb.certifications,
                            tb.certification_details, tb.studying_for, tb.studying_expected_on, tb.specialities,
                            tb.speciality_notes, tb.languages, tb.language_levels, tb.intro_video_url, tb.instagram_url,
-                           tb.youtube_url, tb.facebook_url, tb.website_url, tb.google_reviews_url, tb.number_on_page
+                           tb.youtube_url, tb.facebook_url, tb.website_url, tb.google_reviews_url, tb.number_on_page, tb.session_minutes
                     FROM trainer tr
                     JOIN app_user au ON au.id = tr.app_user_id
                     LEFT JOIN trainer_business tb ON tb.trainer_id = tr.id

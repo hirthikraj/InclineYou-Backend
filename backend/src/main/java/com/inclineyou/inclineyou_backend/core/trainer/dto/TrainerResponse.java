@@ -111,5 +111,8 @@ public record TrainerResponse(
         /* ---- V61 (5 Dec 2026), appended last. Null when not set. ---- */
         String googleReviewsUrl,
         String websiteUrl,
-        String facebookUrl
+        String facebookUrl,
+        /* ---- V65 (5 Dec 2026), appended last. ---- */
+        /** A session's usual length in minutes; 60 unless the trainer said otherwise. */
+        int sessionMinutes
 ) {}

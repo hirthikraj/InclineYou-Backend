@@ -192,6 +192,12 @@ public class ClientScheduleJdbcRepository {
                 (rs, i) -> new ScheduleSaved.Clash(rs.getInt("weekday"), rs.getString("start_hm"), rs.getString("name")));
     }
 
+    /** The trainer's usual session length (V65), 60 when they have no business row yet. */
+    public int usualMinutes(UUID trainerId) {
+        return jdbc.query("SELECT session_minutes FROM trainer_business WHERE trainer_id = :tid::uuid",
+                Map.of("tid", trainerId.toString()), (rs, i) -> rs.getInt(1)).stream().findFirst().orElse(60);
+    }
+
     // ── sessions ───────────────────────────────────────────────────────────────
 
     /**
@@ -208,7 +214,8 @@ public class ClientScheduleJdbcRepository {
         return jdbc.queryForList("""
                 WITH s AS (
                     SELECT sl.id, sl.weekday, sl.start_time, sl.delivery_mode,
-                           coalesce(sl.duration_minutes, cs.session_duration_minutes, 60) AS minutes,
+                           coalesce(sl.duration_minutes, cs.session_duration_minutes,
+                                    (SELECT tb.session_minutes FROM trainer_business tb WHERE tb.trainer_id = :tid::uuid), 60) AS minutes,
                            (SELECT max((x.scheduled_at AT TIME ZONE :tz)::date)
                             FROM scheduled_session x WHERE x.slot_id = sl.id) AS last_day
                     FROM client_schedule_slot sl JOIN client_schedule cs ON cs.client_id = sl.client_id

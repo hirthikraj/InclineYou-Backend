@@ -15,5 +15,7 @@ public record MeResponse(
         String gymName,
         Workspace workspace,
         /** V8 — the directory place behind {@code gymName}; null for free text or no gym. */
-        GymPlaceView gymPlace
+        GymPlaceView gymPlace,
+        /** V65 — a session's usual length in minutes, for the booking panel; 60 unless the trainer said otherwise. */
+        int sessionMinutes
 ) {}

@@ -170,6 +170,10 @@ public class TrainerBusiness {
     @Column(name = "facebook_url", length = 500)
     private String facebookUrl;
 
+    /** V65: a session's length when nothing more particular says so. 15–240, steps of 5; default 60. */
+    @Column(name = "session_minutes", nullable = false)
+    private short sessionMinutes = 60;
+
     /** V60: takes online clients outside their city. */
     @Column(name = "online_anywhere", nullable = false)
     private boolean onlineAnywhere;

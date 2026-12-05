@@ -111,6 +111,8 @@ interface MeWire {
   setupCompletedAt: number | null;
   gymName: string | null;
   workspace: { id: string; name: string; currency: string; country: string; timezone: string };
+  /** V65 · a session's usual length; absent from a server that predates it. */
+  sessionMinutes?: number | null;
 }
 
 /** L2 · `WorkingHoursService.WorkingHourResponse` — weekday 1 = Monday. */
@@ -320,6 +322,8 @@ export interface TodayData {
     clients: ReturnType<typeof bookableClients>;
     /** The whole fetched window, not just today — see `BookPanel.sessions`. */
     sessions: BookSession[];
+    /** V65 · how long a booking runs when the client has no length of their own. */
+    usualMinutes: number;
   };
   /** clientId → the terms of their most recent pack, for the queue's `Renew`. */
   renewTerms: Record<string, RenewTerms>;
@@ -614,6 +618,7 @@ export const getToday = cache(async (): Promise<TodayData> => {
       ),
       dead: DEAD_SESSION.has((s.status ?? '').toLowerCase()),
     })),
+    usualMinutes: me?.sessionMinutes || 60,
   };
 
   return {

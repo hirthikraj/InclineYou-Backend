@@ -1506,6 +1506,7 @@ export function Schedule({ data }: { data: ScheduleData }) {
           loadWeek={loadBookWeek}
           now={now}
           rates={rates}
+          usualMinutes={trainer.sessionMinutes}
           clientId={booking.clientId ?? null}
           exact={booking.exact ?? false}
           onClose={() => setBooking(null)}

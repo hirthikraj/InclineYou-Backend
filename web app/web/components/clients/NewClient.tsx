@@ -18,11 +18,9 @@ import { AddClientFlow } from './AddClientFlow';
  * away from the drawer — `AddClientFlow`'s header lists them. Now it is a
  * shell: the bar, the main track, and the flow.
  *
- * **No `.ph`.** The band IS the header — it carries the client assembling, the
- * ridge and the rung labels, and it renders its title as the `<h1>` on this
- * shell. A `.ph` above it would have repeated *Add a client* 40px over the top
- * of a plate that already says it, which is the duplication this shell keeps
- * deleting.
+ * **No `.ph`.** Since 5 Dec 2026 the route draws the setup flow's step frame (`AddClientFlow`'s `pageFrame`): the
+ * steps as segments, the step's question as the `<h1>`, the form beside a live card of the client. A `.ph` above it
+ * would say *Add a client* over a page that already asks its question.
  *
  * **And the bar says `‹ Clients`, not *Add a client*.** Below 900px the title
  * slot printed the same three words the band prints 40px beneath it — reported
