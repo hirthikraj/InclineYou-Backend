@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useToast } from '@/lib/toast/store';
 
-import { floorTime, stampDate } from '@/lib/log/log';
+import { stampDate } from '@/lib/log/log';
 import type { ConsoleDataX } from '@/lib/sessionlog/api';
 import {
   addExerciseRow, addSet, exerciseLibrary, exerciseSearch, patchExerciseRow, patchSet, removeSet,
@@ -17,23 +17,20 @@ import {
   applyExercise, applySetAdded, applySetDeleted, applySetWrite, buildConsoleView, buildTimelines, totalsOf,
   type LogExerciseViewX as LogExerciseView, type LogSetRowX as LogSetRow, libraryIdOf } from '@/lib/sessionlog/select';
 import type { EffortKind, LoadKind, LogWire, SetPatch, SetWire } from '@/lib/sessionlog/wire';
-import { TopBar } from '@/components/shell/TopBar';
 import { AddPanel, type AddScope } from './AddPanel';
-import { ExerciseList } from './ExerciseList';
-import { ExerciseTimeline, HistorySheet, RecordCard } from './RecordCard';
+import { LogHead, LogList, PhoneSheet, PlatesCard, RecentCard, RestCard, SetFocus, clock as clockOf, isBarbell, planLine as planLineOf } from './Focus';
+import { ExerciseSheet } from './ExerciseSheet';
+import { HistorySheet, RecordCard } from './RecordCard';
 import { FinishLog } from './FinishLog';
 import { FromClient } from './FromClient';
-import { Chart, Dots, Info, Tick, Warn } from './Icons';
-import { Keys } from './Keys';
+import { Info, Tick, Warn } from './Icons';
 import { hasLoadBox, tickNeedsNumber } from './kindfields';
-import { SetGrid, draftKey, readDraft, type Draft } from './SetGrid';
+import { draftKey, readDraft, type Draft } from './SetGrid';
+import { LOAD, saySet } from '@/lib/sessionlog/kinds';
 import { SetPanel } from './SetPanel';
 import { SwapModal } from './SwapModal';
 import { Button } from '@/web-components/ui/Button';
-import { Card } from '@/web-components/ui/Card';
 import { Chip } from '@/web-components/ui/Chip';
-import { Strip } from '@/web-components/ui/Strip';
-import { PageHeader } from '@/web-components/ui/PageHeader';
 import { Why } from '@/web-components/ui/Why';
 import { newId } from '@/lib/ids';
 
@@ -820,6 +817,9 @@ export function Console({ data }: { data: ConsoleDataX }) {
      exercise and `?ex=` can change under it. */
   const histFor = params.get('hist');
   const histView = exercises.find((e) => e.exerciseId === histFor) ?? null;
+  /* `?info=` — the ⓘ beside a movement's name, addressable like the other panels. */
+  const infoFor = params.get('info');
+  const infoView = exercises.find((e) => e.exerciseId === infoFor) ?? null;
 
   /**
    * Frame 3a's pick — a real row, written the moment it is picked.
@@ -867,75 +867,86 @@ export function Console({ data }: { data: ConsoleDataX }) {
     go(first ? { add: null, ex: first } : { add: null });
   }, [go]);
 
-  /* ── the strip ─────────────────────────────────────────────────────────── */
+  /* ── the frame (5 Dec 2026, from the reference) ───────────────────────────
+     The console takes the whole window: no rail, no top bar (`.app:has(.lgx)` in `app.css`).
+     Mid-session there is nowhere else to be, which was always the phone's argument; the ✕
+     is the way back to the session. */
 
-  const crumb = `${view.clientName} · ${stampDate(view.sessionDate)}`;
+  const sessionRow = log.session;
+  const booked = sessionRow?.durationMinutes ?? null;
+  const live = view.endedAt === null;
+  const openWire = open ? log.exercises.find((e) => e.id === open.sxId) : undefined;
+  const barbell = open ? isBarbell(openWire?.equipment, open.name) : false;
+  const nextCard = open ? exercises.find((e) => openCount(e) > 0 && e.exerciseId !== open.exerciseId) ?? null : null;
+  /* The set that is up, and what it would log: the plates and the rest's *Up next* both read it. */
+  const upRow = open ? open.sets.find((s) => !s.done && !skipped.has(draftKey(open.exerciseId, s.number))) ?? null : null;
+  const upRead = upRow ? readDraft(upRow, drafts[draftKey(open!.exerciseId, upRow.number)], true) : null;
+  const upLoad = upRow && upRead && LOAD[upRow.loadKind].kilograms ? upRead.load : null;
+  const upSaid = upRow && upRead
+    ? `set ${upRow.number} · ${saySet({ loadKind: upRow.loadKind, effortKind: upRow.effortKind, loadValue: upRead.load, effortValue: upRead.effort })}`
+    : nextCard ? `${nextCard.name}` : null;
+  /* ── THE PHONE (5 Dec 2026, from the reference) ── one exercise at a time with ‹ ›, and three sheets: the list,
+     the plates and the rest. A moment, not a place, so not in the URL. */
+  const [sheet, setSheet] = useState<'list' | 'plates' | 'rest' | null>(null);
+  const openIndex = open ? exercises.findIndex((e) => e.exerciseId === open.exerciseId) : -1;
+  const prevCard = openIndex > 0 ? exercises[openIndex - 1] : null;
+  const nextInList = openIndex >= 0 && openIndex < exercises.length - 1 ? exercises[openIndex + 1] : null;
+
+  /* A HEADS-UP THE HISTORY CAN RAISE: the same movement a day or two before this session. A fact and a choice, never
+     a rule — the trainer knows whether yesterday was heavy. */
+  const recentNote = (() => {
+    if (!open) return null;
+    const before = (timelines[open.libraryId] ?? []).filter((s) => !s.today && s.workoutId !== view.workoutId && s.date < view.sessionDate);
+    const last = before.reduce<typeof before[number] | null>((m, s) => (!m || s.date > m.date ? s : m), null);
+    if (!last) return null;
+    const days = Math.round((Date.parse(`${view.sessionDate}T00:00:00Z`) - Date.parse(`${last.date}T00:00:00Z`)) / 86_400_000);
+    if (days < 1 || days > 2) return null;
+    const first = view.clientName.split(' ')[0];
+    return `${first} did ${open.name.toLowerCase()} ${days === 1 ? 'yesterday' : 'two days ago'} too (${last.label}). Go by how it feels today, or swap it out.`;
+  })();
+
+  const sub = [
+    stampDate(view.sessionDate),
+    view.plan ? view.plan.replace(/^[^·]*·\s*/, '') || view.plan : null,
+  ].filter(Boolean).join(' · ');
+  const pack = data.pack ? (
+    <>
+      Pack: <b>{data.pack.remaining} of {data.pack.total}</b> left.{' '}
+      {sessionRow?.status === 'done'
+        ? sessionRow.charge ? 'This session is already off it.' : 'This session did not come off it.'
+        : 'One comes off when the session is marked done.'}
+    </>
+  ) : null;
 
   return (
     <>
-      <TopBar
-        crumb="Sessions"
-        /* Six screens in this flow pass the crumb *Sessions* — it names the
-           flow, and it is the wrong thing for a 390px header to say when the
-           one fact the trainer needs at the top is whose session this is.
-           `screenTitle` would derive *Sessions* from it, so the title is
-           stated. The `<h1>` under it keeps the plan head the bar has no room
-           for, which is why these screens are not `.ph--named`. */
-        title={view.clientName}
-      />
-
-      <main className="main" id="main-content">
-        <PageHeader
-          title={<>{view.clientName}
-            {view.planHead ? <> &middot; {view.planHead}</> : null}</>}
-          sub={<>{/* The program is the second half of the `h1` directly above.
-                Below 620px it stands down, and what is left is the week and
-                the state — which nothing else on this screen says. */}
-            {view.plan ? <span className="ph__prog">{view.plan} &middot; </span> : null}
-            {view.endedAt ? (
-              'logged, closed'
-            ) : (
-              <>
-                {/* The tail clause is an explainer and stands down below
-                    620px. MEASURED, it wraps the subtitle to two lines at
-                    the 360 floor — 19px of a 640px screen, spent on a
-                    sentence a trainer reads once, on the state they are in
-                    while logging. The state word stays. */}
-                logging here<span className="ph__hint">, saved on the server as you go</span>
-              </>
-            )}</>}
-          crumbs={<nav className="crumbs" aria-label="Breadcrumb">
-              <Link href="/programs/workouts">Workouts</Link>
-              <i aria-hidden="true">/</i>
-              <b>{crumb}</b>
-            </nav>}
-          actions={<>{/* The label is CLIPPED below 620px, not dropped — `.omni`'s rule
-                and the bug that taught it: `display:none` takes an element out
-                of the accessibility tree too, and this span is the link's only
-                text and therefore its accessible name. The sixth control in
-                this shell to need clipped-not-dropped. */}
-            <Button href={`/clients/${view.clientId}/progress`} variant="secondary" className="ph__hist">
-              <Chart /> <span className="ph__histl">Client history</span>
-            </Button>
-            <Button
-              href={`/clients/${view.clientId}`}
-              variant="secondary"
-              iconOnly
-              label="Client file"
-              title="Client file"
-              icon={<Dots />}
-            />
+      <main className="main lgx" id="main-content">
+        <LogHead
+          clientId={view.clientId}
+          clientName={view.clientName}
+          title={`${view.clientName}${view.planHead ? ` · ${view.planHead}` : ''}`}
+          sub={<>{sub}{view.endedAt ? ' · logged, closed' : ''}</>}
+          saving={busy.size > 0}
+          startedAt={view.startedAt}
+          endedAt={view.endedAt}
+          live={live}
+          bookedMinutes={booked}
+          exercises={exercises}
+          current={current}
+          closeHref={`/sessions/${data.routeId}`}
+          finish={
             <FinishLog
               routeId={data.routeId}
               workoutId={view.workoutId}
+              label="Finish"
               ready={view.setsPlanned > 0 && view.setsLogged >= view.setsPlanned}
-            /></>}
-          className="ph--log"
+            />
+          }
         />
 
-        <div className="body">
+        <div className="body lgx-body">
           {deleted ? (
-            <div className="bulk bulk--done" style={{ margin: '-20px -24px 12px' }} role="status">
+            <div className="bulk bulk--done lgx-undo" role="status">
               <Tick />
               Set {deleted.setNumber} deleted.
               <span className="bulk__acts">
@@ -948,125 +959,48 @@ export function Console({ data }: { data: ConsoleDataX }) {
 
           <FromClient session={log.session} name={view.clientName} />
 
-          {/* Four figures, and none of them is a streak, a score or a completion
-              percentage — Harley's vanity metrics, 2019. Sets, kilos, minutes,
-              and a pack that has NOT moved, which is status about something that
-              did not happen and the harder kind to remember to show.
-
-              `c-strip` rather than the hand-written `.strip` markup this band
-              was: the class had no component and five screens each wrote it
-              out, two of them disagreeing about the size of a denominator in
-              an inline style. See `ui/Strip.tsx`.
-
-              THE MINUTES ARE `floorTime`'d. A live log is not closed the
-              minute the client leaves, so this is routinely in the hundreds —
-              it read **349 min** here, which is a figure a reader converts
-              rather than glances at. */}
-          <Strip className="log-strip">
-            <Strip.Cell value={view.setsLogged} of={view.setsPlanned} label="sets logged" />
-            <Strip.Cell value={view.volumeKg.toLocaleString('en-IN')} unit="kg" label="moved" />
-            {view.minutes === null ? (
-              <Strip.Cell value="—" label="left open" />
-            ) : (
-              <Strip.Cell {...floorTime(view.minutes)} label="on the floor" />
-            )}
-            {data.pack ? (
-              <Strip.Cell
-                value={data.pack.remaining}
-                of={data.pack.total}
-                label="pack, unchanged"
-              />
-            ) : (
-              <Strip.Cell value="—" label="no session pack" />
-            )}
-          </Strip>
-
-          {/* THE PHONE'S ONE LINE (21 Nov 2026): the four tiles above stand down below 620px — they
-              are the session's summary, and the finish screen states them again in full — and this is
-              what is left: how far through the session we are, readable at arm's length. */}
-          <div className="logprog" aria-hidden="true">
-            <span className="logprog__t">
-              <b>{view.setsLogged}</b> of {view.setsPlanned} sets
-              {view.volumeKg > 0 ? <> &middot; {view.volumeKg.toLocaleString('en-IN')} kg</> : null}
-            </span>
-            <span className="logprog__bar">
-              <span
-                className="logprog__fill"
-                style={{ width: `${view.setsPlanned ? Math.min(100, (100 * view.setsLogged) / view.setsPlanned) : 0}%` }}
-              />
-            </span>
-          </div>
-
           {view.emptyPlan ? (
             <EmptyPlan data={data} view={view} onAdd={() => go({ add: '1' })} />
           ) : (
-            /* `.wkcw` exists ONLY to be a container query's container — a grid
-               cannot query its own inline size to decide its own tracks, and
-               what has to be measured is the width `.wkc` actually gets, which
-               the rail's expanded/minimised state moves by 184px at one
-               viewport width. `app.css` carries the arithmetic. */
-            <div className="wkcw">
-            <div className="wkc">
-              <ExerciseList
+            <div className="lgx-grid">
+              <LogList
                 exercises={exercises}
-                planLabel={`${view.planHead ?? 'Today'} · ${exercises.length} exercise${exercises.length === 1 ? '' : 's'}`}
                 current={current}
+                setsLogged={view.setsLogged}
+                setsPlanned={view.setsPlanned}
+                volumeKg={view.volumeKg}
+                skipped={skipped}
                 onOpen={(exerciseId) => go({ ex: exerciseId, set: null })}
                 onAdd={() => go({ add: '1' })}
+                pack={pack}
               />
 
               {open ? (
-                <SetGrid
+                <SetFocus
                   view={withExtraSlots(open, extra[open.exerciseId] ?? 0)}
+                  barbell={barbell}
                   drafts={drafts}
-                  onDraft={(key, patch) =>
-                    setDrafts((held) => ({ ...held, [key]: { ...held[key], ...patch } }))
-                  }
+                  onDraft={(key, patch) => setDrafts((held) => ({ ...held, [key]: { ...held[key], ...patch } }))}
                   busy={busy}
-                  error={errors}
+                  errors={errors}
                   skipped={skipped}
-                  /* Always, now. An off-plan card keeps its rest on its own
-                     `workout_exercise` row — V13 put the column there for
-                     exactly that — so there is no longer a card the control
-                     would not persist for. `actions.setRest` picks which of the
-                     two rows the write lands on. */
-                  restEditable
-                  restScope={data.programId !== null && !open.unplanned ? 'program' : 'today'}
-                  /* Only this card's. A rest belongs to the exercise that
-                     started it, so opening another one does not inherit its
-                     clock — and does not stop it either, because the trainer
-                     reading ahead is not the trainer finishing the rest. */
-                  /* ANY exercise's rest (21 Nov 2026). It was this card's only, so moving on to the
-                     next movement — automatically now — hid the rest at the one moment it was for. */
-                  rest={rest ? { total: rest.total, remaining, over: rest.over } : null}
-                  onAdjustRest={adjustRest}
-                  onSkipRest={() => setRunningRest(null)}
-                  /* The next card with a slot still open, for the thumb dock —
-                     and it is `!complete` rather than the one after this in the
-                     list, because a trainer who jumped back to fix set 2 of
-                     bench does not want *Next · bench* underneath them. Null
-                     when this is the last unfinished card, and the dock draws
-                     nothing rather than a control that goes nowhere; `Finish
-                     the log` is in the header, which is where a session ends. */
-                  next={(() => {
-                    const after = exercises.find(
-                      (e) => openCount(e) > 0 && e.exerciseId !== open.exerciseId,
-                    );
-                    return after
-                      ? {
-                          name: after.name,
-                          onOpen: () => go({ ex: after.exerciseId, set: null }),
-                        }
-                      : null;
-                  })()}
+                  next={nextCard ? { name: nextCard.name, onOpen: () => go({ ex: nextCard.exerciseId, set: null }) } : null}
+                  nav={{
+                    index: openIndex + 1,
+                    total: exercises.length,
+                    onPrev: prevCard ? () => go({ ex: prevCard.exerciseId, set: null }) : null,
+                    onNext: nextInList ? () => go({ ex: nextInList.exerciseId, set: null }) : null,
+                    onList: () => setSheet('list'),
+                  }}
+                  note={recentNote}
+                  onPlates={barbell && upLoad != null ? () => setSheet('plates') : undefined}
                   handlers={{
                     commit,
-                    remove,
                     openSet: (exerciseId, n) => go({ ex: exerciseId, set: String(n) }),
                     openSwap: (exerciseId) => go({ ex: exerciseId, swap: exerciseId }),
                     openHistory: (exerciseId) => go({ ex: exerciseId, hist: exerciseId }),
-                    addSlot: (exerciseId) =>
-                      setExtra((held) => ({ ...held, [exerciseId]: (held[exerciseId] ?? 0) + 1 })),
+                    openInfo: (exerciseId) => go({ info: exerciseId }),
+                    addSlot: (exerciseId) => setExtra((held) => ({ ...held, [exerciseId]: (held[exerciseId] ?? 0) + 1 })),
                     changeRest: (exerciseId) => setRestFor(exerciseId),
                     removeExercise: removeCard,
                     skip,
@@ -1075,42 +1009,106 @@ export function Console({ data }: { data: ConsoleDataX }) {
                   }}
                 />
               ) : (
-                <Card>
+                <section className="lgx-main">
                   <p className="small">Pick an exercise on the left, or add one.</p>
-                </Card>
+                </section>
               )}
 
-              <div>
+              <aside className="lgx-side" aria-label="Rest and history">
+                <RestCard
+                  rest={rest ? { total: rest.total, remaining, over: rest.over } : null}
+                  restSeconds={open?.restSeconds ?? null}
+                  upNext={upSaid}
+                  onAdjust={adjustRest}
+                  onGo={() => setRunningRest(null)}
+                  onChange={() => open && setRestFor(open.exerciseId)}
+                />
                 {view.records.length ? <RecordCard card={view.records[0]} /> : null}
+                {barbell && upLoad != null ? <PlatesCard load={upLoad} /> : null}
                 {open ? (
-                  <ExerciseTimeline
+                  <RecentCard
                     name={open.name}
-                    clientId={view.clientId}
-                    exerciseId={open.libraryId}
-                    sessions={(timelines[open.libraryId] ?? []).filter((s) => !s.today)}
+                    href={`/clients/${view.clientId}/exercises/${open.libraryId}`}
+                    /* Not this session: a catch-up logged days after its booking is not `today`, and would be its own history. */
+                    sessions={(timelines[open.libraryId] ?? []).filter((s) => !s.today && s.workoutId !== view.workoutId)}
+                    todayVolume={open.volumeKg}
                   />
                 ) : null}
                 {view.records.length > 1 ? (
-                  <p className="small" style={{ marginTop: 10 }}>
-                    <Link href={`/sessions/${data.routeId}/bests`}>
-                      {view.records.length} records today
-                    </Link>{' '}
+                  <p className="small">
+                    <Link href={`/sessions/${data.routeId}/bests`}>{view.records.length} records today</Link>{' '}
                     — {view.records.filter((r) => r.announced).length} worth sending.
                   </p>
                 ) : null}
-              </div>
-            </div>
+              </aside>
             </div>
           )}
         </div>
 
-        <Keys undoable={deleted !== null} />
+        {/* THE PHONE'S FOOT: what is up, the rest (a running one counts down here, and a tap opens it), and on. */}
+        {open && !view.emptyPlan ? (
+          <div className="lgx-pbar">
+            <span className="lgx-pbar__t">{upSaid ? <>Up next: {upSaid}</> : 'All sets of this one are in'}</span>
+            <button
+              type="button"
+              className="lgx-pbar__rest"
+              data-state={rest ? (rest.over ? 'over' : 'run') : undefined}
+              style={rest && !rest.over && rest.total ? { ['--p' as string]: `${Math.round((100 * remaining) / rest.total)}%` } : undefined}
+              onClick={() => (rest ? setSheet('rest') : open.restSeconds ? startRest(open) : setRestFor(open.exerciseId))}
+            >
+              {rest ? (rest.over ? 'Rest over' : <>Rest <b className="tnum">{clockOf(remaining)}</b></>) : open.restSeconds ? <>Rest {clockOf(open.restSeconds)}</> : 'Set a rest'}
+            </button>
+            <button
+              type="button"
+              className="lgx-pbar__next"
+              disabled={!nextCard && !nextInList}
+              onClick={() => { const to = nextCard ?? nextInList; if (to) go({ ex: to.exerciseId, set: null }); }}
+            >
+              Next <span aria-hidden="true">›</span>
+            </button>
+          </div>
+        ) : null}
       </main>
+
+      {sheet === 'list' ? (
+        <PhoneSheet label="Today's exercises" onClose={() => setSheet(null)}>
+          <LogList
+            exercises={exercises}
+            current={current}
+            setsLogged={view.setsLogged}
+            setsPlanned={view.setsPlanned}
+            volumeKg={view.volumeKg}
+            skipped={skipped}
+            onOpen={(exerciseId) => { setSheet(null); go({ ex: exerciseId, set: null }); }}
+            onAdd={() => { setSheet(null); go({ add: '1' }); }}
+            pack={pack}
+          />
+        </PhoneSheet>
+      ) : null}
+      {sheet === 'plates' && upLoad != null ? (
+        <PhoneSheet label={`Plates for ${upLoad} kg`} onClose={() => setSheet(null)}>
+          <PlatesCard load={upLoad} />
+        </PhoneSheet>
+      ) : null}
+      {sheet === 'rest' && rest ? (
+        <PhoneSheet label="Rest" onClose={() => setSheet(null)}>
+          <RestCard
+            rest={{ total: rest.total, remaining, over: rest.over }}
+            restSeconds={open?.restSeconds ?? null}
+            upNext={upSaid}
+            onAdjust={adjustRest}
+            onGo={() => { setRunningRest(null); setSheet(null); }}
+            onChange={() => open && setRestFor(open.exerciseId)}
+          />
+        </PhoneSheet>
+      ) : null}
 
       {panelRow && open ? (
         <SetPanel
           view={open}
           row={panelRow}
+          draft={drafts[draftKey(open.exerciseId, panelRow.number)]}
+          clientFirst={view.clientName.split(' ')[0]}
           busy={busy.has(draftKey(open.exerciseId, panelRow.number))}
           skipped={skipped.has(draftKey(open.exerciseId, panelRow.number))}
           onSkip={() => { skip(open.exerciseId, panelRow); go({ set: null }); }}
@@ -1146,6 +1144,17 @@ export function Console({ data }: { data: ConsoleDataX }) {
         />
       ) : null}
 
+      {infoView ? (
+        <ExerciseSheet
+          view={infoView}
+          libraryId={infoView.libraryId}
+          clientId={view.clientId}
+          clientFirst={view.clientName.split(' ')[0]}
+          plan={[planLineOf(infoView), infoView.restSeconds ? `rest ${clockOf(infoView.restSeconds)}` : null].filter(Boolean).join(' · ') || null}
+          onClose={() => go({ info: null })}
+        />
+      ) : null}
+
       {histView ? (
         <HistorySheet
           name={histView.name}
@@ -1162,6 +1171,7 @@ export function Console({ data }: { data: ConsoleDataX }) {
 
       {addOpen ? (
         <AddPanel
+          clientFirst={view.clientName.split(' ')[0]}
           recents={data.recents}
           library={library}
           complete={libraryComplete}

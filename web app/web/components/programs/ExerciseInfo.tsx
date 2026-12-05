@@ -241,6 +241,32 @@ function InProgram({
   );
 }
 
+/**
+ * THE SHAPE OF WHAT IS COMING, while the one-exercise read is in flight: tags, two short sections, a list. A shimmer
+ * rather than a spinner so the panel does not change shape when the words land — they fade in over the same lines.
+ */
+export function ExerciseInfoSkeleton({ busy = true }: { busy?: boolean }) {
+  return (
+    <div className="xi xi--sk" aria-busy={busy} aria-label="Loading the exercise" role="status">
+      <div className="xi__tags">
+        {[44, 62, 50, 70].map((w, i) => <i key={i} className="xi__bone" style={{ width: w, height: 20 }} />)}
+      </div>
+      {[[56, 120], [64, 90]].map(([k, v], i) => (
+        <div className="xi__s" key={i}>
+          <i className="xi__bone" style={{ width: k, height: 10 }} />
+          <i className="xi__bone" style={{ width: v, height: 13, marginTop: 8 }} />
+        </div>
+      ))}
+      <div className="xi__s">
+        <i className="xi__bone" style={{ width: 72, height: 10 }} />
+        {['92%', '78%', '85%', '64%'].map((w, i) => (
+          <i key={i} className="xi__bone" style={{ width: w, height: 12, marginTop: 9 }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="xi__s">
@@ -274,7 +300,10 @@ export function ExerciseInfoView({
   context,
   onBack,
   backLabel = 'Library',
+  after,
 }: {
+  /** Drawn under the details once they have arrived — never under the placeholder, where it would jump. */
+  after?: React.ReactNode;
   exercise?: ExerciseWire | null;
   exerciseId?: string;
   fallbackName?: string;
@@ -335,15 +364,20 @@ export function ExerciseInfoView({
       </button>
       <p className="xiview__nm">{row?.name ?? fallbackName ?? 'This exercise'}</p>
       {row ? (
-        <ExerciseInfo exercise={row} context={context} alternatives={alternatives} />
+        <>
+          <ExerciseInfo exercise={row} context={context} alternatives={alternatives} />
+          {after ? <div className="xiview__after">{after}</div> : null}
+        </>
       ) : failed ? (
         <p className="xi__none">
           Could not load this one. It is still in the program — a row whose exercise the library
           cannot answer for keeps its prescription.
         </p>
-      ) : pending ? (
-        <p className="xi__none">Loading…</p>
-      ) : null}
+      ) : (
+        /* From the first frame, not only once the transition reports pending: the gap between the two was a blank
+           panel and then a snap. */
+        <ExerciseInfoSkeleton busy={pending || !row} />
+      )}
     </div>
   );
 }

@@ -36,12 +36,14 @@ export function FinishLog({
   routeId,
   workoutId,
   ready = true,
+  label = 'Finish the log',
 }: {
   routeId: string;
   workoutId: string;
   /** Every planned set is in. Until then the button is secondary: lime is the set in front
    *  of the trainer, not the door out (24 Nov 2026). It always works — a short session ends. */
   ready?: boolean;
+  label?: string;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -55,7 +57,7 @@ export function FinishLog({
 
   return (
     <Button variant={ready ? 'primary' : 'secondary'} onClick={finish}>
-      Finish the log
+      {label}
     </Button>
   );
 }

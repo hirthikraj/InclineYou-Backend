@@ -109,7 +109,7 @@ export function fieldValue(row: LogSetRow, draft: Draft | undefined, which: keyo
  * nothing, so one press logs it there too. Last time still wins where it exists:
  * it is what the client actually did.
  */
-function suggestion(row: LogSetRow, which: 'load' | 'reps'): string {
+export function suggestion(row: LogSetRow, which: 'load' | 'reps'): string {
   if (row.done) return '';
   // Kilograms and repetitions only — the two the history and the target both map onto.
   if (which === 'load' ? !LOAD[row.loadKind].kilograms : !EFFORT[row.effortKind].repetitions) return '';

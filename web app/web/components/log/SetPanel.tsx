@@ -4,15 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { LogExerciseViewX as LogExerciseView, LogSetRowX as LogSetRow } from '@/lib/sessionlog/select';
 import { EFFORT, LOAD } from '@/lib/sessionlog/kinds';
-import { effortHead, effortText, hasLoadBox, loadHead, loadText, parseEffort, parseLoad } from './kindfields';
+import { effortHead, effortText, hasLoadBox, loadHead, loadText, parseEffort, parseLoad, stepEffort, stepLoad } from './kindfields';
+import { HOW_HARD, Stepper } from './Focus';
+import { suggestion, type Draft } from './SetGrid';
 import { Trash } from './Icons';
 import { useDismiss } from '@/lib/ui/dismiss';
 import { usePhone } from '@/lib/ui/phone';
 import { ScreenSheet } from '@/web-components/ui/ScreenSheet';
 import { Button } from '@/web-components/ui/Button';
 import { Tag } from '@/web-components/ui/Tag';
-import { Chip } from '@/web-components/ui/Chip';
-import { TextField } from '@/web-components/ui/Field';
 
 /**
  * FRAME 1b — ONE SET, IN FULL.
@@ -47,9 +47,14 @@ export function SetPanel({
   onSkip,
   onUnskip,
   onRemoveSlot,
+  draft,
+  clientFirst,
 }: {
   view: LogExerciseView;
   row: LogSetRow;
+  /** What the set card already holds for this set, so the panel opens on the same numbers. */
+  draft?: Draft;
+  clientFirst: string;
   onSave: (values: { load: number | null; effort: number | null; rpe: number | null; notes: string | null }) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -62,22 +67,25 @@ export function SetPanel({
   /** Given only for an extra slot nobody has logged. */
   onRemoveSlot?: () => void;
 }) {
-  // The boxes hold what is logged, in the set's own kind: `80`, `1:30`, `400`.
-  const [load, setLoad] = useState(loadText(row.loadValue));
-  const [reps, setReps] = useState(effortText(row.effortKind, row.effortValue));
+  /* The boxes open on what is logged — else on what the set card shows: typed, or offered (last time's numbers,
+     else the plan's), so a note on a set still to do does not start from empty boxes. */
+  const offeredEffort =
+    suggestion(row, 'reps') ||
+    (row.target?.effort != null && !EFFORT[row.effortKind].repetitions ? effortText(row.effortKind, row.target.effort) : '');
+  const [load, setLoad] = useState(row.done ? loadText(row.loadValue) : draft?.load ?? suggestion(row, 'load'));
+  const [reps, setReps] = useState(row.done ? effortText(row.effortKind, row.effortValue) : draft?.reps ?? offeredEffort);
   const [localMessage, setLocalMessage] = useState<string | null>(null);
   const loadBox = hasLoadBox(row.loadKind, row.effortKind);
-  const [rpe, setRpe] = useState<number | null>(row.rpe);
+  const [rpe, setRpe] = useState<number | null>(row.rpe ?? (draft?.rpe ? Number(draft.rpe) : null));
   const [note, setNote] = useState(row.note ?? '');
-  const first = useRef<HTMLInputElement | null>(null);
   const phone = usePhone();
 
   /* Not on a phone (21 Nov 2026): a focused field raises the keyboard over the RPE and the note —
      the two things the set number is tapped for — before the trainer has seen the sheet. */
+  const first = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (phone) return;
-    first.current?.focus();
-    first.current?.select();
+    first.current?.querySelector('input')?.focus();
     // Once, on arrival; `phone` does not change while the panel is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -116,69 +124,77 @@ export function SetPanel({
     </Button>
   );
 
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') { e.preventDefault(); save(); }
+  };
+  const addNote = (words: string) =>
+    setNote((held) => (held.trim() ? `${held.trim().replace(/[.,;]$/, '')}, ${words.toLowerCase()}` : words));
+  const L = LOAD[row.loadKind];
+  const E = EFFORT[row.effortKind];
+
   const body = (
     <>
-          <div className="grid2">
+          <p className="setp__last">
+            {row.previous ? <>Last time: <b>{row.previous.replace(' kg', '')}</b></> : 'First time on this one'}
+            {row.targetSaid ? <span> · plan {row.targetSaid}</span> : null}
+          </p>
+          <div className="lgx-steps setp__steps" data-one={!loadBox || undefined} ref={first}>
             {loadBox ? (
-              <TextField
-                label={loadHead(row.loadKind)}
-                id="set-load"
-                numeric
-                ref={first}
-                inputMode={LOAD[row.loadKind].inputMode}
+              <Stepper
+                label={L.kilograms ? 'Weight · kg' : loadHead(row.loadKind)}
                 value={load}
-                onChange={(e) => setLoad(e.target.value)}
+                offered={false}
+                inputMode={L.inputMode}
+                hint=""
+                onKey={onKey}
+                onChange={setLoad}
+                onStep={(sign) => setLoad(stepLoad(row.loadKind, load, sign))}
               />
-            ) : (
-              <div className="fld">
-                <span className="fld__l">Load</span>
-                <p className="small ink3" style={{ paddingTop: 9 }}>
-                  No load. The column stays and says so.
-                </p>
-              </div>
-            )}
-            <TextField
-              label={effortHead(row.effortKind)}
-              id="set-reps"
-              numeric
-              ref={loadBox ? undefined : first}
-              inputMode={EFFORT[row.effortKind].inputMode}
+            ) : null}
+            <Stepper
+              label={E.repetitions ? 'Reps' : effortHead(row.effortKind) + (E.timer ? ' · m:ss' : E.unit ? ` · ${E.unit}` : '')}
               value={reps}
-              onChange={(e) => setReps(e.target.value)}
+              offered={false}
+              inputMode={E.timer ? 'text' : E.inputMode}
+              hint=""
+              onKey={onKey}
+              onChange={setReps}
+              onStep={(sign) => setReps(stepEffort(row.effortKind, reps, sign))}
             />
           </div>
 
-          <p className="micro" style={{ margin: '18px 0 8px' }}>Effort · RPE</p>
-          <div className="wk" role="group" aria-label="RPE">
-            {[6, 7, 8, 9, 10].map((n) => (
-              <Chip
-                pressed={rpe === n}
-                key={n}
-                onClick={() => setRpe(rpe === n ? null : n)}
+          <p className="setp__k">Effort · RPE</p>
+          <div className="setp__rpe" role="group" aria-label="Effort, RPE">
+            {HOW_HARD.map((h) => (
+              <button
+                key={h.v}
+                type="button"
+                className="lgx-hard__b"
+                aria-pressed={rpe === h.v}
+                onClick={() => setRpe(rpe === h.v ? null : h.v)}
               >
-                {n}
-              </Chip>
+                <b>{h.v}</b>
+                {h.w ? <small>{h.w}</small> : null}
+              </button>
             ))}
           </div>
-          <p className="small" style={{ marginTop: 7 }}>
-            Optional, and the reason a log written by a coach is worth more than one written by a
-            lifter.
-          </p>
+          <p className="setp__h">Optional. How many more reps could {clientFirst} have done? 10 is none.</p>
 
-          <p className="micro" style={{ margin: '18px 0 8px' }}>
-            <label htmlFor="set-note">Note</label>
-          </p>
+          <p className="setp__k"><label htmlFor="set-note">Note on this set</label></p>
           <textarea
             id="set-note"
-            className="ctl"
-            style={{ height: 70, padding: '8px 11px', resize: 'none', fontFamily: 'var(--tx-font)', textAlign: 'left' }}
+            className="setp__note"
+            rows={3}
+            maxLength={500}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
-          <p className="small" style={{ marginTop: 7 }}>
-            Two lines under the row in the table — read next week with the same set in front of you,
-            not in an inbox.
-          </p>
+          <div className="setp__chips" role="group" aria-label="Add to the note">
+            {quickNotes(view.name).map((w) => (
+              <button key={w} type="button" onClick={() => addNote(w)}>+ {w}</button>
+            ))}
+          </div>
+          <p className="setp__h">Shows under this set next time you log {view.name.toLowerCase()}, right where you need it.</p>
 
           {localMessage ?? message ? (
             <p className="msg msg--err" style={{ marginTop: 14 }} role="alert">{localMessage ?? message}</p>
@@ -191,7 +207,7 @@ export function SetPanel({
                 the way an unticked set is in Strong or Hevy — and *Log set* moves past it);
               · skipped → *Undo the skip*;
               · an extra slot nobody logged → *Remove this slot*. */}
-          <div style={{ marginTop: 22, borderTop: '1px solid var(--tx-line)', paddingTop: 14 }}>
+          <div className="setp__act">
             {row.done ? (
               <>
                 <Button
@@ -206,18 +222,14 @@ export function SetPanel({
                 >
                   <Trash /> Delete this set
                 </Button>
-                <p className="small" style={{ marginTop: 6 }}>
-                  Goes straight through, with an undo behind it.{' '}
-                  <b className="ink">Undo after, never confirm before</b> — the one exception in this
-                  whole screen is discarding a session.
-                </p>
+                <p className="setp__h">No &ldquo;are you sure&rdquo;: you can undo it right after.</p>
               </>
             ) : onRemoveSlot ? (
               <>
                 <Button variant="ghost" onClick={() => dismissThen(onRemoveSlot)}>
                   <Trash /> Remove this slot
                 </Button>
-                <p className="small" style={{ marginTop: 6 }}>
+                <p className="setp__h">
                   An extra set nobody has logged. Taking it back writes nothing.
                 </p>
               </>
@@ -226,7 +238,7 @@ export function SetPanel({
                 <Button variant="ghost" onClick={() => onUnskip && dismissThen(onUnskip)}>
                   Undo the skip
                 </Button>
-                <p className="small" style={{ marginTop: 6 }}>
+                <p className="setp__h">
                   It goes back to being the next set to log.
                 </p>
               </>
@@ -235,8 +247,8 @@ export function SetPanel({
                 <Button variant="ghost" onClick={() => onSkip && dismissThen(onSkip)} disabled={!onSkip}>
                   Skip this set
                 </Button>
-                <p className="small" style={{ marginTop: 6 }}>
-                  The client did not do it. It stays not done, and <i>Log set</i> moves on to the next one.
+                <p className="setp__h">
+                  The client did not do it. It stays not done, and the next set comes up.
                 </p>
               </>
             )}
@@ -276,22 +288,40 @@ export function SetPanel({
       <div
         ref={panelRef}
         className={`panel${closing ? ' panel--out' : ''}`}
-        style={{ width: 380 }}
+        style={{ width: 400 }}
         role="dialog"
         aria-label={`${view.name}, set ${row.number}`}
       >
-        <div className="panel__hd">
+        <div className="panel__hd setp__hd">
           <span className="panel__t">{view.name} · set {row.number}</span>
-          {row.pr ? <Tag tone="pr" style={{ marginLeft: 'auto' }}>Record</Tag> : null}
+          {row.pr ? <Tag tone="pr">Record</Tag> : null}
+          <button type="button" className="setp__x" onClick={dismiss} aria-label="Close">
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
+          </button>
         </div>
 
         <div className="panel__body">{body}</div>
 
-        <div className="panel__foot">
-          <Button variant="ghost" onClick={dismiss}>Cancel</Button>
-          {saveButton()}
+        <div className="panel__foot setp__foot">
+          <button type="button" className="setp__cancel" onClick={dismiss}>Cancel</button>
+          <button type="button" className="setp__save" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save the set'}</button>
         </div>
       </div>
     </>
   );
+}
+
+/**
+ * A few words a trainer writes on a set again and again, one tap each, added to the note (never replacing it). A
+ * squat or a lunge gets the knee and depth ones; everything gets the general ones. Plain words, nothing scored.
+ */
+function quickNotes(name: string): string[] {
+  const n = name.toLowerCase();
+  const out: string[] = [];
+  if (/squat|lunge|split|step.?up|leg press/.test(n)) out.push('Knees caving', 'Great depth');
+  else if (/deadlift|rdl|good morning|hinge|row/.test(n)) out.push('Back rounding', 'Good hinge');
+  else if (/press|bench|push/.test(n)) out.push('Elbows flared', 'Good lockout');
+  if (/deadlift|row|pull|curl|carry|hang/.test(n)) out.push('Grip gave out');
+  out.push('Slow on the way up', 'Felt easy', 'Felt heavy');
+  return out.slice(0, 6);
 }

@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { Plus } from './Icons';
+import { InfoGlyph } from './Focus';
+import { ExerciseInfoView } from '@/components/programs/ExerciseInfo';
+import { readExercise } from '@/lib/exercises/read';
 import { Check, Search } from '@/components/shell/Icons';
 import { useDismiss } from '@/lib/ui/dismiss';
 import { usePhone } from '@/lib/ui/phone';
 import { ScreenSheet } from '@/web-components/ui/ScreenSheet';
-import { Button } from '@/web-components/ui/Button';
-import { Segment as SegmentGroup, SegmentButton } from '@/web-components/ui/Segment';
 
 export type AddScope = 'today' | 'program';
 
@@ -51,7 +52,9 @@ export function AddPanel({
   message = null,
   onPick,
   onClose,
+  clientFirst = 'this client',
 }: {
+  clientFirst?: string;
   recents: { exerciseId: string; name: string; meta: string; isCustom: boolean }[];
   library: { id: string; name: string; muscleGroup: string | null; isCustom: boolean }[];
   already: Set<string>;
@@ -92,31 +95,52 @@ export function AddPanel({
     });
   };
   const addedMark = (id: string) => (picked.includes(id)
-    ? <span className="small ink3" style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><Check size={14} />{onPlan.includes(id) ? 'Added · on the plan' : 'Added'}</span>
-    : <Plus size={16} />);
-  const scopeLine = scope === 'program'
-    ? 'Goes into today’s log and onto their plan from the next session.'
-    : 'Goes into today’s log only. The program does not change.';
+    ? <span className="addp__on"><Check size={13} />{onPlan.includes(id) ? 'On the plan' : 'Added'}</span>
+    : <span className="addp__add"><Plus size={13} /> Add</span>);
+  /* The ⓘ is its own button BESIDE the row's (a button cannot hold a button), and opens the movement's details in
+     place of the list — the program library's pattern — with Add there too. */
+  const [info, setInfo] = useState<{ id: string; name: string } | null>(null);
+  /* Which exercise's details have ARRIVED. The foot's Add waits on the same read the view makes (`readExercise`
+     shares one request), so the button turns on with the words rather than before them. */
+  const [readyId, setReadyId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!info) return;
+    let live = true;
+    void readExercise(info.id).then(() => { if (live) setReadyId(info.id); });
+    return () => { live = false; };
+  }, [info]);
+  const infoReady = info !== null && readyId === info.id;
+  const row = (id: string, name: string, meta: React.ReactNode, mono = false) => (
+    <li key={id} className="addp__li">
+      <button className="addp__row" type="button" aria-pressed={picked.includes(id)} onClick={() => pick(id)}>
+        <span className="addp__t">
+          <b>{name}</b>
+          <span className={mono ? 'addp__m addp__m--mono' : 'addp__m'}>{meta}</span>
+        </span>
+        {addedMark(id)}
+      </button>
+      <button type="button" className="addp__info" onClick={() => setInfo({ id, name })} aria-label={`About ${name}`} title="About this exercise">
+        <InfoGlyph />
+      </button>
+    </li>
+  );
   const scopeEl = (
-    <div className="addx__scope">
-      <p className="micro" style={{ margin: '0 0 7px' }}>Where does it go?</p>
-      <SegmentGroup label="Where the exercise goes" mode="single">
-        <SegmentButton mode="single" pressed={scope === 'today'} onClick={() => setScope('today')}>
-          Today only
-        </SegmentButton>
-        <SegmentButton
-          mode="single"
-          pressed={scope === 'program'}
+    <div className="addp__scope">
+      <div className="addp__seg" role="radiogroup" aria-label="Where the exercise goes">
+        <button type="button" role="radio" aria-checked={scope === 'today'} onClick={() => setScope('today')}>
+          <b>Today only</b><small>The plan stays as it is</small>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={scope === 'program'}
           disabled={!hasProgram}
           onClick={() => setScope('program')}
           title={hasProgram ? undefined : 'This session is not from a program, so there is no plan to add it to.'}
         >
-          Today and the plan
-        </SegmentButton>
-      </SegmentGroup>
-      <p className="small ink3" style={{ margin: '7px 0 0' }}>
-        {hasProgram ? scopeLine : 'Goes into today’s log only. This session is not from a program, so there is no plan to add it to.'}
-      </p>
+          <b>Today and the plan</b><small>{hasProgram ? 'From the next session on' : 'No program behind this one'}</small>
+        </button>
+      </div>
       {message ? <p className="msg msg--err" role="alert" style={{ marginTop: 8 }}>{message}</p> : null}
     </div>
   );
@@ -136,8 +160,10 @@ export function AddPanel({
   }, [dismiss]);
 
   const groups = useMemo(() => {
-    const seen = new Set(library.map((e) => e.muscleGroup).filter(Boolean) as string[]);
-    return [...seen].sort().slice(0, 3);
+    /* The muscles the library has most of, not the first three alphabetically (abductors, abs, adductors). */
+    const count = new Map<string, number>();
+    for (const e of library) if (e.muscleGroup) count.set(e.muscleGroup, (count.get(e.muscleGroup) ?? 0) + 1);
+    return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([g]) => g);
   }, [library]);
 
   const mine = useMemo(() => library.filter((e) => e.isCustom), [library]);
@@ -159,7 +185,18 @@ export function AddPanel({
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (q.length >= 2) {
-      const local = library.filter((e) => e.name.toLowerCase().includes(q));
+      /* A word that starts with what was typed first (*row* finds the rows before *crow pose*), then the rest. */
+      const rank = (name: string) => {
+        const n = name.toLowerCase();
+        if (n.startsWith(q)) return 0;
+        if (new RegExp(`\\b${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(n)) return 1;
+        return 2;
+      };
+      const local = library
+        .filter((e) => e.name.toLowerCase().includes(q))
+        .map((e, i) => ({ e, r: rank(e.name), i }))
+        .sort((a, b) => a.r - b.r || a.i - b.i)
+        .map((x) => x.e);
       const seen = new Set(local.map((e) => e.id));
       const ahead = complete ? [] : remote;
       return [...local, ...ahead.filter((e) => !seen.has(e.id))].slice(0, 40);
@@ -174,101 +211,77 @@ export function AddPanel({
 
   const recentRows = recents.filter((r) => !already.has(r.exerciseId) || picked.includes(r.exerciseId));
 
-  const body = (
+  const chip = (key: string, label: React.ReactNode, on: boolean, n?: number) => (
+    <button key={key} type="button" className="addp__chip" aria-pressed={on} onClick={() => { setFilter(key); setQuery(''); }}>
+      {label}{n ? <small>{n}</small> : null}
+    </button>
+  );
+  const cap = (g: string) => g.charAt(0).toUpperCase() + g.slice(1);
+
+  const infoBody = info ? (
+    <div className="addp__view">
+      <ExerciseInfoView
+        exerciseId={info.id}
+        fallbackName={info.name}
+        onBack={() => setInfo(null)}
+        backLabel="Back to the list"
+      />
+    </div>
+  ) : null;
+
+  const body = info ? infoBody : (
     <>
-          <label className="search">
-            <Search size={15} />
+          <label className="addp__search">
+            <Search size={16} />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={`Search ${library.length.toLocaleString('en-IN')} exercises`}
               aria-label="Search the exercise library"
             />
+            {query ? <button type="button" className="addp__clear" onClick={() => setQuery('')} aria-label="Clear the search">×</button> : null}
           </label>
 
-          <div style={{ marginTop: 10 }}>
-            {/* A pick-one filter: the shared neutral pills, not lime chips (24 Nov 2026). */}
-            <SegmentGroup label="Filter the library" mode="single">
-              <SegmentButton mode="single" pressed={filter === 'recent' && !query} onClick={() => { setFilter('recent'); setQuery(''); }}>
-                Recent
-              </SegmentButton>
-              <SegmentButton mode="single" pressed={filter === 'yours'} count={mine.length} onClick={() => { setFilter('yours'); setQuery(''); }}>
-                Yours
-              </SegmentButton>
-              {groups.map((g) => (
-                <SegmentButton mode="single" pressed={filter === g} key={g} onClick={() => { setFilter(g); setQuery(''); }}>
-                  {g}
-                </SegmentButton>
-              ))}
-              <SegmentButton mode="single" pressed={filter === 'all'} onClick={() => { setFilter('all'); setQuery(''); }}>
-                All
-              </SegmentButton>
-            </SegmentGroup>
+          <div className="addp__chips" role="group" aria-label="Filter the library">
+            {chip('recent', 'Recent', filter === 'recent' && !query)}
+            {mine.length ? chip('yours', 'Yours', filter === 'yours' && !query, mine.length) : null}
+            {groups.map((g) => chip(g, cap(g), filter === g && !query))}
+            {chip('all', 'All', filter === 'all' && !query)}
           </div>
 
           {results === null ? (
             <>
-              <p className="micro" style={{ margin: '18px 0 7px' }}>Done before</p>
+              <p className="addp__k">Done with {clientFirst} before</p>
               {recentRows.length ? (
-                <div className="lgl">
-                  {recentRows.map((r) => (
-                    <button className="lrow" type="button" key={r.exerciseId} aria-pressed={picked.includes(r.exerciseId)} onClick={() => pick(r.exerciseId)}>
-                      <span className="lrow__m" style={{ flex: 1 }}>
-                        <span className="lrow__t">{r.name}</span>
-                        <span className="lrow__s">{r.meta}</span>
-                      </span>
-                      {addedMark(r.exerciseId)}
-                    </button>
-                  ))}
-                </div>
+                <ul className="addp__list">
+                  {recentRows.map((r) => row(r.exerciseId, r.name, r.meta.replace(/^last:/, 'Last:'), true))}
+                </ul>
               ) : (
-                <p className="small ink3">
-                  Nothing logged with this client yet. Search, or pick from <b className="ink">Yours</b>.
-                </p>
+                <p className="addp__empty">Nothing logged with {clientFirst} yet. Search, or pick from <b>Yours</b>.</p>
               )}
-              <p className="small" style={{ marginTop: 7 }}>
-                Recents first, and every one carries what was last lifted on it — so the choice is
-                made on numbers rather than on a name.
-              </p>
 
               {mine.length ? (
                 <>
-                  <p className="micro" style={{ margin: '18px 0 7px' }}>Yours</p>
-                  <div className="lgl">
-                    {mine.slice(0, 6).map((e) => (
-                      <button className="lrow" type="button" key={e.id} aria-pressed={picked.includes(e.id)} onClick={() => pick(e.id)}>
-                        <span className="lrow__m" style={{ flex: 1 }}>
-                          <span className="lrow__t">{e.name}</span>
-                          <span className="lrow__s">yours{e.muscleGroup ? ` · ${e.muscleGroup}` : ''}</span>
-                        </span>
-                        {addedMark(e.id)}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="small" style={{ marginTop: 7 }}>
-                    A movement invented for one client&rsquo;s shoulder is the one a trainer hunts
-                    for hardest.
-                  </p>
+                  <p className="addp__k">Yours</p>
+                  <ul className="addp__list">
+                    {mine.slice(0, 6).map((e) => row(e.id, e.name, <>Your own{e.muscleGroup ? ` · ${cap(e.muscleGroup)}` : ''}</>))}
+                  </ul>
                 </>
               ) : null}
             </>
           ) : (
-            <div className="lgl" style={{ marginTop: 14 }}>
-              {results.map((e) => (
-                <button className="lrow" type="button" key={e.id} aria-pressed={picked.includes(e.id)} onClick={() => pick(e.id)}>
-                  <span className="lrow__m" style={{ flex: 1 }}>
-                    <span className="lrow__t">{e.name}</span>
-                    <span className="lrow__s">
-                      {e.isCustom ? 'yours' : e.muscleGroup ?? 'library'}
-                    </span>
-                  </span>
-                  {addedMark(e.id)}
-                </button>
-              ))}
-              {results.length === 0 ? (
-                <p className="small ink3" style={{ padding: 12 }}>Nothing in the library matches that.</p>
-              ) : null}
-            </div>
+            <>
+              <p className="addp__k">
+                {query.trim().length >= 2 ? `${results.length === 40 ? '40+' : results.length} matching` : filter === 'yours' ? 'Yours' : filter === 'all' ? 'The library' : cap(filter)}
+              </p>
+              {results.length ? (
+                <ul className="addp__list">
+                  {results.map((e) => row(e.id, e.name, e.isCustom ? 'Your own' : e.muscleGroup ? cap(e.muscleGroup) : 'Library'))}
+                </ul>
+              ) : (
+                <p className="addp__empty">Nothing in the library matches that.</p>
+              )}
+            </>
           )}
     </>
   );
@@ -287,8 +300,7 @@ export function AddPanel({
         closing={closing}
         surfaceRef={panelRef}
       >
-        {scopeEl}
-        {body}
+        <div className="addp">{scopeEl}{body}</div>
       </ScreenSheet>
     );
   }
@@ -303,29 +315,46 @@ export function AddPanel({
       <div
         ref={panelRef}
         className={`panel${closing ? ' panel--out' : ''}`}
-        style={{ width: 420 }}
+        style={{ width: 440 }}
         role="dialog"
         aria-label="Add an exercise"
       >
-        <div className="panel__hd">
+        <div className="panel__hd setp__hd">
           <span className="panel__t">Add an exercise</span>
+          {picked.length ? <span className="tag tag--ok">{picked.length} added</span> : null}
+          <button type="button" className="setp__x" onClick={dismiss} aria-label="Close">
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
+          </button>
         </div>
 
-        <div className="panel__body">{scopeEl}{body}</div>
+        <div className="panel__body addp">{body}</div>
 
-        <div className="panel__foot">
-          <span className="small" style={{ marginRight: 'auto', maxWidth: '26ch' }}>
-            {picked.length === 0
-              ? 'Pick as many as you need.'
-              : onPlan.length === 0
-                ? 'In today’s log only.'
-                : onPlan.length === picked.length
-                  ? 'In today’s log and on the plan.'
-                  : `${onPlan.length} of ${picked.length} also on the plan.`}
-          </span>
-          {picked.length > 0
-            ? <Button variant="primary" onClick={dismiss}>Done · {picked.length} added</Button>
-            : <Button variant="ghost" onClick={dismiss}>Cancel</Button>}
+        <div className="panel__foot addp__foot">
+          {scopeEl}
+          <div className="setp__foot">
+            <button type="button" className="setp__cancel" onClick={dismiss}>{picked.length ? 'Close' : 'Cancel'}</button>
+            {info ? (
+              <button
+                type="button"
+                className="setp__save addp__footadd"
+                data-ready={infoReady || undefined}
+                disabled={!infoReady || picked.includes(info.id)}
+                onClick={() => pick(info.id)}
+              >
+                {infoReady ? (
+                  <span className="addp__footl">
+                    {picked.includes(info.id) ? (onPlan.includes(info.id) ? 'Added · on the plan' : 'Added') : `Add ${info.name}`}
+                  </span>
+                ) : (
+                  <i className="xi__bone addp__footsk" aria-label="Loading" />
+                )}
+              </button>
+            ) : (
+              <button type="button" className="setp__save" disabled={picked.length === 0} onClick={dismiss}>
+                {picked.length ? `Done · ${picked.length} added` : 'Pick one or more'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </>
