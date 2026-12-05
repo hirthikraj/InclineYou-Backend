@@ -36,12 +36,13 @@ public class JoinJdbcRepository {
     // ── the link ─────────────────────────────────────────────────────────────
 
     public record Link(UUID id, String slug, boolean takingJoins, String welcomeLine, List<JoinQuestion> questions,
-                       List<UUID> packIds, boolean allowNoPlan, String welcomeMessage, UUID checkInTemplateId, long updatedAt) {}
+                       List<UUID> packIds, boolean allowNoPlan, String welcomeMessage, UUID checkInTemplateId, long updatedAt,
+                       boolean showPrices) {}
 
     public Optional<Link> link(UUID trainerId, UUID tenantId) {
         return jdbc.query("""
                 SELECT id, slug, taking_joins, welcome_line, questions::text AS questions, pack_ids, allow_no_plan,
-                       welcome_message, check_in_template_id, updated_at
+                       welcome_message, check_in_template_id, updated_at, show_prices
                   FROM join_link WHERE trainer_id = :tid::uuid AND tenant_id = :ten::uuid
                 """, Map.of("tid", trainerId.toString(), "ten", tenantId.toString()), (rs, i) -> link(rs)).stream().findFirst();
     }
@@ -57,7 +58,7 @@ public class JoinJdbcRepository {
     /** Insert or replace the whole row. */
     public void save(UUID trainerId, UUID tenantId, String slug, boolean takingJoins, String welcomeLine,
                      List<JoinQuestion> questions, List<UUID> packIds, boolean allowNoPlan, String welcomeMessage,
-                     UUID checkInTemplateId) {
+                     UUID checkInTemplateId, Boolean showPrices) {
         var p = new HashMap<String, Object>();
         p.put("tid", trainerId.toString());
         p.put("ten", tenantId.toString());
@@ -69,14 +70,17 @@ public class JoinJdbcRepository {
         p.put("nop", allowNoPlan);
         p.put("msg", welcomeMessage);
         p.put("tpl", checkInTemplateId == null ? null : checkInTemplateId.toString());
+        p.put("sp", showPrices);
         jdbc.update("""
                 INSERT INTO join_link (trainer_id, tenant_id, slug, taking_joins, welcome_line, questions, pack_ids, allow_no_plan,
-                                       welcome_message, check_in_template_id)
-                VALUES (:tid::uuid, :ten::uuid, :slug, :on, :line, :q::jsonb, :packs::uuid[], :nop, :msg, :tpl::uuid)
+                                       welcome_message, check_in_template_id, show_prices)
+                VALUES (:tid::uuid, :ten::uuid, :slug, :on, :line, :q::jsonb, :packs::uuid[], :nop, :msg, :tpl::uuid,
+                        COALESCE(CAST(:sp AS boolean), true))
                 ON CONFLICT (tenant_id, trainer_id) DO UPDATE
                    SET slug = EXCLUDED.slug, taking_joins = EXCLUDED.taking_joins, welcome_line = EXCLUDED.welcome_line,
                        questions = EXCLUDED.questions, pack_ids = EXCLUDED.pack_ids, allow_no_plan = EXCLUDED.allow_no_plan,
-                       welcome_message = EXCLUDED.welcome_message, check_in_template_id = EXCLUDED.check_in_template_id
+                       welcome_message = EXCLUDED.welcome_message, check_in_template_id = EXCLUDED.check_in_template_id,
+                       show_prices = COALESCE(CAST(:sp AS boolean), join_link.show_prices)
                 """, p);
     }
 
@@ -222,7 +226,7 @@ public class JoinJdbcRepository {
         return new Link(rs.getObject("id", UUID.class), rs.getString("slug"), rs.getBoolean("taking_joins"),
                 rs.getString("welcome_line"), questions(rs.getString("questions")), ids, rs.getBoolean("allow_no_plan"),
                 rs.getString("welcome_message"), rs.getObject("check_in_template_id", UUID.class),
-                rs.getTimestamp("updated_at").toInstant().toEpochMilli());
+                rs.getTimestamp("updated_at").toInstant().toEpochMilli(), rs.getBoolean("show_prices"));
     }
 
     /**

@@ -64,14 +64,22 @@ public class PublicJoinService {
             plans.add(new JoinCard.Plan(p.path("id").asString(), p.path("name").asString(), p.path("service").asString(),
                     p.path("basis").asString(), p.path("sessions").isNumber() ? p.path("sessions").asInt() : null,
                     p.path("validity_days").isNumber() ? p.path("validity_days").asInt() : null,
-                    p.path("amount").decimalValue().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(),
+                    p.path("amount").isNumber() ? p.path("amount").decimalValue().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() : null,
                     p.path("currency").asString()));
         }
         List<JoinQuestion> questions = JoinJdbcRepository.questions(c.path("questions").toString());
         return new JoinCard("open", text(c, "welcome_line"), questions, plans, c.path("allow_no_plan").asBoolean(true), trainer,
                 props.getPrivacy().getPolicyVersion(), props.getPrivacy().getInviteSummary(),
                 text(t, "city"), text(t, "phone"), experience(t.path("experience")), notes(t.path("speciality_notes")), notes(t.path("language_levels")),
-                work(t.path("work")), text(t, "google_reviews_url"), text(t, "website_url"), text(t, "facebook_url"));
+                work(t.path("work")), text(t, "google_reviews_url"), text(t, "website_url"), text(t, "facebook_url"),
+                c.path("show_prices").asBoolean(true), text(c, "most_chosen_pack_id"), hours(c.path("hours")));
+    }
+
+    /** V62: the working week off join_card(). */
+    private static List<JoinCard.Hours> hours(JsonNode h) {
+        var out = new ArrayList<JoinCard.Hours>();
+        for (JsonNode w : h) out.add(new JoinCard.Hours(w.path("weekday").asInt(), w.path("start").asString(), w.path("end").asString()));
+        return out;
     }
 
     /** V60: how and where they coach, off join_card(). */

@@ -197,3 +197,33 @@ export async function submitJoinRequest(slug: string, otp: string, s: JoinSubmis
   await clearJoinSitting();
   return { ok: true, ...done };
 }
+
+export type ShowPricesResult = { ok: true; showPrices: boolean } | { ok: false; message: string };
+
+/**
+ * The owner bar's *Show prices* switch on "Open my page" (5 Dec 2026, V62). Like `setPackOnJoinPage`, it reads the link as
+ * it stands now and writes it back with only `showPrices` changed — jl-a2 takes the whole form.
+ */
+export async function setShowPrices(on: boolean): Promise<ShowPricesResult> {
+  try {
+    const link = await api<JoinLinkWire>('/v1/join-link');
+    if (!link.exists) return { ok: false, message: 'Set up your join page first, under Clients → Join link.' };
+    const write: JoinLinkWrite = {
+      slug: link.slug,
+      takingJoins: link.takingJoins,
+      welcomeLine: link.welcomeLine,
+      questions: link.questions,
+      packIds: link.packIds,
+      allowNoPlan: link.allowNoPlan,
+      welcomeMessage: link.welcomeMessage,
+      checkInTemplateId: link.checkInTemplateId,
+      showPrices: on,
+    };
+    const saved = await api<JoinLinkWire>('/v1/join-link', { method: 'PUT', body: write });
+    revalidatePath('/my-page');
+    return { ok: true, showPrices: saved.showPrices !== false };
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return { ok: false, ...failure(error, 'Changing your page') };
+  }
+}

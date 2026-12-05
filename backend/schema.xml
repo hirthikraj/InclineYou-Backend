@@ -3114,6 +3114,7 @@
         </column>
         <column name="created_at" type="timestamptz" nullable="false" default="now()" />
         <column name="updated_at" type="timestamptz" nullable="false" default="now()" />
+        <column name="show_prices" type="boolean" nullable="false" default="true" />
       </columns>
       <primaryKey name="join_link_pkey" columns="id" />
       <foreignKeys>

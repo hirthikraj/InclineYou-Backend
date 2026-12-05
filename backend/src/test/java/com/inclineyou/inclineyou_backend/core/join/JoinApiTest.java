@@ -153,6 +153,46 @@ class JoinApiTest {
     }
 
     @Test
+    @DisplayName("V62: prices show until the trainer hides them; the most-chosen pack appears once one has sold; the working week rides along")
+    void joinPage() throws Exception {
+        open();
+        publicMvc.perform(get("/v1/join/arun-prakash"))
+                .andExpect(jsonPath("$.showPrices").value(true))
+                .andExpect(jsonPath("$.plans[0].amount").value("6000.00"))
+                .andExpect(jsonPath("$.mostChosenPlanId").doesNotExist())
+                .andExpect(jsonPath("$.trainerHours").isEmpty());
+        as(get("/v1/join-link")).andExpect(jsonPath("$.showPrices").value(true));
+
+        jdbc.update("INSERT INTO working_hours (trainer_id, weekday, start_time, end_time) VALUES (:t::uuid, 1, '06:00', '11:00')",
+                Map.of("t", me.toString()));
+        UUID client = UUID.randomUUID();
+        jdbc.update("INSERT INTO client (id, trainer_id, tenant_id, name, client_type, status) VALUES (:id::uuid, :t::uuid, :ten::uuid, 'Asha', 'independent', 'active')",
+                Map.of("id", client.toString(), "t", me.toString(), "ten", tenant.toString()));
+        jdbc.update("""
+                INSERT INTO package (id, trainer_id, client_id, pack_id, name, service, basis, sessions_total, sessions_remaining,
+                                     amount, currency, start_date, end_date, due_date)
+                VALUES (gen_random_uuid(), :t::uuid, :c::uuid, :p::uuid, '12 sessions', 'floor', 'sessions', 12, 12,
+                        6000, 'INR', current_date, current_date + 60, current_date)""",
+                Map.of("t", me.toString(), "c", client.toString(), "p", pack.toString()));
+
+        // Hidden: a PUT that names showPrices false; a later PUT that leaves it out keeps it.
+        as(put("/v1/join-link").contentType(MediaType.APPLICATION_JSON).content(
+                "{\"takingJoins\":true,\"questions\":[],\"packIds\":[\"" + pack + "\"],\"allowNoPlan\":true,\"showPrices\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.showPrices").value(false));
+        as(put("/v1/join-link").contentType(MediaType.APPLICATION_JSON).content(
+                "{\"takingJoins\":true,\"questions\":[],\"packIds\":[\"" + pack + "\"],\"allowNoPlan\":true}"))
+                .andExpect(jsonPath("$.showPrices").value(false));
+        publicMvc.perform(get("/v1/join/arun-prakash"))
+                .andExpect(jsonPath("$.showPrices").value(false))
+                .andExpect(jsonPath("$.plans[0].amount").doesNotExist())
+                .andExpect(jsonPath("$.plans[0].sessions").value(12))
+                .andExpect(jsonPath("$.mostChosenPlanId").value(pack.toString()))
+                .andExpect(jsonPath("$.trainerHours[0].weekday").value(1))
+                .andExpect(jsonPath("$.trainerHours[0].start").value("06:00"))
+                .andExpect(jsonPath("$.trainerHours[0].end").value("11:00"));
+    }
+
+    @Test
     @DisplayName("V57: the open card carries the Experience tab; the band follows the start year; clients coached adds the before count")
     void experience() throws Exception {
         save("arun-fit", true, "[]").andExpect(status().isOk());

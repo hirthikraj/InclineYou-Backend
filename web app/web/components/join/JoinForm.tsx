@@ -37,7 +37,10 @@ export function JoinForm({
   allowNoPlan,
   policyVersion,
   privacySummary,
+  pick,
 }: {
+  /** A pack the page's *Ask about this pack* picked (5 Dec 2026); `n` changes on each press so the same one re-applies. */
+  pick?: { id: string; n: number } | null;
   slug: string;
   trainerFirstName: string;
   questions: JoinQuestion[];
@@ -54,6 +57,14 @@ export function JoinForm({
   const [dob, setDob] = useState('');
   const [gender, setGender] = useState('');
   const [plan, setPlan] = useState<string>(plans.length === 0 ? NO_PLAN : '');
+  // "Ask about this pack" on the page picks the plan here; `n` changes on every press, so pressing the same pack twice
+  // after changing the choice still picks it. Adjusted during render, not in an effect (React's "storing information
+  // from previous renders").
+  const [seenPick, setSeenPick] = useState(pick?.n);
+  if (pick && pick.n !== seenPick) {
+    setSeenPick(pick.n);
+    if (plans.some((p) => p.id === pick.id)) setPlan(pick.id);
+  }
   const [answers, setAnswers] = useState<Record<string, AnswerWire>>({});
   const [agreed, setAgreed] = useState(false);
   const [fit, setFit] = useState(false);

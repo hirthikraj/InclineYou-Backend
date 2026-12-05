@@ -1,4 +1,5 @@
 
+import { CollapsingHeader } from '@/components/profile/CollapsingHeader';
 import { ProfileAside } from '@/components/settings/ProfileAside';
 import { ProfileDraftProvider } from '@/components/settings/ProfileDraft';
 import { ProfileTabs } from '@/components/settings/ProfileTabs';
@@ -69,7 +70,7 @@ export default async function ProfileLayout({ children }: { children: React.Reac
       <SettingsBar crumb="Settings / Your profile" />
 
       <main className="main" id="main-content">
-        <div className="ph ph--named pfx-hd">
+        <CollapsingHeader className="ph ph--named pfx-hd">
           {/* The way back is on the title's row, not a row of its own: a 28px button plus its margin was 38px above the
               title, which with a subtitle and seven tabs put the first field ~180px down the page. */}
           <div className="ph__row">
@@ -88,7 +89,7 @@ export default async function ProfileLayout({ children }: { children: React.Reac
                 <span aria-hidden="true"><b>{done} of {sections.length}</b> sections done</span>
               </span>
               {join?.exists && (
-                <Button href={join.url} target="_blank" rel="noopener noreferrer" variant="secondary" size="sm" icon={<ExternalLink size={14} />}>
+                <Button href="/my-page" variant="secondary" size="sm" icon={<ExternalLink size={14} />}>
                   Open my page
                 </Button>
               )}
@@ -107,7 +108,7 @@ export default async function ProfileLayout({ children }: { children: React.Reac
           </div>
 
           <ProfileTabs filled={filled} />
-        </div>
+        </CollapsingHeader>
 
         <ProfileDraftProvider initial={identity}>
           <div className="body">

@@ -35,11 +35,22 @@ public record JoinCard(
         /* ---- V61 (5 Dec 2026), additive: three more places to check them. Absent when not set. ---- */
         String trainerGoogleReviewsUrl,
         String trainerWebsiteUrl,
-        String trainerFacebookUrl
+        String trainerFacebookUrl,
+        /* ---- V62 (5 Dec 2026), additive. Present on every open card. ---- */
+        /** False when the trainer hides prices: every plan's {@code amount} is then null. */
+        Boolean showPrices,
+        /** Of the plans on this page, the one sold most often; absent until one has sold. */
+        String mostChosenPlanId,
+        /** The trainer's working week, weekday 1 (Monday) to 7; {@code []} when none is set. Working hours, not free slots. */
+        List<Hours> trainerHours
 ) {
     public static JoinCard closed() {
-        return new JoinCard("closed", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new JoinCard("closed", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null);
     }
+
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public record Hours(int weekday, String start, String end) {}
 
     /**
      * The Work & hours tab, as a stranger reads it. Each mode's part is present only while that mode is on: the gym's

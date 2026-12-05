@@ -42,7 +42,7 @@ public class JoinLinkService {
         return repo.link(trainerId, tenantId).map(this::settings).orElseGet(() -> {
             // The link is the BUSINESS's name (22 Nov 2026, the owner's call): the workspace's name, V46.
             String slug = suggest(repo.businessName(tenantId), trainerId, tenantId);
-            return new JoinLinkSettings(false, slug, url(slug), false, null, List.of(), List.of(), true, null, null, null);
+            return new JoinLinkSettings(false, slug, url(slug), false, null, List.of(), List.of(), true, null, null, null, true);
         });
     }
 
@@ -76,7 +76,7 @@ public class JoinLinkService {
             throw ApiException.validation("checkInTemplateId: not one of your assessment templates");
         }
         repo.save(trainerId, tenantId, slug, req.takingJoins(), line, questions, new ArrayList<>(asked), allowNoPlan, message,
-                req.checkInTemplateId());
+                req.checkInTemplateId(), req.showPrices());
         return get(trainerId, tenantId);
     }
 
@@ -135,7 +135,7 @@ public class JoinLinkService {
 
     private JoinLinkSettings settings(JoinJdbcRepository.Link l) {
         return new JoinLinkSettings(true, l.slug(), url(l.slug()), l.takingJoins(), l.welcomeLine(), l.questions(), l.packIds(),
-                l.allowNoPlan(), l.welcomeMessage(), l.checkInTemplateId(), l.updatedAt());
+                l.allowNoPlan(), l.welcomeMessage(), l.checkInTemplateId(), l.updatedAt(), l.showPrices());
     }
 
     String url(String slug) {

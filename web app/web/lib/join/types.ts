@@ -43,6 +43,8 @@ export interface JoinLinkWire {
   welcomeMessage: string | null;
   checkInTemplateId: string | null;
   updatedAt: number | null;
+  /** V62: whether strangers see each plan's price. Older servers send none (read as true). */
+  showPrices?: boolean;
 }
 
 /** jl-a2 — the whole form, one Save. */
@@ -55,6 +57,8 @@ export interface JoinLinkWrite {
   allowNoPlan: boolean;
   welcomeMessage: string | null;
   checkInTemplateId: string | null;
+  /** V62. Absent leaves it as stored. */
+  showPrices?: boolean;
 }
 
 export type JoinRequestStatus = 'pending' | 'approved' | 'declined';
@@ -89,7 +93,8 @@ export interface JoinPlanWire {
   basis: 'sessions' | 'period';
   sessions: number | null;
   validityDays: number | null;
-  amount: string;
+  /** Null when the trainer hides prices (V62). */
+  amount: string | null;
   currency: string;
 }
 
@@ -123,6 +128,12 @@ export type JoinCardWire =
       trainerGoogleReviewsUrl?: string;
       trainerWebsiteUrl?: string;
       trainerFacebookUrl?: string;
+      /** V62: false when the trainer hides prices; every plan's amount is then null. */
+      showPrices?: boolean;
+      /** V62: of these plans, the one sold most often; absent until one has sold. */
+      mostChosenPlanId?: string;
+      /** V62: the working week, weekday 1 (Monday) … 7, "HH:mm". Working hours, not free slots. */
+      trainerHours?: { weekday: number; start: string; end: string }[];
       trainerWork?: {
         modes: string[];
         gymName?: string;
@@ -177,7 +188,8 @@ const SERVICE: Record<JoinPlanWire['service'], string> = {
 
 const INR = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
-export function money(amount: string, currency = 'INR'): string {
+export function money(amount: string | null, currency = 'INR'): string {
+  if (amount === null) return 'Price on asking';
   const n = Number(amount);
   if (!Number.isFinite(n)) return amount;
   return currency === 'INR'

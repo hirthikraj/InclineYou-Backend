@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { useEffect } from 'react';
 
 import { PageTabs } from '@/components/shell/PageTabs';
 import { PROFILE_TABS, profileTabHref, type ProfileTab } from '@/lib/profile/tabs';
@@ -28,6 +29,15 @@ export function ProfileTabs({ filled }: { filled?: Partial<Record<ProfileTab, bo
     PROFILE_TABS.filter((t) => t.key !== 'identity').find((t) =>
       pathname.startsWith(profileTabHref(t.key)),
     )?.key ?? 'identity';
+
+  // On a phone the strip scrolls sideways and opened at Identity whatever the tab, so Work & hours or Social links was
+  // off the edge (5 Dec 2026). Bring the current one into view; `block: 'nearest'` because the strip is always on
+  // screen, so nothing moves vertically.
+  useEffect(() => {
+    document
+      .querySelector<HTMLElement>('.pfx-hd [aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' as ScrollBehavior });
+  }, [current]);
 
   return (
     <PageTabs

@@ -18,5 +18,7 @@ public record JoinLinkUpdate(
         List<UUID> packIds,
         @NotNull(message = "required") Boolean allowNoPlan,
         String welcomeMessage,
-        UUID checkInTemplateId
+        UUID checkInTemplateId,
+        /* ---- V62 (5 Dec 2026). Null leaves it as it is (on for a new link), so older callers keep working. ---- */
+        Boolean showPrices
 ) {}

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 
 import { AuthShell } from '@/components/auth/AuthShell';
+import { JoinPage } from '@/components/join/JoinPage';
 import { JoinView } from '@/components/join/JoinView';
 import { getJoinCard } from '@/lib/join/api';
 
@@ -26,17 +28,21 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * The open page is the redesigned `JoinPage` (5 Dec 2026), full width and outside the sign-in shell, because it is the
+ * trainer's shop window rather than a step of a flow. Closed and unreachable stay in the shell: there is nothing to show.
+ */
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const card = await getJoinCard(slug);
-  const open = card?.state === 'open';
+  if (card?.state === 'open') {
+    const h = await headers();
+    const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
+    const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https');
+    return <JoinPage card={card} slug={slug.toLowerCase()} url={`${proto}://${host}/join/${slug.toLowerCase()}`} />;
+  }
   return (
-    <AuthShell
-      eyebrow={open ? 'Ask to train' : 'Join'}
-      lead={open ? 'Train with me.' : 'About this page.'}
-      quote="The plan, the sets and the payments — in one place both of you can see."
-    >
-      {/* `.jn-page` is `display:contents` — a hook for the phone rule in app.css (side gaps around the card), not a box. */}
+    <AuthShell eyebrow="Join" lead="About this page." quote="The plan, the sets and the payments — in one place both of you can see.">
       <div className="jn-page">
         <JoinView card={card} slug={slug.toLowerCase()} />
       </div>

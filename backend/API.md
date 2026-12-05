@@ -485,6 +485,13 @@ with a sentence naming what the field wants. Back on `GET`/`PATCH /v1/trainers/m
 `GET /v1/join/{slug}` as `trainerGoogleReviewsUrl`, `trainerWebsiteUrl` and `trainerFacebookUrl` (absent when not set).
 Nothing reads, counts or posts to them.
 
+**The join page (V62, 5 Dec 2026).** `join_link.show_prices` (default true) is on `GET`/`PUT /v1/join-link` as
+`showPrices`; the PUT takes it as optional, and absent or null keeps the stored value. While it is off the open card's plans
+answer `amount: null` — the amount is never sent. The open card also gains `showPrices`, `mostChosenPlanId` (the
+page's pack sold most, counting non-refunded, non-single packages; absent until one has sold) and `trainerHours`
+(`[{weekday 1–7, start, end}]` from `working_hours`, `"HH:mm"`). The web's `/my-page` ("Open my page") draws the same
+card with an owner bar; "Best value" is worked out on the web.
+
 Three rules on the V33 identity fields:
 
 - `headline` is capped at **80** characters and `bio` at **1200**, and both are

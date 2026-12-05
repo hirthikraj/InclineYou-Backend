@@ -11,6 +11,7 @@ import { PageHeader } from '@/web-components/ui/PageHeader';
 import { JoinViews } from './JoinViews';
 import { ClientsTabs } from './JoinTabs';
 import { JoinRequestCards } from './JoinRequests';
+import { JoinSide } from './JoinSide';
 
 /**
  * `/clients/joining` — EVERYBODY ON THEIR WAY IN (22 Nov 2026, the owner's call).
@@ -67,7 +68,42 @@ export function Joining({ data, view, now }: { data: JoiningData; view: JoiningV
           <ClientsTabs current="joining" joining={asking} />
         </PageHeader>
 
-        <div className="ivn__body">
+        <div className="ivn__body jn-body">
+          {/* THE FIGURES (5 Dec 2026), the packages strip's: all four are counts the two lists already answer, read
+              across every state whatever the view, so they do not change when a chip is pressed. */}
+          <section className="pkx-stats jn-stats" aria-label="Joining in numbers">
+            <div className={`pkx-stats__c${asking > 0 ? ' pkx-stats__c--warn' : ''}`}>
+              <p className="bov-fig__k">Asked to join</p>
+              <p className="pkx-stats__v">{asking}</p>
+              <p className="bov-fig__d">{asking > 0 ? 'Waiting for your answer' : 'Nobody waiting on you'}</p>
+            </div>
+            <div className="pkx-stats__c">
+              <p className="bov-fig__k">Invitations out</p>
+              <p className="pkx-stats__v">{ic ? ic.pending : 0}</p>
+              <p className="bov-fig__d">
+                {ic && ic.expired > 0 ? `${ic.expired} lapsed · send again` : 'Waiting for them to accept'}
+              </p>
+            </div>
+            <div className="pkx-stats__c">
+              <p className="bov-fig__k">Joined</p>
+              <p className="pkx-stats__v">{rc.approved + (ic?.accepted ?? 0)}</p>
+              <p className="bov-fig__d">
+                {ic?.accepted ?? 0} invited · {rc.approved} through your link
+              </p>
+            </div>
+            <div className="pkx-stats__c">
+              <p className="bov-fig__k">To invite</p>
+              <p className="pkx-stats__v">{invites.candidates.length}</p>
+              <p className="bov-fig__d">
+                {invites.withoutNumber > 0
+                  ? `${invites.withoutNumber} more ${invites.withoutNumber === 1 ? 'has' : 'have'} no number`
+                  : 'On your list, not on the app'}
+              </p>
+            </div>
+          </section>
+
+          <div className="pkx jn-grid">
+          <div className="pkx__main jn-main">
           {/* The roster's own chips (22 Nov 2026), so the two pages under the same Clients tabs narrow their lists with one
               control. Links rather than the roster's pressed buttons — each view is its own read and belongs in the
               address — so the selected one is `aria-current`, styled exactly as the roster's pressed chip. */}
@@ -77,6 +113,7 @@ export function Joining({ data, view, now }: { data: JoiningData; view: JoiningV
             /* A setting, not a fault: an info band with its one verb at the far end. It was loose
                amber text, which read as a warning and on a phone ran its link into the edge. */
             <NoticeBar
+              className="jn-notice"
               icon={<LinkIcon size={14} />}
               action={
                 <Button size="sm" variant="secondary" href="/clients/join-link">
@@ -123,7 +160,9 @@ export function Joining({ data, view, now }: { data: JoiningData; view: JoiningV
             />
           )}
 
-          {!empty && !noRequests && (
+          {/* Not on *To invite*: that view is the roster's not-yet-invited, and its read fetches pending requests only to
+              count them — drawn here they sat under the declined heading (found 5 Dec 2026). */}
+          {!empty && !noRequests && view !== 'invite' && (
             <section className="ivn__sec" aria-labelledby="jn-asked">
               <h2 id="jn-asked" className="ivn__h">
                 {view === 'active' ? 'Asked to join' : view === 'joined' ? 'Joined through your link' : 'Requests you declined'}
@@ -146,6 +185,9 @@ export function Joining({ data, view, now }: { data: JoiningData; view: JoiningV
               hideEmpty
             />
           )}
+          </div>
+          <JoinSide link={requests.link} />
+          </div>
         </div>
       </main>
     </>

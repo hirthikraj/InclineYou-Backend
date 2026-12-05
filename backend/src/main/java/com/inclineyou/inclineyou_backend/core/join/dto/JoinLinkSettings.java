@@ -18,5 +18,8 @@ public record JoinLinkSettings(
         boolean allowNoPlan,
         String welcomeMessage,
         UUID checkInTemplateId,
-        Long updatedAt
+        Long updatedAt,
+        /* ---- V62 (5 Dec 2026), appended last. ---- */
+        /** Whether a stranger sees each pack's price on the page. */
+        boolean showPrices
 ) {}
