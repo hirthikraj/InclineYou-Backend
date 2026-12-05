@@ -3,6 +3,7 @@ package com.inclineyou.inclineyou_backend.core.assessment;
 import com.inclineyou.inclineyou_backend.core.assessment.dto.AssessmentDetail;
 import com.inclineyou.inclineyou_backend.core.assessment.dto.PortalAssessment;
 import com.inclineyou.inclineyou_backend.core.portal.PortalAccess;
+import com.inclineyou.inclineyou_backend.core.portal.PortalJdbcRepository;
 import com.inclineyou.inclineyou_backend.shared.exception.ApiException;
 import com.inclineyou.inclineyou_backend.shared.wire.Cursor;
 import com.inclineyou.inclineyou_backend.shared.wire.IfMatch;
@@ -46,6 +47,7 @@ public class PortalAssessmentService {
     private final AssessmentJdbcRepository assessments;
     private final AssessmentTemplateJdbcRepository templates;
     private final PortalAccess access;
+    private final PortalJdbcRepository portal;
 
     // ── the list ─────────────────────────────────────────────────────────────────────────────────
 
@@ -73,7 +75,7 @@ public class PortalAssessmentService {
             next = Cursor.encode(open ? last.item().dueOn() : Cursor.key(last.key()), last.item().id());
         }
         return new PortalAssessment.Page(page.stream().map(PortalAssessmentJdbcRepository.ListRow::item).toList(), counts ? repo.counts(client) : null,
-                repo.canStart(client), next);
+                portal.rules(client).selfAssess() && repo.canStart(client), next);
     }
 
     // ── one ──────────────────────────────────────────────────────────────────────────────────────
@@ -199,6 +201,8 @@ public class PortalAssessmentService {
     public PortalAssessment.Templates templates(String phone) {
         UUID client = access.clientId(phone);
         var out = new ArrayList<PortalAssessment.Template>();
+        // Starting one themselves switched off (V63): nothing on offer. Ones the trainer sends still come through the list.
+        if (!portal.rules(client).selfAssess()) return new PortalAssessment.Templates(out);
         for (var t : templates.live(repo.trainerOf(client))) {
             if (!t.clientCanStart()) continue;
             out.add(new PortalAssessment.Template(t.id().toString(), t.name(), t.description(), t.systemKey(),
@@ -216,6 +220,7 @@ public class PortalAssessmentService {
         UUID client = access.clientId(phone);
         UUID id = uuid(req.id(), "id");
         UUID templateId = uuid(req.templateId(), "templateId");
+        if (!portal.rules(client).selfAssess()) throw ApiException.notFound("That assessment isn’t on offer.");
         var tpl = templates.find(repo.trainerOf(client), templateId).filter(t -> !t.deleted() && t.clientCanStart())
                 .orElseThrow(() -> ApiException.notFound("That assessment isn’t on offer."));
         LocalDate today = LocalDate.now(ZoneId.of(repo.zoneOf(client)));

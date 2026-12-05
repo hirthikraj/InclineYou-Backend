@@ -9,7 +9,6 @@ import { OtpInput } from '@/components/auth/OtpInput';
 import type { Message } from '@/lib/auth/copy';
 import { CODE_LENGTH, PHONE_PATTERN, formatPhone } from '@/lib/auth/policy';
 import { Button } from '@/web-components/ui/Button';
-import { KeyValueRow } from '@/web-components/ui/KeyValue';
 
 /**
  * CHANGING THE NUMBER YOU SIGN IN WITH — four steps, two codes.
@@ -239,47 +238,53 @@ export function PhoneChange({
     const shown = step.at === 'done' ? step.phone : phone;
     return (
       <>
+        {/* 5 Dec 2026: the number as a tile with its button beside it (the Settings reference). `showNumber={false}` keeps
+            the older form, a sentence and a button, for a screen that states the number elsewhere. */}
         {showNumber ? (
-          <KeyValueRow k="Your number" valueClassName="mono">{shown ? formatPhone(shown) : '—'}</KeyValueRow>
+          <div className="phx">
+            <span className="phx__ic" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="7" y="3" width="10" height="18" rx="2" />
+                <path d="M11 17.5h2" />
+              </svg>
+            </span>
+            <div className="phx__t">
+              <b className="mono">{shown ? formatPhone(shown) : '—'}</b>
+              <span>Your login. Each sign-in code comes on WhatsApp.</span>
+            </div>
+            <Button variant="secondary" size="sm" disabled={pending} onClick={open}>
+              {pending ? 'Sending…' : step.at === 'done' ? 'Change it again' : 'Change number'}
+            </Button>
+          </div>
         ) : null}
         {step.at === 'done' ? (
-          <p className="small" style={{ marginTop: 8, color: 'var(--tx-accent-text)' }}>
-            {/*
-              The number is NAMED rather than pointed at. *This number* needed
-              the row above it to mean anything, and `showNumber` can take that
-              row away — but it reads better with the row too, because this is
-              the one sentence confirming an account moved and the digits it
-              moved to are the whole of what there is to check.
-            */}
+          <p className="small" style={{ marginTop: 10, color: 'var(--tx-accent-text)' }}>
             <b>Moved.</b> Your next code goes to {shown ? formatPhone(shown) : 'your new number'}.
             Nothing else changed — {intact}.
           </p>
-        ) : (
+        ) : showNumber ? (
           <>
-            <p className="small" style={{ marginTop: 8 }}>
-              {/*
-                *This is* points at the row above and so needs it. Without the
-                row the same fact is stated rather than pointed at — and the
-                digits are deliberately NOT repeated here, because not saying
-                them twice on one screen is the whole reason the row came off.
-              */}
-              {showNumber ? 'This is your login.' : 'Your number is your login.'} Changing it takes
-              a code to that number first, then one to the new one — we check you hold both before
+            <p className="small" style={{ marginTop: 10 }}>
+              Changing it takes a code to this number first, then one to the new one — we check you hold both before
               anything moves.
             </p>
             {extra}
           </>
+        ) : (
+          <>
+            <p className="small" style={{ marginTop: 8 }}>
+              Your number is your login. Changing it takes a code to that number first, then one to the new one — we
+              check you hold both before anything moves.
+            </p>
+            {extra}
+          </>
         )}
-        <Button
-          variant="secondary"
-          style={{ marginTop: 12 }}
-          disabled={pending}
-          onClick={open}
-        >
-          {pending ? 'Sending…' : step.at === 'done' ? 'Change it again' : 'Change my number'}
-        </Button>
-        {/* Mounted only when there is something to say. The slot reserves its height, which on the resting card was 38px of
-            empty space under the only button; a refusal still lands BELOW the button that caused it, so nothing above moves. */}
+        {!showNumber && (
+          <Button variant="secondary" style={{ marginTop: 12 }} disabled={pending} onClick={open}>
+            {pending ? 'Sending…' : step.at === 'done' ? 'Change it again' : 'Change my number'}
+          </Button>
+        )}
+        {/* Mounted only when there is something to say; a refusal lands below the button that caused it. */}
         {message ? <MessageSlot message={message} /> : null}
       </>
     );

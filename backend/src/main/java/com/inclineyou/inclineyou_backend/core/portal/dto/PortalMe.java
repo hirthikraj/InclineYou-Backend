@@ -32,7 +32,12 @@ public record PortalMe(
          * changes, bests — and the account screen's *From your trainer* row had been showing it as "3 new" over an inbox where every
          * message was read.
          */
-        int unreadMessages
+        int unreadMessages,
+        /**
+         * The trainer's rules over this portal (V63, 5 Dec 2026, additive): what the shell shows and offers. Absent when there is no
+         * live arrangement — a paused or removed client sees only the wall.
+         */
+        PortalRules rules
 ) {
     /** {@code whatsappUrl} carries no text: the web appends the draft for whatever the client is asking about. */
     public record Trainer(String name, String headline, String bio, String introVideoId, List<String> certifications,

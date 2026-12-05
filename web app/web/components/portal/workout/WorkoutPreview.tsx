@@ -18,7 +18,12 @@ import { prescription, setLine } from './units';
  * room — then what to do, what was done last time, and the movements the trainer approved as swaps. One primary button: Start, Resume,
  * or nothing at all when the trainer has this day booked (then it says why, and who logs it).
  */
-export function WorkoutPreview({ preview, trainerFirstName }: { preview: PreviewWire; trainerFirstName: string }) {
+export function WorkoutPreview({ preview, trainerFirstName, selfLog = true }: {
+  preview: PreviewWire;
+  trainerFirstName: string;
+  /** V63: the trainer lets this client log their own workouts. Off, the preview is for reading. */
+  selfLog?: boolean;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [failure, setFailure] = useState<string | null>(null);
@@ -51,6 +56,10 @@ export function WorkoutPreview({ preview, trainerFirstName }: { preview: Preview
             <Button variant="primary" size="lg" disabled={pending} onClick={go} style={{ marginTop: 14 }}>
               {pending ? 'Opening…' : preview.inProgress ? 'Resume workout' : 'Start workout'}
             </Button>
+          ) : !selfLog ? (
+            <Message className="mt3">
+              {trainerFirstName} logs your workouts with you, so there’s nothing for you to start. You can still read what’s planned.
+            </Message>
           ) : (
             /* NEUTRAL, not amber (22 Nov 2026): a booked day is good news — the trainer runs it — and the warning tone
                made the most reassuring line on the screen read as a problem. */

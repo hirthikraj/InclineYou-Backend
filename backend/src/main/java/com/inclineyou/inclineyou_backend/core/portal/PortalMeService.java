@@ -35,18 +35,23 @@ public class PortalMeService {
         if (wall == null) {
             // An account that is a client's in name only (every arrangement erased): the wall for somebody who has left.
             return new PortalMe(phone, "removed", null, null, null, null, null, null, false, 0, 0, lookup.invitesFor(phone),
-                    new PortalMe.Policy(repo.acceptedPolicy(phone), current), push, 0);
+                    new PortalMe.Policy(repo.acceptedPolicy(phone), current), push, 0, null);
         }
         String access = wall.path("access").asString();
         boolean active = "active".equals(access);
         UUID clientId = UUID.fromString(wall.path("client_id").asString());
         JsonNode t = wall.path("trainer");
         JsonNode d = wall.path("my_details");
+        var rules = active ? repo.rules(clientId) : null;
+        String wa = rules == null || rules.whatsapp() ? whatsapp(text(t, "phone")) : null;
+        // The profile switch (V63) leaves the name — a client has to know whose client they are — and the WhatsApp button, its own switch.
         var trainer = "removed".equals(access)
                 ? new PortalMe.Trainer(text(t, "name"), null, null, null, null, null, null, null, null, null)
+                : rules != null && !rules.profile()
+                ? new PortalMe.Trainer(text(t, "name"), null, null, null, List.of(), List.of(), List.of(), null, null, wa)
                 : new PortalMe.Trainer(text(t, "name"), text(t, "headline"), text(t, "bio"), YouTubeLink.idOf(text(t, "intro_video_url")),
                         list(t.path("certifications")), list(t.path("specialities")), list(t.path("languages")),
-                        SocialLink.handleOf(text(t, "instagram_url")), SocialLink.handleOf(text(t, "youtube_url")), whatsapp(text(t, "phone")));
+                        SocialLink.handleOf(text(t, "instagram_url")), SocialLink.handleOf(text(t, "youtube_url")), wa);
         var mine = d.isObject() ? new PortalMe.MyDetails(text(d, "name"), text(d, "goal"), d.path("height_cm").isNumber() ? d.path("height_cm").asDouble() : null,
                 text(d, "timezone"), text(d, "activity_level"), text(d, "date_of_birth"), text(d, "phone"), String.valueOf(d.path("version").asLong()),
                 text(d, "gender")) : null;
@@ -55,7 +60,7 @@ public class PortalMeService {
                 wall.path("acknowledged_at").isNumber() ? wall.path("acknowledged_at").asLong() : null, trainer, mine,
                 active && repo.moneyVisible(clientId), active ? repo.unreadNotices(clientId) : 0, active ? repo.openAssessments(clientId) : 0,
                 "removed".equals(access) ? lookup.invitesFor(phone) : List.of(),
-                new PortalMe.Policy(repo.acceptedPolicy(phone), current), push, active ? repo.unreadMessages(clientId) : 0);
+                new PortalMe.Policy(repo.acceptedPolicy(phone), current), push, active ? repo.unreadMessages(clientId) : 0, rules);
     }
 
     /** {@code https://wa.me/919841022119} — digits only, no text: the web appends the draft for whatever is being asked about. */

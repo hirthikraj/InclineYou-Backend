@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { LoadFailed } from '@/components/portal/LoadFailed';
 import { ProgressView } from '@/components/portal/plan/ProgressView';
 import { requirePortalSession } from '@/lib/portal/session';
@@ -18,6 +19,8 @@ const WINDOWS = [28, 90, 365];
 export default async function Page({ searchParams }: { searchParams: Promise<{ window?: string }> }) {
   const session = await requirePortalSession();
   if (!session.ok) return null;
+  // Strength and consistency switched off by the trainer (V63): the route refuses, so go where Progress still has something.
+  if (session.me.rules?.progress === false) redirect('/me/progress/history');
   const { window: raw } = await searchParams;
   const days = WINDOWS.includes(Number(raw)) ? Number(raw) : 28;
   const progress = settle(await portalGet<ProgressWire>(`/v1/portal/progress?windowDays=${days}`));

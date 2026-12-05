@@ -40,6 +40,7 @@ export function PlanView({
   trainerFirstName,
   whatsappUrl,
   now,
+  sessionsShown = true,
 }: {
   plan: PlanWire;
   zone: string;
@@ -48,6 +49,8 @@ export function PlanView({
   whatsappUrl: string | null;
   /** The server's instant, for *Today* and *Tomorrow*. */
   now: number;
+  /** V63: the trainer shows booked sessions. Off, the *Coming up* card is not drawn — an empty list there is not "nothing booked". */
+  sessionsShown?: boolean;
 }) {
   const prog = plan.program;
   const weeks = new Map<number, PlanDayWire[]>();
@@ -114,7 +117,7 @@ export function PlanView({
          (a one-off, an assessment) has no week card to be dated in, so it keeps its own row here. *Ask to move it* is a
          button on the row, not a link under it — six quiet links in a column read as boilerplate, and a week row
          cannot carry one: the row is already a link to the workout, and a link cannot hold a link. */}
-      {(() => {
+      {sessionsShown && (() => {
         const onPlan = new Set((prog?.days ?? []).map((d) => d.sessionId).filter(Boolean));
         const [next, ...rest] = plan.upcoming;
         const extra = rest.filter((s) => !onPlan.has(s.id));

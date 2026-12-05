@@ -7,6 +7,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.inclineyou.inclineyou_backend.core.portal.dto.PortalMe;
+import com.inclineyou.inclineyou_backend.core.portal.dto.PortalRules;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -34,6 +35,19 @@ public class PortalJdbcRepository {
     /** The trainer's switch for what a client may see of money (D-18), asked about the client's own row. */
     public boolean moneyVisible(UUID clientId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT client_can_see_money(:c::uuid)", Map.of("c", clientId.toString()), Boolean.class));
+    }
+
+    /** {@code client_portal_rules()} (V63): the trainer's switches over this client's portal. Defaults when it cannot answer. */
+    public PortalRules rules(UUID clientId) {
+        String json = jdbc.queryForObject("SELECT client_portal_rules(:c::uuid)::text", Map.of("c", clientId.toString()), String.class);
+        if (json == null) return PortalRules.DEFAULTS;
+        JsonNode n = JSON.readTree(json);
+        var d = PortalRules.DEFAULTS;
+        return new PortalRules(n.path("sessions").asBoolean(d.sessions()), n.path("planScope").asString(d.planScope()),
+                n.path("progress").asBoolean(d.progress()), n.path("profile").asBoolean(d.profile()),
+                n.path("sessionNotes").asBoolean(d.sessionNotes()), n.path("selfLog").asBoolean(d.selfLog()),
+                n.path("selfAssess").asBoolean(d.selfAssess()), n.path("paymentClaims").asBoolean(d.paymentClaims()),
+                n.path("whatsapp").asBoolean(d.whatsapp()));
     }
 
     /**

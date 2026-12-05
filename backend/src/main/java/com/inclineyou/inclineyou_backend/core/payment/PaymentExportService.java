@@ -107,7 +107,7 @@ public class PaymentExportService {
     private static final String FORMULA_START = "=+-@\t\r";
 
     /** RFC 4180 quoting plus the spreadsheet-formula guard. */
-    static String cell(String v) {
+    public static String cell(String v) {
         if (v == null || v.isEmpty()) return "";
         if (FORMULA_START.indexOf(v.charAt(0)) >= 0) v = "'" + v;
         if (v.indexOf(',') >= 0 || v.indexOf('"') >= 0 || v.indexOf('\n') >= 0 || v.indexOf('\r') >= 0) {

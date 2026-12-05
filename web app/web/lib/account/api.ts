@@ -191,6 +191,8 @@ export interface Account {
    * trainer who changes bank must be able to change it.
    */
   upiVpa: string;
+  /** When setup was finished, epoch ms — "with InclineYou since". Null while setup is unfinished. */
+  setupCompletedAt: number | null;
 }
 
 interface TrainerWire {
@@ -198,6 +200,7 @@ interface TrainerWire {
   phone: string | null;
   email?: string | null;
   upiVpa?: string | null;
+  setupCompletedAt?: number | null;
 }
 
 function accountOf(t: TrainerWire): Account {
@@ -206,6 +209,7 @@ function accountOf(t: TrainerWire): Account {
     phone: t.phone ?? '',
     email: t.email ?? '',
     upiVpa: t.upiVpa ?? '',
+    setupCompletedAt: t.setupCompletedAt ?? null,
   };
 }
 

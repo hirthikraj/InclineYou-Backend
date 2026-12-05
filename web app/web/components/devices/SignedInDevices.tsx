@@ -7,6 +7,7 @@ import type { Message } from '@/lib/auth/copy';
 import { signOutDevice, signOutOtherDevices } from '@/lib/devices/actions';
 import type { Device } from '@/lib/devices/api';
 import { dateLabel, describeDevice, lastSeenLabel } from '@/lib/devices/describe';
+import { Glyph } from '@/components/shell/Icons';
 import { Button } from '@/web-components/ui/Button';
 import { Tag } from '@/web-components/ui/Tag';
 
@@ -25,6 +26,8 @@ export function SignedInDevices({ initial }: { initial: Device[] | null }) {
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // Read once, when the list mounts: the idle tags only need day precision.
+  const [now] = useState(() => Date.now());
 
   if (!devices) {
     return <p className="small">We couldn’t load your devices just now. Reload the page in a moment.</p>;
@@ -49,53 +52,93 @@ export function SignedInDevices({ initial }: { initial: Device[] | null }) {
     });
   }
 
+  const idle = (d: Device) => (d.current ? 0 : Math.floor((now - d.lastSeenAt) / DAY));
+  const stale = others.filter((d) => idle(d) >= STALE_DAYS).length;
+
   return (
     <div>
       <ul className="devs" aria-label="Signed-in devices">
-        {ordered.map((d) => (
-          <li key={d.id} className="devs__row">
-            <div className="devs__what">
-              <b>
-                {describeDevice(d.userAgent)} {d.current && <Tag tone="ok">This browser</Tag>}
-              </b>
-              <span className="small">
-                {d.current ? 'Active now' : lastSeenLabel(d.lastSeenAt)} · signed in {dateLabel(d.issuedAt)}
+        {ordered.map((d) => {
+          const days = idle(d);
+          return (
+            <li key={d.id} className={`devs__row${d.current ? ' devs__row--here' : ''}`}>
+              <span className="devs__ic" aria-hidden="true">
+                {isPhone(d.userAgent) ? <PhoneGlyph /> : <LaptopGlyph />}
               </span>
-            </div>
-            {!d.current && (
-              <Button
-                size="sm"
-                disabled={pending}
-                loading={busy === d.id}
-                onClick={() => act(d.id, () => signOutDevice(d.id), `${describeDevice(d.userAgent)} is signed out.`)}
-              >
-                Sign out
-              </Button>
-            )}
-          </li>
-        ))}
+              <div className="devs__what">
+                <b>
+                  {describeDevice(d.userAgent)}
+                  {d.current && <Tag tone="ok">This browser</Tag>}
+                  {days >= STALE_DAYS && <Tag tone="warn">Not used for {days} days</Tag>}
+                </b>
+                <span className="small">
+                  {d.current ? 'Active now' : lastSeenLabel(d.lastSeenAt)} · signed in {dateLabel(d.issuedAt)}
+                </span>
+              </div>
+              {!d.current && (
+                <Button
+                  size="sm"
+                  disabled={pending}
+                  loading={busy === d.id}
+                  onClick={() => act(d.id, () => signOutDevice(d.id), `${describeDevice(d.userAgent)} is signed out.`)}
+                >
+                  Sign out
+                </Button>
+              )}
+            </li>
+          );
+        })}
       </ul>
-
-      {others.length === 0 && <p className="small mt3">You’re not signed in anywhere else.</p>}
 
       {message || pending ? <MessageSlot message={message} /> : null}
 
-      {others.length > 1 && (
-        <div className="mt3">
+      <div className="devs__foot">
+        <p className="small">
+          {others.length === 0
+            ? 'You’re not signed in anywhere else. '
+            : stale > 0
+              ? `${stale} ${stale === 1 ? 'hasn’t' : 'haven’t'} been used for ${STALE_DAYS} days or more. If you don’t recognise one, sign it out. `
+              : 'If you don’t recognise one, sign it out. '}
+          Browsers only: the phone app has its own sign-out.
+        </p>
+        {others.length > 1 && (
           <Button
-            variant="danger"
+            variant="secondary"
+            className="devs__all"
             disabled={pending}
             loading={busy === 'others'}
             onClick={() => act('others', signOutOtherDevices, 'Every other device is signed out.')}
           >
             Sign out everywhere else
           </Button>
-        </div>
-      )}
-
-      <p className="small mt3">
-        Lists browsers only. If you use the InclineYou phone app, sign out inside the app.
-      </p>
+        )}
+      </div>
     </div>
+  );
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+/** A browser idle this long gets a tag, and the foot counts it. */
+const STALE_DAYS = 2;
+
+function isPhone(userAgent: string | null): boolean {
+  return /Android|iPhone|iPad|Mobile/.test(userAgent ?? '');
+}
+
+function LaptopGlyph() {
+  return (
+    <Glyph size={16}>
+      <rect x="5" y="5" width="14" height="10" rx="1.5" />
+      <path d="M3 19h18" />
+    </Glyph>
+  );
+}
+
+function PhoneGlyph() {
+  return (
+    <Glyph size={16}>
+      <rect x="7" y="3" width="10" height="18" rx="2" />
+      <path d="M11 17.5h2" />
+    </Glyph>
   );
 }

@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { LoadFailed } from '@/components/portal/LoadFailed';
 import { day, num } from '@/components/portal/plan/format';
 import { effortUnit, loadUnit } from '@/components/portal/workout/units';
@@ -30,6 +31,8 @@ function bestLine(e: ExerciseItemWire): string {
 export default async function Page({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
   const session = await requirePortalSession();
   if (!session.ok) return null;
+  // Strength and consistency switched off by the trainer (V63): the route refuses, so go where Progress still has something.
+  if (session.me.rules?.progress === false) redirect('/me/progress/history');
   const { cursor } = await searchParams;
   const page = settle(
     await portalGet<{ items: ExerciseItemWire[]; nextCursor: string | null }>(

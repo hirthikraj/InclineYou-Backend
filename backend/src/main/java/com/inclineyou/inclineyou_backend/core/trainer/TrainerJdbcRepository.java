@@ -56,24 +56,52 @@ public class TrainerJdbcRepository {
     }
 
     /** The trainer's own portal columns (V11): not mapped on the entity, which no sync path reads. */
-    public record PortalRow(boolean sessionReminders, String reminderTiming, boolean clientsSeeMoney) {}
+    public record PortalRow(boolean sessionReminders, String reminderTiming, boolean clientsSeeMoney,
+                            com.inclineyou.inclineyou_backend.core.portal.dto.PortalRules rules) {}
 
     public PortalRow portal(UUID trainerId) {
-        return jdbc.queryForObject("SELECT session_reminders, reminder_timing, clients_see_money FROM trainer WHERE id = :tid::uuid",
+        return jdbc.queryForObject("""
+                SELECT session_reminders, reminder_timing, clients_see_money,
+                       portal_show_sessions, portal_plan_scope, portal_show_progress, portal_show_profile, portal_show_session_notes,
+                       portal_self_log, portal_self_assess, portal_payment_claims, portal_whatsapp
+                  FROM trainer WHERE id = :tid::uuid""",
                 Map.of("tid", trainerId.toString()),
-                (rs, i) -> new PortalRow(rs.getBoolean("session_reminders"), rs.getString("reminder_timing"), rs.getBoolean("clients_see_money")));
+                (rs, i) -> new PortalRow(rs.getBoolean("session_reminders"), rs.getString("reminder_timing"), rs.getBoolean("clients_see_money"),
+                        new com.inclineyou.inclineyou_backend.core.portal.dto.PortalRules(rs.getBoolean("portal_show_sessions"),
+                                rs.getString("portal_plan_scope"), rs.getBoolean("portal_show_progress"), rs.getBoolean("portal_show_profile"),
+                                rs.getBoolean("portal_show_session_notes"), rs.getBoolean("portal_self_log"), rs.getBoolean("portal_self_assess"),
+                                rs.getBoolean("portal_payment_claims"), rs.getBoolean("portal_whatsapp"))));
     }
 
     /** Only what was sent. The {@code set_updated_at} trigger moves the profile's version, so an If-Match from before is stale. */
-    public void updatePortal(UUID trainerId, Boolean sessionReminders, String reminderTiming, Boolean clientsSeeMoney) {
+    public void updatePortal(UUID trainerId, Boolean sessionReminders, String reminderTiming, Boolean clientsSeeMoney,
+                             com.inclineyou.inclineyou_backend.core.trainer.dto.ClientPortalSettings.RulesPatch rules) {
         var p = new java.util.HashMap<String, Object>();
         p.put("tid", trainerId.toString());
         var sets = new StringBuilder();
         if (sessionReminders != null) { p.put("rem", sessionReminders); sets.append(", session_reminders = :rem"); }
         if (reminderTiming != null) { p.put("timing", reminderTiming); sets.append(", reminder_timing = :timing"); }
         if (clientsSeeMoney != null) { p.put("money", clientsSeeMoney); sets.append(", clients_see_money = :money"); }
+        if (rules != null) {
+            // V63: column names are fixed here, never taken from the request.
+            put(p, sets, "portal_show_sessions", rules.sessions());
+            put(p, sets, "portal_plan_scope", rules.planScope());
+            put(p, sets, "portal_show_progress", rules.progress());
+            put(p, sets, "portal_show_profile", rules.profile());
+            put(p, sets, "portal_show_session_notes", rules.sessionNotes());
+            put(p, sets, "portal_self_log", rules.selfLog());
+            put(p, sets, "portal_self_assess", rules.selfAssess());
+            put(p, sets, "portal_payment_claims", rules.paymentClaims());
+            put(p, sets, "portal_whatsapp", rules.whatsapp());
+        }
         if (sets.length() == 0) return;
         jdbc.update("UPDATE trainer SET " + sets.substring(2) + " WHERE id = :tid::uuid", p);
+    }
+
+    private static void put(Map<String, Object> p, StringBuilder sets, String column, Object value) {
+        if (value == null) return;
+        p.put(column, value);
+        sets.append(", ").append(column).append(" = :").append(column);
     }
 
     /**

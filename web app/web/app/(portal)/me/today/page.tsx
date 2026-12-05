@@ -108,7 +108,7 @@ export default async function Page() {
         {/* The date alone: the trainer is named by their own note a few lines down, and in the hero. */}
         <PageHeader className="ph--portal" title={`Hi ${first}`} sub={today} />
         <div className="body">
-          <HomeView home={home} week={weekOf(plan)} pay={payOf(money)} moneyVisible={money?.visible === true} whatsappUrl={session.me.trainer?.whatsappUrl ?? null} />
+          <HomeView home={home} week={weekOf(plan)} pay={payOf(money)} moneyVisible={money?.visible === true} claimsOn={session.me.rules?.paymentClaims !== false} whatsappUrl={session.me.trainer?.whatsappUrl ?? null} />
         </div>
       </main>
     </>

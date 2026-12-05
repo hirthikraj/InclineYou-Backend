@@ -2,6 +2,8 @@ import { AccountPanel } from '@/components/settings/AccountPanel';
 import { getAccount } from '@/lib/account/api';
 import { countClients } from '@/lib/account/clients';
 import { listDevices } from '@/lib/devices/api';
+import { getIdentity } from '@/lib/profile/api';
+import { sectionsOf } from '@/lib/profile/completeness';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,11 +33,26 @@ export const metadata = { title: 'Account · InclineYou' };
  */
 export default async function Page() {
   // The device list may fail on its own, like the roster count: the section says so, the page still loads.
-  const [account, clientCount, devices] = await Promise.all([getAccount(), countClients(), listDevices()]);
+  // The profile read is only for the plate and the figures; a failure leaves them out, never the page.
+  const [account, clientCount, devices, identity] = await Promise.all([
+    getAccount(),
+    countClients(),
+    listDevices(),
+    getIdentity().catch(() => null),
+  ]);
+  const sections = identity ? sectionsOf(identity) : null;
+  const profile = identity && sections
+    ? {
+        headline: identity.headline,
+        sessions: identity.coached.sessions,
+        done: sections.filter((s) => s.filled).length,
+        total: sections.length,
+      }
+    : null;
 
   return (
     <div className="body">
-      <AccountPanel initial={account} clientCount={clientCount} devices={devices} />
+      <AccountPanel initial={account} clientCount={clientCount} devices={devices} profile={profile} />
     </div>
   );
 }

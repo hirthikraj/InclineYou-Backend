@@ -91,7 +91,9 @@ public record UpdateTrainerRequest(
         /* ---- V61 (5 Dec 2026), the Social links tab. Null leaves alone; "" clears. ---- */
         @Size(max = 500, message = "at most 500 characters") String googleReviewsUrl,
         @Size(max = 500, message = "at most 500 characters") String websiteUrl,
-        @Size(max = 500, message = "at most 500 characters") String facebookUrl
+        @Size(max = 500, message = "at most 500 characters") String facebookUrl,
+        /* ---- V63 (5 Dec 2026), Settings → Client portal. Null leaves alone, and so does each key inside it left out. ---- */
+        @jakarta.validation.Valid ClientPortalSettings.RulesPatch portalRules
 ) {
     /**
      * The five capped fields are REFUSED over their cap (V33–V35), measured

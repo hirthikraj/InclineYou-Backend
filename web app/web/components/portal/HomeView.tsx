@@ -280,7 +280,7 @@ function WeekCard({ week, now, zone }: { week: HomeWeek; now: number; zone: stri
  * a QR code (`c-qrcode`) for the phone's camera, and the UPI ID in words. Nothing moves through InclineYou: the client
  * approves it in their own app and the trainer marks it paid, which the card says. Absent unless something is owed.
  */
-function PayCard({ pay, first }: { pay: HomePay; first: string }) {
+function PayCard({ pay, first, claimsOn }: { pay: HomePay; first: string; claimsOn: boolean }) {
   const amount = new Intl.NumberFormat('en-IN', { style: 'currency', currency: pay.currency, maximumFractionDigits: 0 }).format(pay.amountDue);
   const link = pay.payTo
     ? upiPayLink({ vpa: pay.payTo, payeeName: first, amount: pay.amountDue, currency: pay.currency, note: 'Training package' })
@@ -301,7 +301,7 @@ function PayCard({ pay, first }: { pay: HomePay; first: string }) {
         {link ? (
           <>
             <p className="small ink2 mt2">
-              Left on your package. Paid? Tap <b>I’ve paid</b> so {first} can confirm it.
+              Left on your package.{claimsOn ? <> Paid? Tap <b>I’ve paid</b> so {first} can confirm it.</> : null}
             </p>
             <div className="phpay__phone mt3">
               <Button variant="primary" href={link}>Pay {amount} with UPI</Button>
@@ -316,13 +316,15 @@ function PayCard({ pay, first }: { pay: HomePay; first: string }) {
             </div>
           </>
         ) : pay.gymName ? (
-          <p className="small ink2 mt2">Left on your package. Pay at {pay.gymName}’s desk, then tap <b>I’ve paid</b> so {first} can confirm it.</p>
+          <p className="small ink2 mt2">Left on your package. Pay at {pay.gymName}’s desk{claimsOn ? <>, then tap <b>I’ve paid</b> so {first} can confirm it</> : null}.</p>
         ) : (
-          <p className="small ink2 mt2">Left on your package. Settle it with {first} directly, then tap <b>I’ve paid</b>.</p>
+          <p className="small ink2 mt2">Left on your package. Settle it with {first} directly{claimsOn ? <>, then tap <b>I’ve paid</b></> : null}.</p>
         )}
-        <p className="mt3">
-          <Button variant="secondary" href="/me/payments?report=1">I’ve paid</Button>
-        </p>
+        {claimsOn && (
+          <p className="mt3">
+            <Button variant="secondary" href="/me/payments?report=1">I’ve paid</Button>
+          </p>
+        )}
       </CardBody>
     </Card>
   );
@@ -357,6 +359,7 @@ export function HomeView({
   week,
   pay,
   moneyVisible = false,
+  claimsOn = true,
   whatsappUrl,
 }: {
   home: PortalHomeWire;
@@ -366,6 +369,8 @@ export function HomeView({
   pay: HomePay | null;
   /** V50 · whether this client sees money at all — the pack card offers *I've paid* only then. */
   moneyVisible?: boolean;
+  /** V63 · the trainer lets clients say they've paid. Off, no *I've paid* anywhere on Home. */
+  claimsOn?: boolean;
   /** The trainer's bare `wa.me` link, from `/v1/portal/me`. Logs nothing. */
   whatsappUrl: string | null;
 }) {
@@ -447,7 +452,7 @@ export function HomeView({
             </Card>
           )}
 
-          {pay && <PayCard pay={pay} first={first} />}
+          {pay && <PayCard pay={pay} first={first} claimsOn={claimsOn} />}
         </div>
 
         <div className="phome__b col gap4">
@@ -513,9 +518,9 @@ export function HomeView({
                   <>
                     <p className="small mt2">
                       <b>{pack.sessionsLeft === 0 ? 'No sessions left' : `${pack.sessionsLeft} session${pack.sessionsLeft === 1 ? '' : 's'} left`} · time to renew.</b>{' '}
-                      Talk to {first} about your next pack{moneyVisible ? ' — paid ahead already? Tell them.' : '.'}
+                      Talk to {first} about your next pack{moneyVisible && claimsOn ? ' — paid ahead already? Tell them.' : '.'}
                     </p>
-                    {moneyVisible && !pay && (
+                    {moneyVisible && claimsOn && !pay && (
                       <p className="mt2"><Button variant="secondary" size="sm" href="/me/payments?report=1">I’ve paid</Button></p>
                     )}
                   </>

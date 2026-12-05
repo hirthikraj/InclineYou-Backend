@@ -29,8 +29,10 @@ import { PageTabs } from '@/components/shell/PageTabs';
  * four different fetches** (only Exercises reads every set ever logged; only
  * History reads every workout), so each is a real place and belongs in history.
  */
-export function ProgressTabs() {
+export function ProgressTabs({ strength = true }: { strength?: boolean }) {
   const pathname = usePathname();
+  // V63: the trainer can switch strength and consistency off; the two tabs that draw them go with it.
+  const shown = strength ? PROGRESS_TABS : PROGRESS_TABS.filter((t) => t.key !== 'summary' && t.key !== 'exercises');
 
   const current: ProgressTab =
     PROGRESS_TABS.filter((t) => t.key !== 'summary').find((t) =>
@@ -39,7 +41,7 @@ export function ProgressTabs() {
 
   return (
     <PageTabs
-      tabs={PROGRESS_TABS.map((t) => ({
+      tabs={shown.map((t) => ({
         key: t.key,
         label: t.label,
         href: progressTabHref(t.key),

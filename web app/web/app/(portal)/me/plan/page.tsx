@@ -20,6 +20,7 @@ export default async function Page() {
         zone={session.me.myDetails?.timezone ?? 'Asia/Kolkata'}
         trainerFirstName={(session.me.trainer?.name ?? 'Your trainer').split(' ')[0]}
         whatsappUrl={session.me.trainer?.whatsappUrl ?? null}
+        sessionsShown={session.me.rules?.sessions !== false}
         now={serverNow()}
       />
     </div>

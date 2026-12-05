@@ -54,6 +54,21 @@ export interface PortalMeWire {
   pendingInvites: { inviteId: string; trainerName: string; headline: string | null; expiresAt: number }[];
   policy: { accepted: string | null; current: string };
   push: { vapidPublicKey: string | null };
+  /** V63 (5 Dec 2026): the trainer's rules over this portal. Absent for a paused or removed client, and on an older backend. */
+  rules?: PortalRulesWire;
+}
+
+/** What the trainer lets this client see and do (Settings → Client portal). Every route it governs refuses on its own too. */
+export interface PortalRulesWire {
+  sessions: boolean;
+  planScope: 'program' | 'week';
+  progress: boolean;
+  profile: boolean;
+  sessionNotes: boolean;
+  selfLog: boolean;
+  selfAssess: boolean;
+  paymentClaims: boolean;
+  whatsapp: boolean;
 }
 
 export class PortalMeError extends Error {

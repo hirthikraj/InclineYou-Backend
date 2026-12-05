@@ -28,7 +28,7 @@ and indexes — see [`SCHEMA.md`](SCHEMA.md).
 | [Sessions (web sign-in)](#sessions-web-sign-in) | `/v1/auth/sessions` | 3 | V41 · reshaped by [Settings v1.1](#settings-v11--account--sign-in-3-oct-2026)
 | [Settings v1.1 — account & sign-in](#settings-v11--account--sign-in-3-oct-2026) | `/v1/auth/step-up` · `/v1/auth/sessions` · `/v1/trainers/me/phone` · `DELETE /v1/trainers/me` | 9 | v1.1
 | [Trainer profile](#trainer-profile) | `/v1/trainers` | 2 | Reviewed
-| [The account](#the-account) | `/v1/trainers/me/phone`, `/v1/trainers/me` | 5 | V36
+| [The account](#the-account) | `/v1/trainers/me/phone`, `/v1/trainers/me`, `/v1/trainers/me/export` | 6 | V36 · export 5 Dec 2026
 | [Settings v1.1 — profile, working week & messages](#settings-v11--profile-working-week--messages) | `/v1/trainers/me/consent` · `/setup/complete` · `PATCH /v1/working-hours` · `/v1/nudge-templates` | 6 | v1.1
 | [Working hours](#working-hours) | `/v1/working-hours` | 2 |
 | [Clients](#clients) | `/v1/clients` | 10 |
@@ -159,6 +159,7 @@ branches on (`exception/GlobalExceptionHandler.java`):
 | `SESSION_CANCELLED` | 409 | **Portal 11b.** Starting a workout against a cancelled session. |
 | `SESSION_TOO_EARLY` | 409 | `POST /v1/sessions/{id}/start` more than a day before the session's own start (21 Nov 2026; was `400 VALIDATION` naming `startedAt`). The log opens a day ahead. |
 | `PHONE_UNCHANGED` · `PHONE_TAKEN` · `PHONE_CHANGE_UNPROVEN` | 400 · 409 · 401 | Also returned by the **portal's** number change (11e), with the trainer's meanings. `PHONE_TAKEN` never says who holds the number, and on the trainer's change it is only answered at `confirm`, after the new number's code was right. |
+| `PORTAL_HIDDEN` | 403 | The trainer has switched this part of the client portal off (V63, `portalRules`): progress, the current plan's tree under *this week only*, starting a workout, *I've paid*. The portal hides it; this is the wall. |
 
 The rows from `VALIDATION` down were added on 23 Sep 2026: the six V8 codes are
 new, and the rest already existed in the code and in their own sections below
@@ -622,6 +623,51 @@ that can never work is refused before an SMS is spent on it, and again because
 two minutes is long enough for somebody else to sign up in between. It counts
 **soft-deleted rows as occupied**, which is the same rule the deletion note
 below states from the other side.
+
+### `portalRules` on `PATCH /v1/trainers/me` — what clients see and may do (V63, 5 Dec 2026)
+
+Settings → Client portal. `clientPortal.rules` on `GET` carries nine trainer columns; `PATCH` takes
+`{"portalRules": {...}}` and changes only the keys it names (an unknown key, a non-boolean, or a `planScope`
+other than `program` / `week` is `400`). Defaults are what the portal did before V63, `sessionNotes` included (false).
+
+| Rule | Off (or `week`) means |
+| --- | --- |
+| `sessions` | no session hero or `nextSession` on Home, the plan's `upcoming` is empty, a booked plan day has no time or session id |
+| `planScope` | `week`: the plan's days are this week's only; the current plan's tree is `403 PORTAL_HIDDEN` (past plans are not) |
+| `progress` | `/v1/portal/progress` and `/progress/exercises*` are `403 PORTAL_HIDDEN`; history and assessments stay |
+| `profile` | `/v1/portal/me`'s trainer is the name alone |
+| `sessionNotes` | **on** lifts the 21 Nov rule: the trainer's set notes on a session they ran ride the client's session log (the client export still leaves them out) |
+| `selfLog` | no self-run hero, previews are not `startable`, `POST /v1/portal/sessions` is `403 PORTAL_HIDDEN` |
+| `selfAssess` | `/assessment-templates` is empty, `canStart` false, `POST /v1/portal/assessments` is `404`; sent ones unaffected |
+| `paymentClaims` | `POST /v1/portal/payment-claims` is `403 PORTAL_HIDDEN` |
+| `whatsapp` | `trainer.whatsappUrl` and every `rescheduleUrl` are absent |
+
+The portal reads them through `client_portal_rules(client)` (SECURITY DEFINER, only the caller's own client ids) and
+`GET /v1/portal/me` carries them as `rules` for a live arrangement. Booking and moving a session are not rules — nothing
+on the portal does either yet.
+
+### `GET /v1/trainers/me/export` → `200 application/zip` (5 Dec 2026)
+"Download everything" on Settings → Account: the trainer's whole book as one ZIP, `inclineyou-export-{yyyy-MM-dd}.zip`
+(`Content-Disposition: attachment`, `Cache-Control: no-store`). Trainer only (the default rule); STANDARD tier; no
+parameters. The web reaches it through `GET /api/account/export`.
+
+Inside: `README.txt` (what each file holds) and one CSV per kind of record — `profile`, `business`, `working_hours`,
+`clients`, `client_weekly_plans`, `client_weekly_slots`, `client_notes`, `lead_contacts`, `programs`,
+`program_workouts`, `program_exercises`, `program_sets`, `sessions`, `session_exercises`, `session_sets`,
+`session_feedback`, `milestones`, `client_messages`, `assessment_templates`, `assessments`, `assessment_cycles`,
+`price_list`, `packages`, `package_changes`, `payments`, `payment_claims`, `gym_terms`, `gym_payouts`,
+`custom_exercises`, `favourite_exercises`, `whatsapp_messages`, `message_wording`, `client_invites`, `join_link`,
+`join_requests`. The list is `AccountExportJdbcRepository.SHEETS`; a new kind of record the trainer owns belongs in it.
+
+- **One snapshot**: every file is read in one read-only REPEATABLE READ transaction, streamed in the request thread
+  (RLS labels the connection per request), so the files agree with each other.
+- **Scope**: every query filters `trainer_id` (directly or through its owning row); RLS narrows it to the active
+  workspace, which the README says.
+- **Cells** are the payments export's: RFC 4180 quoting and the `= + - @` / tab / CR guard. Times are ISO-8601 in the
+  workspace's zone with the offset; JSON and lists as text. Each CSV starts with a UTF-8 BOM so Excel reads non-Latin
+  names correctly.
+- **Left out on purpose**: credentials (`client_invite.token_hash`, `trainer.fcm_token`), `tenant_id`, sign-in records.
+  Deleted (erased) clients are not in `clients.csv`; their money rows stay, named "Deleted client".
 
 ### `DELETE /v1/trainers/me` → `204`
 **Body:** `{confirmPhone}` — the trainer's own number, typed back. Compared on

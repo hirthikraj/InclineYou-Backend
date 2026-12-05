@@ -25570,6 +25570,82 @@ button.pchk__r:focus-visible{outline:2px solid var(--tx-focus);outline-offset:-2
 /* Cards in a row end on one line: the shorter one is stretched, and its content stays at the top. */
 .acx > .card{height:100%}
 
+/* ═══ SETTINGS · ACCOUNT, from the 5 Dec 2026 reference ═══════════════════════════
+   Two columns that stack on their own (`.acx2__col`), so each card is its own height: edits on the left, reading and
+   ending on the right. One column under the container rung, in the order you, signing in, your data, this account,
+   signed in, delete. */
+.acx2{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:start;max-width:1120px}
+.acx2__col{display:flex;flex-direction:column;gap:16px;min-width:0}
+@container acx (max-width:820px){.acx2{grid-template-columns:minmax(0,1fr);max-width:640px}}
+
+/* You: the name as a plate, edited in the profile. */
+.acx-me{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--tx-line);border-radius:var(--tx-r2);
+  background:var(--tx-surface-2)}
+.acx-me__t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.acx-me__t b{font-size:14px}
+.acx-me__t span{font-size:12.5px;color:var(--tx-ink-3);line-height:1.4}
+.acx-mail{margin-top:16px}
+.acx-mail__row{display:flex;gap:8px;align-items:stretch}
+.acx-mail__row .ctl{flex:1;min-width:0}
+.acx-note{margin-top:12px}
+
+/* Signing in: the number as a tile, its button beside it. */
+.phx{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--tx-line);border-radius:var(--tx-r2);
+  background:var(--tx-surface-2)}
+.phx__ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:var(--tx-r2);
+  background:var(--tx-accent-soft);color:var(--tx-accent-text)}
+.phx__t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.phx__t b{font-size:16px;letter-spacing:.02em}
+.phx__t span{font-size:12.5px;color:var(--tx-ink-3);line-height:1.4}
+
+/* Your data: the words and the button on one row. */
+.acx-data{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.acx-data .card__t{margin-bottom:4px}
+.acx-data .btn{flex:none}
+
+/* This account: three figures in tiles. */
+.acx-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:0}
+.acx-figs__c{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:2px;padding:10px 12px;border:1px solid var(--tx-line);
+  border-radius:var(--tx-r2);background:var(--tx-surface-2);min-width:0}
+.acx-figs__c dd{margin:0;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1.2}
+.acx-figs__c dt{font-size:12px;color:var(--tx-ink-3)}
+.acx-figs + .acx-link{margin-top:12px}
+
+/* Where you're signed in: full-bleed rows, this browser on a lime wash. */
+.acx-devs .card__b{padding-left:0;padding-right:0;padding-bottom:0}
+.acx-devs .devs__row{padding:12px var(--w-cardpad)}
+.acx-devs .devs__row:first-child{padding-top:12px}
+.devs__row{justify-content:flex-start}
+.devs__row > .btn{margin-left:auto;flex:none}
+.devs__ic{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:var(--tx-r2);
+  border:1px solid var(--tx-line);color:var(--tx-ink-2);background:var(--tx-surface)}
+.devs__row--here{background:var(--tx-accent-soft)}
+.devs__row--here .devs__ic{background:var(--tx-ink);border-color:var(--tx-ink);color:var(--tx-ink-inverse)}
+.devs__what{flex:1}
+.devs__foot{display:flex;align-items:center;gap:12px;margin-top:12px}
+.devs__foot p{flex:1;margin:0}
+.devs__all{flex:none;color:var(--tx-danger)}
+.acx-devs .devs__foot{margin:0;padding:12px var(--w-cardpad) 14px}
+/* The portal mounts the same list in a padded card: there the current row is an inset band, not full-bleed. */
+.devs__row--here{padding-left:10px;padding-right:10px;border-radius:var(--tx-r2)}
+.acx-devs .devs__row--here{padding:12px var(--w-cardpad);border-radius:0}
+.acx-devs .msg{margin-left:var(--w-cardpad);margin-right:var(--w-cardpad)}
+
+/* Delete: a quiet danger edge. */
+.acx-del{border-color:color-mix(in srgb,var(--tx-danger) 35%,var(--tx-line))}
+
+@media (max-width:620px){
+  .acx-me{flex-wrap:wrap}
+  .acx-me > .btn{width:100%;justify-content:center}
+  .acx-data{flex-direction:column;align-items:stretch}
+  .devs__foot{flex-direction:column;align-items:stretch}
+  .phx{flex-wrap:wrap}
+  .phx > .btn{width:100%;justify-content:center}
+  .acx-figs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .acx-figs__c{padding:10px}
+  .acx-figs__c dd{font-size:17px}
+}
+
 /* ═══ SETTINGS · YOUR PROFILE ═══════════════════════════════════════════════════ */
 /* Stacked, the PREVIEW comes first again (22 Nov 2026, the product owner's call). The form-first order was argued when
    the preview plus its empty-section list ran ~480px above the first field; the list is a row of chips now, and on a
@@ -27008,8 +27084,52 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
 /* ── SETTINGS → BUSINESS (22 Nov 2026, V46) ────────────────────────────────────────────────────────────────────────────
    Account's grid (`.acxw` / `.acx`) carries the four cards; these are the three pieces the form adds. City and PIN share a
    row where there is room (a PIN is six digits and needs no more than a third), and fall to one column on a narrow card. */
-.bz-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
-@container (max-width:360px){.bz-row{grid-template-columns:minmax(0,1fr)}}
+.bz-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bz-row3{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.3fr);gap:12px}
+@container acx (max-width:560px){.bz-row,.bz-row3{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:620px){.bz-row,.bz-row3{grid-template-columns:minmax(0,1fr)}}
+@container acx (max-width:560px){.bz-row3{grid-template-columns:repeat(2,minmax(0,1fr))}.bz-row3 > :last-child{grid-column:1 / -1}}
+
+/* 5 Dec 2026, from the reference: a line under each card's title, name ideas, the receipt preview, the four links. */
+.bz-lede{margin:-2px 0 14px;color:var(--tx-ink-3)}
+.bz-try{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.bz-try__b{font:inherit;font-size:12.5px;padding:4px 10px;border-radius:var(--tx-rfull);border:1px solid var(--tx-line);
+  background:var(--tx-surface-2);color:var(--tx-ink);cursor:pointer}
+.bz-try__b:hover{border-color:var(--tx-line-strong);background:var(--tx-field-hover)}
+.bz-try__b:focus-visible{outline:2px solid var(--tx-accent-text);outline-offset:2px}
+
+.bz-rc{border:1px solid var(--tx-line);border-radius:var(--tx-r2);background:var(--tx-surface);padding:16px;
+  box-shadow:var(--tx-e1);font-size:13px;color:var(--tx-ink)}
+.bz-rc__hd{display:flex;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--tx-line)}
+.bz-rc__biz{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bz-rc__biz b{font-size:14px}
+.bz-rc__biz span{font-size:12px;color:var(--tx-ink-3);line-height:1.4;overflow-wrap:anywhere}
+.bz-rc__no{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none;text-align:right}
+.bz-rc__no span{font-size:11px;color:var(--tx-ink-3)}
+.bz-rc__no span:first-child{text-transform:uppercase;letter-spacing:.06em}
+.bz-rc__no b{font-size:12.5px}
+.bz-rc__from{margin:12px 0 8px;font-size:12.5px;color:var(--tx-ink-2)}
+.bz-rc__line,.bz-rc__total{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+.bz-rc__line{padding:8px 0;border-bottom:1px solid var(--tx-line);color:var(--tx-ink-2)}
+.bz-rc__total{padding-top:10px;font-weight:600}
+.bz-rc__total b{font-size:16px}
+.bz-rc__how{margin:8px 0 0;font-size:12px;color:var(--tx-ink-3)}
+.bz-rc__none{margin:12px 0 0;padding:12px;border:1px dashed var(--tx-line-strong);border-radius:var(--tx-r2);
+  font-size:12.5px;color:var(--tx-ink-3);line-height:1.45}
+.bz-rc__ft{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--tx-line);font-size:11.5px;color:var(--tx-ink-3)}
+
+.bz-links .card__b{padding:4px 0}
+.bz-link{display:flex;align-items:center;gap:12px;padding:12px var(--w-cardpad);color:inherit;text-decoration:none;
+  border-top:1px solid var(--tx-line)}
+.bz-link:first-child{border-top:0}
+.bz-link:hover{background:var(--tx-field-hover)}
+.bz-link:focus-visible{outline:2px solid var(--tx-accent-text);outline-offset:-2px}
+.bz-link__ic{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:var(--tx-r2);
+  border:1px solid var(--tx-line);background:var(--tx-surface-2);color:var(--tx-ink-2)}
+.bz-link__t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.bz-link__t b{font-size:13.5px}
+.bz-link__t span{font-size:12px;color:var(--tx-ink-3);overflow-wrap:anywhere}
+.bz-link__go{flex:none;color:var(--tx-ink-3)}
 .bz-lock{margin:0 0 12px;color:var(--tx-ink-2)}
 .bz-save{margin-top:16px}
 /* The join link as a fact rather than a field (22 Nov 2026): it is made from the business name and never edited. The
@@ -36394,3 +36514,179 @@ button.gsh-chip svg{flex:none;color:var(--tx-ink-3)}
   .jn-stats .bov-fig__d{font-size:11.5px}
 }
 .jn-main .jr-card:not(:has(.jr-card__acts)){border-top-color:var(--tx-line-strong)}
+
+/* ═══ SETTINGS · NUDGE MESSAGES, from the 5 Dec 2026 reference ════════════════════
+   Three steps across the top, the eight messages as a grouped list, one open beside it. On a phone the list and the
+   open message take turns (`data-open`), with *All messages* to go back. */
+.ndx{container:ndx / inline-size;display:flex;flex-direction:column;gap:16px;max-width:1240px}
+.ndx-how{list-style:none;margin:0;padding:14px 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.1fr);
+  gap:16px;border:1px solid var(--tx-line);border-radius:var(--tx-r3);background:var(--tx-surface)}
+.ndx-how li{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.ndx-how li > b{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:12px;
+  background:var(--tx-ink);color:var(--tx-ink-inverse)}
+.ndx-how li > b.ndx-how__go{background:var(--tx-accent);color:var(--tx-accent-ink)}
+.ndx-how li > span{font-size:12.5px;color:var(--tx-ink-3);line-height:1.4}
+.ndx-how strong{display:block;font-size:13px;color:var(--tx-ink)}
+.ndx-how__note{font-size:12.5px;color:var(--tx-ink-3);line-height:1.45;border-left:1px solid var(--tx-line);padding-left:16px}
+@container ndx (max-width:900px){
+  .ndx-how{grid-template-columns:minmax(0,1fr)}
+  .ndx-how__note{border-left:0;padding-left:0;border-top:1px solid var(--tx-line);padding-top:12px}
+}
+
+.ndx__grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+.ndx__list{border:1px solid var(--tx-line);border-radius:var(--tx-r3);background:var(--tx-surface);overflow:hidden}
+.ndx__grp + .ndx__grp{border-top:1px solid var(--tx-line)}
+.ndx__gt{margin:0;padding:10px 14px 6px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-3)}
+.ndx__row{display:flex;align-items:flex-start;gap:8px;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--tx-line);
+  background:none;font:inherit;text-align:left;color:inherit;cursor:pointer;box-shadow:inset 3px 0 0 transparent}
+.ndx__gt + .ndx__row{border-top:0}
+.ndx__row:hover{background:var(--tx-field-hover)}
+.ndx__row:focus-visible{outline:2px solid var(--tx-accent-text);outline-offset:-2px}
+.ndx__row.is-on{background:var(--tx-accent-soft);box-shadow:inset 3px 0 0 var(--tx-accent-text)}
+.ndx__rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ndx__rt b{font-size:13.5px}
+.ndx__rt span{font-size:12px;color:var(--tx-ink-3);line-height:1.35}
+.ndx__tags{flex:none;display:flex;gap:4px}
+.ndx__quiet{margin:0;padding:10px 14px 12px;border-top:1px solid var(--tx-line);color:var(--tx-ink-3)}
+
+.ndx__ed .card__b{padding:0}
+.ndx__hd{padding:16px var(--w-cardpad) 12px;border-bottom:1px solid var(--tx-line)}
+.ndx__t{margin:0 0 2px;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ndx__back{display:none;align-items:center;gap:4px;margin:0 0 8px;padding:0;border:0;background:none;font:inherit;font-size:13px;
+  color:var(--tx-accent-text);cursor:pointer}
+.ndx__body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.ndx__w{padding:16px var(--w-cardpad);min-width:0}
+.ndx__prev{padding:16px var(--w-cardpad);border-left:1px solid var(--tx-line);background:var(--tx-surface-2);min-width:0}
+.ndx__k,.ndx__when .ndx__k{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tx-ink-3)}
+.ndx__when{margin-bottom:14px;padding:12px;border:1px solid var(--tx-line);border-radius:var(--tx-r2);background:var(--tx-surface-2)}
+.ndx__when p{margin:0;font-size:13.5px}
+.ndx__when p.small{margin-top:4px;font-size:12px;color:var(--tx-ink-3)}
+.ndx__tapk{margin:12px 0 6px}
+.ndx__vars{display:flex;flex-wrap:wrap;gap:6px}
+.ndx__var{display:inline-flex;align-items:baseline;gap:6px;padding:5px 9px;border:1px solid var(--tx-accent-line);border-radius:var(--tx-r2);
+  background:var(--tx-accent-soft);font:inherit;font-size:12px;color:var(--tx-ink-2);cursor:pointer;text-align:left;max-width:100%}
+.ndx__var code{font-family:var(--tx-mono);font-size:11.5px;font-weight:700;color:var(--tx-accent-text)}
+.ndx__var:hover{border-color:var(--tx-accent-text)}
+.ndx__var:focus-visible{outline:2px solid var(--tx-accent-text);outline-offset:2px}
+.ndx__lint{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border-radius:var(--tx-r2);border:1px solid}
+.ndx__lint p{flex:1;margin:0;font-size:12.5px;line-height:1.45}
+.ndx__lint .btn{flex:none}
+.ndx__lint--warn{background:var(--tx-warn-soft);border-color:color-mix(in srgb,var(--tx-warn) 35%,transparent);color:var(--tx-ink)}
+.ndx__lint--info{background:var(--tx-info-soft);border-color:color-mix(in srgb,var(--tx-info) 35%,transparent);color:var(--tx-ink)}
+
+.ndx__wa{border:1px solid var(--tx-line);border-radius:var(--tx-r2);overflow:hidden;background:var(--tx-surface)}
+.ndx__wah{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--tx-line)}
+.ndx__wah > span:last-child{display:flex;flex-direction:column;min-width:0}
+.ndx__wah b{font-size:13px}
+.ndx__wah span span{font-size:11.5px;color:var(--tx-ink-3)}
+.ndx__av{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--tx-surface-3);
+  font-size:12px;font-weight:700;color:var(--tx-ink-2)}
+.ndx__chat{padding:14px 12px 16px;background:#E9E2D6}
+.ndx__bub{margin:0 0 0 auto;max-width:92%;padding:8px 10px;border-radius:8px 0 8px 8px;background:#D9FDD3;color:#111B21;
+  font-size:13.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+:root[data-theme="dark"] .ndx__chat{background:#0B141A}
+:root[data-theme="dark"] .ndx__bub{background:#005C4B;color:#E9EDEF}
+.ndx__fill{background:color-mix(in srgb,#25D366 28%,transparent);border-radius:3px;padding:0 1px}
+.ndx__miss{background:color-mix(in srgb,var(--tx-danger) 22%,transparent);color:var(--tx-danger);border-radius:3px;padding:0 1px}
+.ndx__bub .ndx__miss{color:inherit}
+.ndx__legend{margin:8px 0 0;color:var(--tx-ink-3);line-height:1.6}
+
+.ndx__ft{display:flex;align-items:center;gap:12px;padding:12px var(--w-cardpad);border-top:1px solid var(--tx-line)}
+.ndx__ft p{flex:1;margin:0;color:var(--tx-ink-3)}
+
+@container ndx (max-width:1060px){
+  .ndx__body{grid-template-columns:minmax(0,1fr)}
+  .ndx__prev{border-left:0;border-top:1px solid var(--tx-line)}
+}
+@container ndx (max-width:760px){
+  .ndx__grid{grid-template-columns:minmax(0,1fr)}
+  .ndx__grid[data-open="1"] .ndx__list{display:none}
+  .ndx__grid[data-open="0"] .ndx__ed{display:none}
+  .ndx__back{display:inline-flex}
+  .ndx__ft{flex-wrap:wrap}
+  .ndx__ft p{flex-basis:100%}
+  .ndx__ft .btn--primary{margin-left:auto}
+  .ndx__lint{flex-direction:column;align-items:stretch}
+}
+
+/* ── Settings → Client portal (5 Dec 2026, from the reference) ───────────────────────────────────────────────────────────
+   The rules on the left, a sketch of the portal's Home on the right that redraws from them. Every switch is a real column
+   (V63); the two Coming soon rows are inert. */
+.ptx{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,300px);gap:16px;align-items:start;max-width:1120px}
+.ptx__main{display:flex;flex-direction:column;gap:16px;min-width:0}
+.ptx__side{position:sticky;top:16px;min-width:0}
+@container acx (max-width:860px){.ptx{grid-template-columns:minmax(0,1fr);max-width:640px}.ptx__side{position:static}}
+
+/* the head: what the portal is, and how many are on it */
+.ptx-head{display:flex;align-items:center;gap:20px;padding:18px 20px;border:1px solid var(--tx-line);
+  border-radius:var(--tx-r3);background:var(--tx-surface)}
+.ptx-head__t{flex:1;min-width:0}
+.ptx-head__t h2{margin:0 0 4px;font-size:17px;line-height:1.3;color:var(--tx-ink)}
+.ptx-head__t p{margin:0;font-size:13px;color:var(--tx-ink-2);max-width:46ch}
+.ptx-head__n{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px;margin:0;text-align:right}
+.ptx-head__n p{margin:0;font-size:13px;color:var(--tx-ink-2)}
+.ptx-head__n b{font-size:20px;font-variant-numeric:tabular-nums;color:var(--tx-ink)}
+.ptx-head__bar{display:block;width:180px;height:6px;border-radius:var(--tx-rfull);background:var(--tx-surface-3);overflow:hidden}
+.ptx-head__bar i{display:block;height:100%;border-radius:inherit;background:var(--tx-ok)}
+@container acx (max-width:560px){.ptx-head{flex-direction:column;align-items:stretch}.ptx-head__n{align-items:flex-start;text-align:left}
+  .ptx-head__bar{width:100%}}
+
+/* a rule: glyph, words, control */
+.ptx-list{display:flex;flex-direction:column}
+.ptx-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;
+  border-top:1px solid var(--tx-line)}
+.ptx-row:first-child{border-top:0;padding-top:2px}
+.ptx-row__i{display:grid;place-items:center;width:30px;height:30px;border-radius:var(--tx-r2);border:1px solid var(--tx-line);
+  background:var(--tx-surface-2);color:var(--tx-ink-2)}
+.ptx-row__t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ptx-row__t b{font-size:13.5px;color:var(--tx-ink)}
+.ptx-row__t span{font-size:12.5px;line-height:1.45;color:var(--tx-ink-3)}
+.ptx-row__c{display:flex;justify-content:flex-end}
+.ptx-row--soon .ptx-row__t b{color:var(--tx-ink-2)}
+.ptx-row--soon .ptx-row__i{color:var(--tx-ink-3);background:transparent}
+.ptx-row--wide{grid-template-columns:30px minmax(0,1fr)}
+.ptx-row--wide .ptx-row__c{grid-column:2;justify-content:flex-start}
+.ptx-foot{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--tx-line);color:var(--tx-ink-3)}
+@container acx (max-width:480px){.ptx-row{grid-template-columns:minmax(0,1fr) auto}.ptx-row__i{display:none}
+  .ptx-row--wide{grid-template-columns:minmax(0,1fr)}.ptx-row--wide .ptx-row__c{grid-column:1}}
+
+/* the preview: a phone drawn in the product's own surfaces, grey bars where a client's data goes */
+.ptx-pv{display:flex;flex-direction:column;gap:10px}
+.ptx-pv__h{display:flex;flex-direction:column;gap:2px;margin:0}
+.ptx-pv__h b{font-size:14px;color:var(--tx-ink)}
+.ptx-pv__h span{font-size:12px;color:var(--tx-ink-3)}
+.ptx-pv__f{margin:0;color:var(--tx-ink-3)}
+.ptx-ph{border:1px solid var(--tx-line-strong);border-radius:28px;background:var(--tx-canvas);padding:10px;
+  box-shadow:var(--tx-e1);display:flex;flex-direction:column;gap:8px;max-width:300px}
+.ptx-ph__scr{display:flex;flex-direction:column;gap:8px;padding:8px 6px 2px;min-height:360px}
+.ptx-ph__hi{margin:0 2px 2px;font-size:15px;font-weight:600;color:var(--tx-ink)}
+.ptx-ph__card{display:flex;flex-direction:column;gap:6px;padding:10px 11px;border:1px solid var(--tx-line);
+  border-radius:var(--tx-r2);background:var(--tx-surface);animation:ptx-in var(--tx-t-base) var(--tx-ease)}
+.ptx-ph__card small{font-size:11px;font-weight:600;color:var(--tx-ink-2)}
+.ptx-ph__card--hero{border-color:var(--tx-accent-line);background:var(--tx-accent-soft)}
+.ptx-ph__card--row{flex-direction:row;align-items:center;justify-content:space-between}
+.ptx-ph__card--row > div{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+.ptx-ph__card--me{flex-direction:row;align-items:center;gap:9px}
+.ptx-ph__card--me > div{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}
+.ptx-ph__pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+.ptx-bar{display:block;height:7px;border-radius:var(--tx-rfull);background:var(--tx-surface-3)}
+.ptx-bar--l{width:80%}.ptx-bar--m{width:58%}.ptx-bar--s{width:40%}
+.ptx-ph__link{font-size:11px;font-weight:600;color:var(--tx-accent-text)}
+.ptx-ph__btn{flex:none;font-size:11px;font-weight:700;padding:5px 12px;border-radius:var(--tx-rfull);background:var(--tx-accent);
+  color:var(--tx-accent-ink)}
+.ptx-ph__days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.ptx-ph__days[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ptx-ph__days i{display:block;height:14px;border-radius:4px;background:var(--tx-surface-3)}
+.ptx-ph__days i:first-child{background:var(--tx-ok-soft);box-shadow:inset 0 0 0 1px var(--tx-ok)}
+.ptx-ph__spark{width:100%;height:18px}
+.ptx-ph__spark polyline{fill:none;stroke:var(--tx-ok);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ptx-ph__av{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--tx-surface-3);
+  font-size:11px;font-weight:700;color:var(--tx-ink-2)}
+.ptx-ph__muted{font-size:11px;color:var(--tx-ink-3)}
+.ptx-ph__wa{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:var(--tx-ok);
+  border:1px solid var(--tx-line)}
+.ptx-ph__nav{display:flex;justify-content:space-around;padding:8px 4px 4px;border-top:1px solid var(--tx-line)}
+.ptx-ph__nav span{font-size:10.5px;font-weight:600;color:var(--tx-ink-3)}
+.ptx-ph__nav span.is-on{color:var(--tx-ink)}
+@keyframes ptx-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ptx-ph__card{animation:none}}

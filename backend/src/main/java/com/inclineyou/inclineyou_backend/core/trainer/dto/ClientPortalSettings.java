@@ -13,7 +13,9 @@ public record ClientPortalSettings(
         String reminderTiming,
         boolean clientsSeeMoney,
         String reminderText,
-        ReminderReach reminderReach
+        ReminderReach reminderReach,
+        /** What clients see and may do on the portal (V63, 5 Dec 2026, additive). */
+        com.inclineyou.inclineyou_backend.core.portal.dto.PortalRules rules
 ) {
     /** The approved WhatsApp utility template. Fixed wording; the platform fills the three slots. */
     public static final String REMINDER_TEXT = "Reminder: {session} with {trainer} {when}.";
@@ -25,4 +27,17 @@ public record ClientPortalSettings(
      * @param excluded  of those on the portal, the ones the trainer has excluded
      */
     public record ReminderReach(int onPortal, int optedIn, int excluded) {}
+
+    /** {@code portalRules} on {@code PATCH /v1/trainers/me}: each key absent (null) leaves that switch alone. */
+    public record RulesPatch(
+            Boolean sessions,
+            @jakarta.validation.constraints.Pattern(regexp = "program|week", message = "program or week") String planScope,
+            Boolean progress,
+            Boolean profile,
+            Boolean sessionNotes,
+            Boolean selfLog,
+            Boolean selfAssess,
+            Boolean paymentClaims,
+            Boolean whatsapp
+    ) {}
 }

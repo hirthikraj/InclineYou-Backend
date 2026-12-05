@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { LoadFailed } from '@/components/portal/LoadFailed';
 import { ExerciseProgress } from '@/components/portal/plan/ExerciseProgress';
@@ -14,6 +14,8 @@ export default async function Page({ params }: { params: Promise<{ exerciseId: s
   const { exerciseId } = await params;
   const session = await requirePortalSession();
   if (!session.ok) return null;
+  // Strength and consistency switched off by the trainer (V63): the route refuses, so go where Progress still has something.
+  if (session.me.rules?.progress === false) redirect('/me/progress/history');
   const r = await portalGet<ExerciseSeriesWire>(`/v1/portal/progress/exercises/${encodeURIComponent(exerciseId)}`);
   if (!r.ok && r.status === 404) notFound();
   const data = settle(r);

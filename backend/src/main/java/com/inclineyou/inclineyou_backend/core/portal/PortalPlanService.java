@@ -1,5 +1,6 @@
 package com.inclineyou.inclineyou_backend.core.portal;
 
+import com.inclineyou.inclineyou_backend.core.portal.dto.PortalHome;
 import com.inclineyou.inclineyou_backend.core.portal.dto.PortalPlan;
 import com.inclineyou.inclineyou_backend.shared.exception.ApiException;
 import com.inclineyou.inclineyou_backend.shared.wire.Cursor;
@@ -40,16 +41,24 @@ public class PortalPlanService {
         String zoneId = PortalHomeService.text(wall.path("my_details"), "timezone");
         ZoneId zone = PortalHomeService.zone(zoneId == null ? PortalHomeService.DEFAULT_ZONE : zoneId);
         String gym = PortalHomeService.text(trainer, "gym_name");
-        String wa = PortalHomeService.whatsapp(PortalHomeService.text(trainer, "phone"));
+        var rules = portal.rules(client);
+        String wa = rules.whatsapp() ? PortalHomeService.whatsapp(PortalHomeService.text(trainer, "phone")) : null;
         String trainerName = PortalHomeService.text(trainer, "name");
         Instant now = Instant.now();
 
-        var upcoming = repo.upcoming(client, now, 14).stream().map(s -> PortalHomeService.card(s, zone, gym, wa, trainerName)).toList();
-        var arc = repo.currentProgram(client).map(pr -> arc(client, pr, now, zone)).orElse(null);
+        // Booked sessions hidden (V63): the list is empty, never a refusal — the plan screen still has the program to show.
+        var upcoming = !rules.sessions() ? List.<PortalHome.SessionCard>of()
+                : repo.upcoming(client, now, 14).stream().map(s -> PortalHomeService.card(s, zone, gym, wa, trainerName)).toList();
+        var arc = repo.currentProgram(client).map(pr -> arc(client, pr, now, zone, rules.wholeProgram(), rules.sessions())).orElse(null);
         return new PortalPlan.Plan(upcoming, arc);
     }
 
-    private PortalPlan.ProgramArc arc(UUID client, PortalPlanJdbcRepository.ProgramRow pr, Instant now, ZoneId zone) {
+    /**
+     * {@code whole} false is the trainer's "this week only" (V63): the arc keeps its shape — name, weeks, the week it is — and its
+     * days are that one week's, so a client sees what is in front of them and not the block's later weeks.
+     */
+    private PortalPlan.ProgramArc arc(UUID client, PortalPlanJdbcRepository.ProgramRow pr, Instant now, ZoneId zone, boolean whole,
+                                      boolean sessions) {
         var rows = repo.days(client, pr.id(), now);
         var days = new ArrayList<PortalPlan.Day>();
         Integer weekNow = weekNow(pr, zone);
@@ -59,14 +68,20 @@ public class PortalPlanService {
             String state;
             String sessionId = null;
             if (d.doneId() != null) { state = "done"; sessionId = d.doneId(); }
-            else if (d.bookedId() != null) { state = "booked"; sessionId = d.bookedId(); }
+            // With booked sessions hidden (V63) the day still says booked — it is not theirs to start — but not when, or which session.
+            else if (d.bookedId() != null) { state = "booked"; sessionId = sessions ? d.bookedId() : null; }
             else if (next.isPresent() && next.get() == d) state = "next";
             else state = "todo";
-            days.add(new PortalPlan.Day(d.workoutId(), d.week(), d.day(), d.name(), state, sessionId, d.at()));
+            days.add(new PortalPlan.Day(d.workoutId(), d.week(), d.day(), d.name(), state, sessionId,
+                    "booked".equals(state) && !sessions ? null : d.at()));
         }
         int week = 1;
         if (weekNow != null) week = weekNow;
         else if (nextWeek != null) week = Math.max(1, Math.min(pr.weeks(), nextWeek));
+        if (!whole) {
+            int shown = week;
+            days.removeIf(d -> d.week() != null && d.week() != shown);
+        }
         return new PortalPlan.ProgramArc(pr.id().toString(), pr.name(), pr.weeks(), pr.status(), pr.startDate(), pr.endDate(), week, days);
     }
 
@@ -108,11 +123,16 @@ public class PortalPlanService {
     public PortalPlan.ProgramTree program(String phone, UUID id) {
         UUID client = access.clientId(phone);
         var pr = repo.program(client, id).orElseThrow(() -> ApiException.notFound("That plan isn't yours."));
+        // "This week only" (V63) hides the weeks ahead of the CURRENT plan; a past plan in the history is all behind them.
+        if (!portal.rules(client).wholeProgram() && repo.currentProgram(client).filter(c -> c.id().equals(pr.id())).isPresent()) {
+            throw hidden("Your trainer shares your plan a week at a time.");
+        }
         return new PortalPlan.ProgramTree(pr.id().toString(), pr.name(), pr.weeks(), pr.status(), pr.startDate(), pr.endDate(), repo.tree(pr.id()));
     }
 
     public PortalPlan.Progress progress(String phone, int windowDays) {
         UUID client = access.clientId(phone);
+        requireProgress(client);
         if (windowDays < 7 || windowDays > 365) throw ApiException.validation("windowDays: between 7 and 365");
         Instant to = Instant.now();
         Instant from = to.minus(windowDays, ChronoUnit.DAYS);
@@ -160,6 +180,7 @@ public class PortalPlanService {
 
     public PortalPlan.ExercisePage exercises(String phone, int limit, String rawCursor) {
         UUID client = access.clientId(phone);
+        requireProgress(client);
         int n = Math.max(1, Math.min(limit, 50));
         var cursor = Cursor.decode(rawCursor);
         var rows = repo.exercises(client, zoneOf(phone), cursor == null ? null : cursor.keyAsTimestamp(), cursor == null ? null : cursor.id(), n + 1);
@@ -171,6 +192,7 @@ public class PortalPlanService {
 
     public PortalPlan.ExerciseSeries exercise(String phone, UUID exerciseId, String rawFrom) {
         UUID client = access.clientId(phone);
+        requireProgress(client);
         String tz = zoneOf(phone);
         var head = repo.exerciseHead(exerciseId).orElseThrow(() -> ApiException.notFound("That exercise isn't available to you."));
         Instant from = null;
@@ -194,5 +216,15 @@ public class PortalPlanService {
     private String zoneOf(String phone) {
         String z = PortalHomeService.text(portal.wall(phone).orElseThrow().path("my_details"), "timezone");
         return PortalHomeService.zone(z == null ? PortalHomeService.DEFAULT_ZONE : z).getId();
+    }
+
+    /** The Progress screen switched off (V63). */
+    private void requireProgress(UUID client) {
+        if (!portal.rules(client).progress()) throw hidden("Your trainer doesn't show progress here.");
+    }
+
+    /** {@code 403 PORTAL_HIDDEN}: the trainer has switched this part of the portal off (V63). The shell hides it; this is the wall. */
+    static ApiException hidden(String message) {
+        return new ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "PORTAL_HIDDEN", message);
     }
 }

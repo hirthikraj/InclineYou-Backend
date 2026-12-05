@@ -53,7 +53,7 @@ export default async function Page({ params }: { params: Promise<{ workoutId: st
         {/* In the portal's centred column (22 Nov 2026) — it sat flush left on a desk. */}
         <div className="body">
           <div className="portal">
-            <WorkoutPreview preview={preview} trainerFirstName={first} />
+            <WorkoutPreview preview={preview} trainerFirstName={first} selfLog={session.me.rules?.selfLog !== false} />
           </div>
         </div>
       </main>

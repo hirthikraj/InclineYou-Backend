@@ -79,11 +79,11 @@ export function DeleteAccount({ phone, clientCount }: { phone: string; clientCou
   if (!open) {
     return (
       <>
+        {/* The reference adds "You get 30 days to change your mind". There is no such window — deleting is immediate —
+            so the sentence says what is true instead. */}
         <p className="small">
-          Everything in InclineYou is yours, and leaving is a button rather than an email to somebody.
-          Deleting closes this account for good: your roster, your programs, your session history
-          and your money book all stop being reachable, and{' '}
-          <b>the number you sign in with cannot be used to start again.</b>
+          Closes InclineYou for you and your clients: roster, programs, session history and money records stop being
+          reachable at once, and <b>the number you sign in with cannot be used to start again.</b>
         </p>
         <Button
           variant="secondary"
@@ -93,7 +93,7 @@ export function DeleteAccount({ phone, clientCount }: { phone: string; clientCou
             setMessage(null);
           }}
         >
-          Delete my account
+          Delete my account…
         </Button>
       </>
     );

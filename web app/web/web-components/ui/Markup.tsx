@@ -45,10 +45,13 @@ export function Markup({
   className,
   /** `whatsapp` reads WhatsApp's markers (`*bold*`, `_italic_`) — a nudge, as the client will see it. */
   dialect = 'markup',
+  text,
 }: {
   value: string;
   className?: string;
   dialect?: 'markup' | 'whatsapp';
+  /** Draws each run of plain text — the nudge preview uses it to tint the parts that were filled in. Default: as is. */
+  text?: (s: string) => React.ReactNode;
 }) {
   const blocks = dialect === 'whatsapp' ? parseWhatsApp(value) : parseMarkup(value);
 
@@ -57,7 +60,7 @@ export function Markup({
       {blocks.map((block, i) => (
         <span className={block.heading ? 'mkp__l mkp__h' : 'mkp__l'} key={i}>
           {block.spans.map((span, j) => (
-            <Fragment key={j}>{wrap(span)}</Fragment>
+            <Fragment key={j}>{wrap(span, text)}</Fragment>
           ))}
         </span>
       ))}
@@ -66,8 +69,8 @@ export function Markup({
 }
 
 /** Innermost first, so `**a *b* **` nests the way it was written. */
-function wrap(span: Span) {
-  return span.marks.reduceRight<React.ReactNode>((node, mark) => ELEMENT[mark](node), span.text);
+function wrap(span: Span, text?: (s: string) => React.ReactNode) {
+  return span.marks.reduceRight<React.ReactNode>((node, mark) => ELEMENT[mark](node), text ? text(span.text) : span.text);
 }
 
 const ELEMENT: Record<Mark, (node: React.ReactNode) => React.ReactNode> = {

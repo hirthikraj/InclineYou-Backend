@@ -280,7 +280,7 @@ public class TrainerService {
         // and the version is read from the database's own updated_at after it.
         TrainerBusiness savedBusiness = businessRepo.saveAndFlush(b);
         // The portal's columns are not on the entity, so they are written by hand, after the flush and before the version is read.
-        sql.updatePortal(trainerId, req.sessionReminders(), req.reminderTiming(), req.clientsSeeMoney());
+        sql.updatePortal(trainerId, req.sessionReminders(), req.reminderTiming(), req.clientsSeeMoney(), req.portalRules());
         return toResponse(saved, savedBusiness);
     }
 
@@ -674,7 +674,7 @@ public class TrainerService {
     private ClientPortalSettings clientPortal(UUID trainerId) {
         var row = sql.portal(trainerId);
         return new ClientPortalSettings(row.sessionReminders(), row.reminderTiming(), row.clientsSeeMoney(),
-                ClientPortalSettings.REMINDER_TEXT, sql.reminderReach(trainerId));
+                ClientPortalSettings.REMINDER_TEXT, sql.reminderReach(trainerId), row.rules());
     }
 
     /** One of {@link #GENDERS}, compared case-insensitively and stored lower-case. */

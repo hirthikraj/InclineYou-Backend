@@ -49,6 +49,7 @@ public class PortalWorkoutService {
     private final SetLogService sets;
     private final PortalAccess access;
     private final MilestoneJdbcRepository milestones;
+    private final PortalJdbcRepository portal;
 
     // ── preview ──────────────────────────────────────────────────────────────────────────────────
 
@@ -76,8 +77,11 @@ public class PortalWorkoutService {
                     r.section(), r.groupId() == null ? null : r.groupId().toString(), blankToNull(r.cue()), steps(r.description()), ps,
                     approved(alts.get(r.id()), r.exerciseId()), h == null ? null : h.last()));
         }
-        boolean startable = "active".equals(day.programStatus()) && !repo.trainerSessionBooked(client, workoutId, Instant.now());
-        var inProgress = repo.resumable(client, workoutId, repo.zoneOf(client)).map(id -> new PortalWorkout.InProgress(id.toString())).orElse(null);
+        // Logging their own workouts switched off (V63): nothing to start or resume here, which is what start would answer.
+        boolean selfLog = portal.rules(client).selfLog();
+        boolean startable = selfLog && "active".equals(day.programStatus()) && !repo.trainerSessionBooked(client, workoutId, Instant.now());
+        var inProgress = !selfLog ? null
+                : repo.resumable(client, workoutId, repo.zoneOf(client)).map(id -> new PortalWorkout.InProgress(id.toString())).orElse(null);
         return new PortalWorkout.Preview(new PortalWorkout.WorkoutHead(day.workoutId().toString(), day.name(), day.week(), day.day(), estimate(seconds)),
                 new PortalWorkout.ProgramHead(day.programId().toString(), day.programName(), day.weeks()), startable, inProgress, out);
     }
@@ -90,6 +94,10 @@ public class PortalWorkoutService {
         UUID client = access.clientId(phone);
         UUID id = uuid(req.id(), "id");
         UUID workoutId = uuid(req.workoutId(), "workoutId");
+        // Logging their own workouts switched off (V63): nothing starts or resumes here. One already open can still be finished from its log.
+        if (!portal.rules(client).selfLog()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "PORTAL_HIDDEN", "Your trainer logs your workouts with you.");
+        }
         repo.lockStarts(client);
 
         var existing = repo.session(client, id, false);
@@ -134,7 +142,8 @@ public class PortalWorkoutService {
         var sets = log.sets(rows.stream().map(LogRow::id).toList());
         // A set's note on a session the TRAINER ran is the trainer's (21 Nov 2026): the logger's set panel labels it only "Note", and
         // nothing tells them the client reads it. A note on the client's own self-run is the client's and stays.
-        if (!"client".equals(s.loggedBy())) sets = withoutNotes(sets);
+        // Unless the trainer has said clients see them (V63's portal_show_session_notes, off by default) — the switch is the telling.
+        if (!"client".equals(s.loggedBy()) && !portal.rules(client).sessionNotes()) sets = withoutNotes(sets);
         // by the plan's main row, which an approved swap does not move (21 Nov 2026)
         var alts = log.alternatives(rows.stream().map(LogRow::mainRow).filter(java.util.Objects::nonNull).distinct().toList());
         var wantList = new ArrayList<Want>();

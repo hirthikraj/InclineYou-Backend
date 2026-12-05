@@ -2,6 +2,7 @@ package com.inclineyou.inclineyou_backend.core.portal;
 
 import com.inclineyou.inclineyou_backend.core.portal.PortalHomeJdbcRepository.SessionRow;
 import com.inclineyou.inclineyou_backend.core.portal.dto.PortalHome;
+import com.inclineyou.inclineyou_backend.core.portal.dto.PortalRules;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -54,9 +55,10 @@ public class PortalHomeService {
         Instant dayStart = today.atStartOfDay(zone).toInstant();
         Instant dayEnd = today.plusDays(1).atStartOfDay(zone).toInstant();
         String gym = text(trainer, "gym_name");
-        String wa = whatsapp(text(trainer, "phone"));
+        var rules = portal.rules(client);
+        String wa = rules.whatsapp() ? whatsapp(text(trainer, "phone")) : null;
 
-        var hero = hero(client, now, dayStart, dayEnd, zone, gym, wa, trainerName);
+        var hero = hero(client, rules, now, dayStart, dayEnd, zone, gym, wa, trainerName);
         var lastDone = repo.lastDone(client);
         PortalHome.LastRecap recap = lastDone.map(d -> {
             var t = repo.totals(client, d.id());
@@ -70,15 +72,22 @@ public class PortalHomeService {
                 portal.unreadNotices(client), recap != null);
     }
 
-    private PortalHome.Hero hero(UUID client, Instant now, Instant dayStart, Instant dayEnd, ZoneId zone, String gym, String wa, String trainerName) {
+    private PortalHome.Hero hero(UUID client, PortalRules rules, Instant now, Instant dayStart, Instant dayEnd, ZoneId zone, String gym, String wa,
+                                 String trainerName) {
+        // With booked sessions hidden (V63) a session today still makes it a rest day for the client's own workout — the trainer
+        // runs that day — but no card and no next session says when.
         var today = repo.todaySession(client, now, dayStart, dayEnd);
-        if (today.isPresent()) return new PortalHome.Hero("session", card(today.get(), zone, gym, wa, trainerName), null, null, null);
+        if (today.isPresent()) {
+            return rules.sessions() ? new PortalHome.Hero("session", card(today.get(), zone, gym, wa, trainerName), null, null, null)
+                    : new PortalHome.Hero("rest", null, null, null, null);
+        }
 
         boolean rested = repo.finishedToday(client, dayStart, dayEnd) || repo.bookedTodayAndPast(client, now, dayStart, dayEnd);
-        var next = repo.nextSession(client, now).map(s -> card(s, zone, gym, wa, trainerName)).orElse(null);
+        var next = rules.sessions() ? repo.nextSession(client, now).map(s -> card(s, zone, gym, wa, trainerName)).orElse(null) : null;
         if (rested) return new PortalHome.Hero("rest", null, null, null, next);
 
-        if (repo.hasActiveProgram(client)) {
+        // Logging their own workouts switched off (V63): no self-run day is offered.
+        if (rules.selfLog() && repo.hasActiveProgram(client)) {
             // The plan's first open place — the arc's own reading, so Home and the plan screen agree, and a repeat week counts (21 Nov 2026).
             var day = plans.currentProgram(client).filter(pr -> "active".equals(pr.status()))
                     // ...in the current week or later (22 Nov 2026) — `PortalPlanService.firstOpen`, the one copy of the rule.
@@ -90,6 +99,7 @@ public class PortalHomeService {
             }
             return new PortalHome.Hero("rest", null, null, null, next);   // nothing left in this cycle
         }
+        if (!rules.selfLog() && repo.hasActiveProgram(client)) return new PortalHome.Hero("rest", null, null, null, next);
         return next != null ? new PortalHome.Hero("rest", null, null, null, next) : new PortalHome.Hero("empty", null, null, null, null);
     }
 

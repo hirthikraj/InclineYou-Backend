@@ -243,6 +243,63 @@ class PortalHomeApiTest {
         mvc.perform(get("/v1/portal/home")).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    @DisplayName("V63: the trainer's portal rules ride /me, and Home, the plan, progress and starting a workout obey them")
+    void trainerRules() throws Exception {
+        UUID c = live();
+        UUID prog = program(c);
+        UUID dayA = workout(prog, 1, 1, "Day A");
+        workout(prog, 2, 1, "Day A, week 2");
+        session(c, null, Instant.now().plus(2, ChronoUnit.DAYS), 60, "scheduled", "trainer", null, null);
+        jdbc.update("UPDATE trainer_business SET headline = 'Strength & fat-loss' WHERE trainer_id = :t::uuid", Map.of("t", arun.toString()));
+        String t = token();
+
+        // the defaults are what the portal did before V63
+        mvc.perform(get("/v1/portal/me").header("Authorization", "Bearer " + t)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.rules.sessions").value(true)).andExpect(jsonPath("$.rules.planScope").value("program"))
+                .andExpect(jsonPath("$.rules.progress").value(true)).andExpect(jsonPath("$.rules.profile").value(true))
+                .andExpect(jsonPath("$.rules.sessionNotes").value(false)).andExpect(jsonPath("$.rules.selfLog").value(true))
+                .andExpect(jsonPath("$.rules.selfAssess").value(true)).andExpect(jsonPath("$.rules.paymentClaims").value(true))
+                .andExpect(jsonPath("$.rules.whatsapp").value(true))
+                .andExpect(jsonPath("$.trainer.headline").value("Strength & fat-loss")).andExpect(jsonPath("$.trainer.whatsappUrl").isString());
+        mvc.perform(get("/v1/portal/home").header("Authorization", "Bearer " + t)).andExpect(jsonPath("$.hero.kind").value("selfRun"));
+        mvc.perform(get("/v1/portal/workouts/" + dayA).header("Authorization", "Bearer " + t)).andExpect(jsonPath("$.startable").value(true));
+        mvc.perform(get("/v1/portal/plan").header("Authorization", "Bearer " + t))
+                .andExpect(jsonPath("$.upcoming", hasSize(1))).andExpect(jsonPath("$.program.days[?(@.week == 2)]", org.hamcrest.Matchers.not(org.hamcrest.Matchers.empty())));
+
+        jdbc.update("""
+                UPDATE trainer SET portal_show_sessions = false, portal_plan_scope = 'week', portal_show_progress = false, portal_show_profile = false,
+                                   portal_self_log = false, portal_whatsapp = false
+                 WHERE id = :t::uuid""", Map.of("t", arun.toString()));
+
+        mvc.perform(get("/v1/portal/me").header("Authorization", "Bearer " + t)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.rules.sessions").value(false)).andExpect(jsonPath("$.rules.planScope").value("week"))
+                .andExpect(jsonPath("$.trainer.name").value("Arun Prakash")).andExpect(jsonPath("$.trainer.headline").doesNotExist())
+                .andExpect(jsonPath("$.trainer.whatsappUrl").doesNotExist());
+        // no self-run day offered and no session named: a rest with nothing after it
+        mvc.perform(get("/v1/portal/home").header("Authorization", "Bearer " + t)).andExpect(jsonPath("$.hero.kind").value("rest"))
+                .andExpect(jsonPath("$.hero.nextSession").doesNotExist());
+        // this week only, and no booked sessions
+        mvc.perform(get("/v1/portal/plan").header("Authorization", "Bearer " + t))
+                .andExpect(jsonPath("$.upcoming", hasSize(0))).andExpect(jsonPath("$.program.days[?(@.week != 1)]", hasSize(0)))
+                .andExpect(jsonPath("$.program.days[0].week").value(1)).andExpect(jsonPath("$.program.weeks").value(4));
+        mvc.perform(get("/v1/portal/programs/" + prog).header("Authorization", "Bearer " + t)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PORTAL_HIDDEN"));
+        mvc.perform(get("/v1/portal/progress").header("Authorization", "Bearer " + t)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PORTAL_HIDDEN"));
+        mvc.perform(post("/v1/portal/sessions").header("Authorization", "Bearer " + t).contentType("application/json")
+                        .content("{\"id\":\"" + UUID.randomUUID() + "\",\"workoutId\":\"" + UUID.randomUUID() + "\"}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("PORTAL_HIDDEN"));
+        mvc.perform(get("/v1/portal/workouts/" + dayA).header("Authorization", "Bearer " + t)).andExpect(jsonPath("$.startable").value(false));
+        mvc.perform(get("/v1/portal/assessment-templates").header("Authorization", "Bearer " + t)).andExpect(status().isOk());
+
+        jdbc.update("UPDATE trainer SET portal_self_assess = false, portal_payment_claims = false WHERE id = :t::uuid", Map.of("t", arun.toString()));
+        mvc.perform(get("/v1/portal/assessment-templates").header("Authorization", "Bearer " + t)).andExpect(jsonPath("$.items", hasSize(0)));
+        mvc.perform(post("/v1/portal/payment-claims").header("Authorization", "Bearer " + t).contentType("application/json")
+                        .content("{\"id\":\"" + UUID.randomUUID() + "\",\"amount\":\"500.00\",\"paidOn\":\"" + today + "\"}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("PORTAL_HIDDEN"));
+    }
+
     /* ── helpers ─────────────────────────────────────────────────────────── */
 
     private UUID live() {

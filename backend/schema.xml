@@ -344,6 +344,15 @@
         <column name="reminder_timing" type="varchar(16)" nullable="false" default="'evening_before'" />
         <column name="clients_see_money" type="boolean" nullable="false" default="true" />
         <column name="bell_seen_at" type="timestamptz" nullable="true" />
+        <column name="portal_show_sessions" type="boolean" nullable="false" default="true" />
+        <column name="portal_plan_scope" type="text" nullable="false" default="'program'" />
+        <column name="portal_show_progress" type="boolean" nullable="false" default="true" />
+        <column name="portal_show_profile" type="boolean" nullable="false" default="true" />
+        <column name="portal_show_session_notes" type="boolean" nullable="false" default="false" />
+        <column name="portal_self_log" type="boolean" nullable="false" default="true" />
+        <column name="portal_self_assess" type="boolean" nullable="false" default="true" />
+        <column name="portal_payment_claims" type="boolean" nullable="false" default="true" />
+        <column name="portal_whatsapp" type="boolean" nullable="false" default="true" />
       </columns>
       <primaryKey name="trainer_pkey" columns="id" />
       <foreignKeys>
@@ -385,6 +394,7 @@
       <checks>
         <check name="trainer_erased_scrubbed">(((erased_at IS NULL) AND (name IS NOT NULL)) OR ((erased_at IS NOT NULL) AND (deleted_at IS NOT NULL) AND (name IS NULL) AND (email IS NULL) AND (gender IS NULL) AND (fcm_token IS NULL) AND (metadata = '{}'::jsonb)))</check>
         <check name="trainer_metadata_object">(jsonb_typeof(metadata) = 'object'::text)</check>
+        <check name="trainer_portal_plan_scope_check">(portal_plan_scope = ANY (ARRAY['program'::text, 'week'::text]))</check>
         <check name="trainer_reminder_timing">((reminder_timing)::text = ANY ((ARRAY['evening_before'::character varying, 'two_hours_before'::character varying])::text[]))</check>
       </checks>
       <indexes>

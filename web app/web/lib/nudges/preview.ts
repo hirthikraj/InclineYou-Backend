@@ -23,7 +23,7 @@
  */
 
 /** Fictional on purpose. See above. */
-const SAMPLE: Record<string, string> = {
+export const SAMPLE: Record<string, string> = {
   '{name}': 'Meera',
   '{trainer}': 'Anbu',
   '{count}': '3',

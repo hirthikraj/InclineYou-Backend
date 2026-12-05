@@ -31,6 +31,7 @@ public class PortalMoneyService {
     private final PackageJdbcRepository packages;
     private final PaymentClaimJdbcRepository claims;
     private final PortalAccess access;
+    private final PortalJdbcRepository portal;
 
     public PortalMoney.Package pack(String phone) {
         UUID client = access.clientId(phone);
@@ -91,6 +92,10 @@ public class PortalMoneyService {
     public Claimed claim(String phone, PortalMoney.ClaimRequest req) {
         UUID client = access.clientId(phone);
         if (!repo.moneyVisible(client)) throw ApiException.notFound("Payments are not shown here.");
+        // "Tell you they've paid" switched off (V63): the trainer hears about a payment from the client directly.
+        if (!portal.rules(client).paymentClaims()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "PORTAL_HIDDEN", "Tell your trainer directly when you've paid.");
+        }
         BigDecimal amount;
         try {
             if (!(req.amount() instanceof String) && !(req.amount() instanceof Number)) throw new NumberFormatException();

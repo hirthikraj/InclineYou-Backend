@@ -151,6 +151,23 @@ class TrainerPortalSettingsTest {
         mvc.perform(get("/v1/trainers/me").header("If-None-Match", second)).andExpect(status().isNotModified());
     }
 
+    @Test
+    @DisplayName("V63 portalRules: defaults as before, a PATCH changes only the keys it names, and a bad scope or a stray key is 400")
+    void portalRules() throws Exception {
+        mvc.perform(get("/v1/trainers/me")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.clientPortal.rules.sessions").value(true)).andExpect(jsonPath("$.clientPortal.rules.planScope").value("program"))
+                .andExpect(jsonPath("$.clientPortal.rules.sessionNotes").value(false)).andExpect(jsonPath("$.clientPortal.rules.whatsapp").value(true));
+        patch("{\"portalRules\":{\"planScope\":\"week\",\"sessionNotes\":true}}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.clientPortal.rules.planScope").value("week")).andExpect(jsonPath("$.clientPortal.rules.sessionNotes").value(true))
+                .andExpect(jsonPath("$.clientPortal.rules.progress").value(true)).andExpect(jsonPath("$.clientPortal.clientsSeeMoney").value(true));
+        patch("{\"portalRules\":{\"selfLog\":false}}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.clientPortal.rules.selfLog").value(false)).andExpect(jsonPath("$.clientPortal.rules.planScope").value("week"));
+        patch("{\"portalRules\":{\"planScope\":\"month\"}}").andExpect(status().isBadRequest());
+        patch("{\"portalRules\":{\"booking\":true}}").andExpect(status().isBadRequest());
+        assertEquals("week/true/false", jdbc.queryForObject(
+                "SELECT portal_plan_scope || '/' || portal_show_session_notes || '/' || portal_self_log FROM trainer WHERE id = :t::uuid", Map.of("t", me.toString()), String.class));
+    }
+
     /* ─────────────────────────────────────────────────────────────── fixtures ── */
 
     private ResultActions patch(String body) throws Exception {

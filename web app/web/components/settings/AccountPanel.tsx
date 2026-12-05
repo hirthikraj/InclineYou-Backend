@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { MessageSlot } from '@/components/auth/MessageSlot';
 import { AccountAside } from '@/components/settings/AccountAside';
 import { DeleteAccount } from '@/components/settings/DeleteAccount';
-import { SaveRow } from '@/components/settings/IdentityForm';
 import { PhoneChange } from '@/components/settings/PhoneChange';
 import { SignedInDevices } from '@/components/devices/SignedInDevices';
 import type { Message } from '@/lib/auth/copy';
@@ -20,286 +19,202 @@ import {
 } from '@/lib/account/actions';
 import type { Account } from '@/lib/account/api';
 import type { Device } from '@/lib/devices/api';
-import { MAX_EMAIL, MAX_NAME, looksLikeEmail } from '@/lib/account/rules';
+import { MAX_EMAIL, looksLikeEmail } from '@/lib/account/rules';
+import { Avatar } from '@/web-components/ui/Avatar';
+import { Button } from '@/web-components/ui/Button';
 import { Card } from '@/web-components/ui/Card';
-import { Tag } from '@/web-components/ui/Tag';
-import { Field, TextField } from '@/web-components/ui/Field';
+import { Field } from '@/web-components/ui/Field';
+import { ExportAll } from '@/components/settings/ExportAll';
+
+/** What the account page reads off the profile: the plate on *You* and the figures on *This account*. Null if it failed. */
+export interface AccountProfile {
+  headline: string;
+  /** Delivered trainer-run sessions (`trainer_coached_counts()`). */
+  sessions: number;
+  done: number;
+  total: number;
+}
 
 /**
- * THE ACCOUNT — Settings' first section, and the only screen in the product
- * that is about the trainer rather than about their work.
+ * THE ACCOUNT — Settings' first tab, laid out from the 5 Dec 2026 reference: what the trainer edits on the left (you,
+ * signing in, your data), what they read and end on the right (this account, where they are signed in, delete).
  *
- * Three cards, and they are three because they are three different kinds of act:
+ * ## The name moved to the profile
  *
- *   1. **You** — a name and an email. Editable, reversible, one Save.
- *   2. **Signing in** — the number, and the four-step flow that moves it.
- *   3. **Leaving** — the way out.
+ * The reference draws the name as a plate with *Edit in profile*, not a field: it is the same column the profile's
+ * Identity tab edits, and one place to change it means a client never sees two versions. The save below sends the saved
+ * name back unchanged, because `saveAccount` refuses a blank one.
  *
- * ## Why the name is here as well as on the profile
+ * ## What the reference shows that this does not
  *
- * It is the same column, and this is not a duplicate. `trainer.name` answers two
- * different questions: *what does a client see on an invite*, which is the
- * profile's, and *whose account is this*, which is Settings'. A trainer on a
- * shared gym desktop looking to check which account they are signed in to should
- * not have to open a client-facing profile to find out — and the number
- * underneath it, which is the actual answer, has never appeared anywhere in this
- * product until now.
- *
- * Both screens PATCH two keys and never a whole profile, so the two can be open
- * at once without either clobbering the other. `lib/profile/actions.ts` carries
- * that argument at length for the seven tabs; this is the same rule reaching one
- * level up, and it is what makes the duplication safe rather than merely
- * tolerable.
- *
- * ## And the email is not a login
- *
- * There is no email anywhere else in this product: sign-in is a phone number and
- * a six-digit code, and this backend has no mail transport, no verification
- * token and nothing that could send one. So the field is a contact detail,
- * stored and shown back and branched on by nothing — the position V33's bio is
- * in. The hint under it says so, because a field that looks like a login and is
- * not is a field somebody will one day try to sign in with.
+ * - **Send a code** on the email and the three tiles under it (get back in, receipts, gym statement): this backend has no
+ *   mail transport and nothing that verifies an address or sends to one, so the email is a contact detail with a Save.
+ * - **SMS** in the number's line and the amber *a confirmed email is the only way back*: codes go on WhatsApp only, and
+ *   there is no email recovery.
+ * - **How the app shows things** (language, week start, 12/24-hour): none is a setting the app reads, and there is no
+ *   Tamil wording to switch to.
+ * - **30 days to change your mind** on delete: deleting is immediate here, and the card keeps saying so.
  */
 export function AccountPanel({
   initial,
   clientCount,
   devices,
+  profile,
 }: {
   initial: Account;
-  /** For the delete confirmation, which names what is going. Null if unknown. */
+  /** For *This account* and the delete confirmation. Null if unknown. */
   clientCount: number | null;
   /** Signed-in browsers. Null if the list could not be read. */
   devices: Device[] | null;
+  profile: AccountProfile | null;
 }) {
   const [saved, setSaved] = useState(initial);
-  const [name, setName] = useState(initial.name);
   const [email, setEmail] = useState(initial.email);
-  // Only checked once the field has been left, so a half-typed address is never
-  // called wrong while it is still being typed. The same `onBlur` gate the map
-  // link and the two social fields use.
+  // Checked once the field has been left, so a half-typed address is never called wrong while it is being typed.
   const [touched, setTouched] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [pending, start] = useTransition();
 
   const trimmed = email.trim();
   const emailBroken = touched && trimmed.length > 0 && !looksLikeEmail(trimmed);
-  const dirty = name !== saved.name || email !== saved.email;
+  const dirty = email !== saved.email;
 
   function submit() {
     setMessage(null);
     start(async () => {
-      const result = await saveAccount({ name, email });
+      const result = await saveAccount({ name: saved.name, email });
       if (!result.ok) {
         setMessage({ tone: 'err', icon: 'warn', lead: result.message });
         return;
       }
       setSaved(result.account);
-      setName(result.account.name);
       setEmail(result.account.email);
       setTouched(false);
       setMessage({
         tone: 'ok',
         icon: 'check',
         lead: 'Saved.',
-        // What the press DID, not what the field was for — the field said that
-        // already, twice, and a confirmation that repeats the hint is a
-        // confirmation that has not confirmed anything.
-        rest: 'Your profile and every new invite use it from now on.',
+        rest: result.account.email ? 'It is how we reach you outside WhatsApp.' : 'Your email is removed.',
       });
     });
   }
 
   return (
-    /*
-      ── FOUR CARDS IN TWO BY TWO, NOT A COLUMN AND A SIDECAR ──────────────────
-
-      It was a 600px column of three cards beside a 310px aside: 820px of a
-      1440px page, with *Delete your account* below the fold and a card of dead
-      space under the one button in *Signing in* (the cards stretched to their
-      column's height). Two by two uses the width: the form beside what it is
-      about, and the two things a trainer rarely does — change the number,
-      leave — side by side underneath. Each card is its own height
-      (`align-items:stretch`: the cards in a row end on one line), and the
-      content stays at the top of the taller card.
-
-      The rung is a CONTAINER query on `.acxw`, not a viewport one: the rail
-      expands and collapses, so the same window hands this page two widths (the
-      same reason `ui/Sidecar.tsx` gives). One column below it, in the order
-      you, this account, signing in, signed-in devices, delete.
-
-      8 Nov 2026: *Signed-in devices* sits beside *Signing in* (both are about
-      how this account is reached), so *Delete* now takes the full width of a
-      third row.
-    */
     <div className="acxw">
-    <div className="acx">
-      {/* ── 1 · you ───────────────────────────────────────────────────────── */}
-      <Card title="You">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          {/*
-            ── ONE STATEMENT OF THIS FACT, NOT THREE ──────────────────────────
+      <div className="acx2">
+        <div className="acx2__col">
+          {/* ── you ─────────────────────────────────────────────────────────── */}
+          <Card title="You">
+            <div className="acx-me">
+              <Avatar name={saved.name || 'You'} size="md" />
+              <div className="acx-me__t">
+                <b>{saved.name || 'No name yet'}</b>
+                <span>
+                  {profile?.headline ? <>{profile.headline}. </> : null}
+                  Your name and headline live in your profile, so clients never see two versions.
+                </span>
+              </div>
+              <Button href="/settings/profile" variant="secondary" size="sm">
+                Edit in profile
+              </Button>
+            </div>
 
-            This hint, `SaveRow`'s resting note and the save confirmation all
-            used to say *your name is what a client sees on an invite* — three
-            sentences in one 370px card, all carrying the same fact, none
-            carrying the one the trainer beside it needs. The hint keeps it,
-            because it is the one attached to the field it is about; the other
-            two now say something that is true and is said nowhere else.
-          */}
-          <TextField
-            label="Your name"
-            hint="What a client sees when you invite them."
-            id="ac-name"
-            value={name}
-            maxLength={MAX_NAME}
-            autoComplete="name"
-            autoCapitalize="words"
-            disabled={pending}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (message) setMessage(null);
-            }}
+            <form
+              className="acx-mail"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (dirty) submit();
+              }}
+            >
+              <Field
+                id="ac-email"
+                label={<>Email <Optional /></>}
+                error={emailBroken ? 'That doesn’t look like an email address.' : undefined}
+                hint="Never shown to clients. You still sign in with your phone number."
+              >
+                {(props) => (
+                  <div className="acx-mail__row">
+                    <input
+                      {...props}
+                      className="ctl"
+                      type="email"
+                      value={email}
+                      maxLength={MAX_EMAIL}
+                      autoComplete="email"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder="you@example.com"
+                      disabled={pending}
+                      onBlur={() => setTouched(true)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (message) setMessage(null);
+                      }}
+                    />
+                    <Button type="submit" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty || pending}>
+                      {pending ? 'Saving…' : 'Save'}
+                    </Button>
+                  </div>
+                )}
+              </Field>
+              {dirty || pending || message ? <MessageSlot message={message} /> : null}
+            </form>
+
+            <p className="small acx-note">
+              Your UPI ID is in <Link className="inv-link" href="/business/payment-setup">Business → Payment setup</Link>, with
+              the rest of how clients pay you.
+            </p>
+          </Card>
+
+          {/* ── signing in ── the wire is passed in, so the portal can mount the same four steps on its own routes ── */}
+          <Card title="Signing in">
+            <PhoneChange
+              phone={saved.phone}
+              wire={{
+                start: startPhoneChange,
+                verifyCurrent: verifyCurrentNumber,
+                requestNew: requestNewNumber,
+                confirmNew: confirmPhoneChange,
+                cancel: cancelPhoneChange,
+              }}
+              intact="your clients, your money book and your history are all where they were"
+            />
+          </Card>
+
+          {/* ── your data ── everything, as a ZIP of spreadsheets (`GET /v1/trainers/me/export`) ── */}
+          <Card>
+            <ExportAll />
+          </Card>
+        </div>
+
+        <div className="acx2__col">
+          <AccountAside
+            clientCount={clientCount}
+            sessions={profile?.sessions ?? null}
+            since={saved.setupCompletedAt}
+            done={profile?.done ?? null}
+            total={profile?.total ?? null}
           />
 
-          {/*
-            `Field`, not a hand-written `.fld` — this was the one piece of
-            design-system markup left in this file, and `check-components` had
-            it recorded as such. It is also the component that already draws the
-            error in `.fld__e` and the hint in `.fld__h` under one `id`, which
-            is what the copy below was doing by hand.
-          */}
-          <Field
-            id="ac-email"
-            className="mt3"
-            label={<>Email <Optional /></>}
-            error={emailBroken ? 'That doesn’t look like an email address.' : undefined}
-            hint={
-              /*
-                Said plainly, because the field looks exactly like a login and
-                is not one. A trainer who assumes otherwise finds out on the day
-                they lose their SIM, which is the worst possible moment to learn
-                it. Two sentences where there were three — the third said the
-                app sends nothing to it today, which is the same promise as
-                "never with this" from the other side.
-              */
-              'You sign in with your number, never with this. It is how we reach you outside WhatsApp.'
-            }
+          <Card
+            className="acx-devs"
+            title="Where you’re signed in"
+            actions={devices && devices.length > 1 ? <span className="small">{devices.length} browsers</span> : null}
           >
-            {(props) => (
-              <input
-                {...props}
-                className="ctl"
-                type="email"
-                value={email}
-                maxLength={MAX_EMAIL}
-                autoComplete="email"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="you@example.com"
-                disabled={pending}
-                onBlur={() => setTouched(true)}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (message) setMessage(null);
-                }}
-              />
-            )}
-          </Field>
+            <SignedInDevices initial={devices} />
+          </Card>
 
-          {/*
-            ── THE SLOT IS RESERVED WHERE A MESSAGE IS POSSIBLE, NOT ALWAYS ────
-
-            `MessageSlot` keeps its height whether or not it holds anything, so
-            nothing below it moves when a write is refused — the right call on
-            the OTP screens it was written for, where a message lands between a
-            field and the button that produced it. On a resting settings form it
-            was 38px of empty card sitting between the email hint and the note
-            under it, MEASURED, every time this tab is opened.
-
-            The invariant it exists for is kept exactly. A message here can only
-            follow a Save, and Save is only drawn while `dirty || pending` — so
-            the slot is mounted before the button it belongs to, stays mounted
-            through the write, and stays for the confirmation afterwards
-            (`message` is non-null on success, which is why it is in the test).
-            Nothing on screen moves that was not already moving.
-          */}
-          {/*
-            THE UPI ID MOVED TO SETTINGS → BUSINESS (22 Nov 2026, V46). It belongs to the workspace clients pay — a gym's
-            clients pay the gym — so it is edited with the rest of the business, by the workspace's owner.
-          */}
-          <p className="small mt3">
-            Your UPI ID is in <Link className="inv-link" href="/business/payment-setup">Business → Payment setup</Link>, with the
-            rest of how clients pay you.
-          </p>
-
-          {dirty || pending || message ? <MessageSlot message={message} /> : null}
-
-          {/*
-            The resting note says the thing that separates the two fields above
-            it, which is the question a trainer actually has in front of this
-            card — one of them leaves the building and the other never does.
-            It used to restate the name hint verbatim; see the note on the
-            field above.
-          */}
-          <SaveRow
-            pending={pending}
-            dirty={dirty}
-            note="Your email is never shown to a client."
-          />
-        </form>
-      </Card>
-
-      {/* ── what this account is, beside the form that edits it ─────────────── */}
-      <AccountAside phone={saved.phone} email={saved.email} clientCount={clientCount} />
-
-      {/* ── 2 · signing in ──────────────────────────────────────────────────
-
-          The wire is passed rather than imported by the component, because the
-          client portal mounts the same four steps against `/v1/me/phone/*` and
-          a component importing both sets of actions would register each half's
-          writes in the other half's bundle. `PhoneChange`'s own docstring
-          carries the rest of that argument. */}
-      <Card title="Signing in">
-        <PhoneChange
-          phone={saved.phone}
-          // The aside states it, above the fold and sticky. See `showNumber`.
-          showNumber={false}
-          wire={{
-            start: startPhoneChange,
-            verifyCurrent: verifyCurrentNumber,
-            requestNew: requestNewNumber,
-            confirmNew: confirmPhoneChange,
-            cancel: cancelPhoneChange,
-          }}
-          intact="your clients, your money book and your history are all where they were"
-        />
-      </Card>
-
-      {/* ── beside it: where this account is signed in, and the way to end any of it (UC-AUTH-10) ── */}
-      <Card title="Signed-in devices">
-        <SignedInDevices initial={devices} />
-      </Card>
-
-      {/* ── 3 · leaving — the full width under the two rows ─────────────────── */}
-      <Card
-        className="acx__wide"
-        title="Delete your account"
-        aside={<><Tag tone="danger">Permanent</Tag></>}
-      >
-        <DeleteAccount phone={saved.phone} clientCount={clientCount} />
-      </Card>
-    </div>
+          <Card className="acx-del" title="Delete your account">
+            <DeleteAccount phone={saved.phone} clientCount={clientCount} />
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }
 
-/** The same inline marker every profile tab uses. */
+/** The inline marker beside the label. */
 function Optional() {
-  return <span style={{ fontWeight: 400, color: 'var(--tx-ink-3)' }}>optional</span>;
+  return <span style={{ fontWeight: 400, color: 'var(--tx-ink-3)' }}>optional, but useful</span>;
 }

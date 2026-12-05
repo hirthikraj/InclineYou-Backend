@@ -41,7 +41,11 @@ function rupees(amount: string, currency: string): string {
  * V50 (23 Nov 2026): the client then says so — *I've paid* — and the trainer confirms it; their reports are listed with their state,
  * and every collected payment has a receipt. A gym client pays the gym's desk and is never shown the trainer's UPI ID.
  */
-export function MoneyView({ money, trainerFirstName, now, openReport = false }: { money: MoneyWire; trainerFirstName: string; now: number; openReport?: boolean }) {
+export function MoneyView({ money, trainerFirstName, now, openReport = false, claimsOn = true }: {
+  money: MoneyWire; trainerFirstName: string; now: number; openReport?: boolean;
+  /** V63: the trainer lets clients say they've paid. Off, no *I've paid* is drawn (the route refuses on its own). */
+  claimsOn?: boolean;
+}) {
   const cur = money.currency ?? 'INR';
   const due = Number(money.amountDue ?? 0);
   const items = money.payments?.items ?? [];
@@ -49,7 +53,7 @@ export function MoneyView({ money, trainerFirstName, now, openReport = false }: 
   const claims = money.claims ?? [];
   const waitingByPack: Record<string, number> = {};
   for (const c of claims) if (c.status === 'open' && c.packageId) waitingByPack[c.packageId] = (waitingByPack[c.packageId] ?? 0) + Number(c.amount);
-  const report = (
+  const report = !claimsOn ? null : (
     <ReportPaymentButton owed={money.owed ?? []} partPayments={money.terms?.partPayments ?? true} gymName={gymName}
       trainerFirstName={trainerFirstName} currency={cur} openOnArrival={openReport} waitingByPack={waitingByPack} />
   );
@@ -65,7 +69,7 @@ export function MoneyView({ money, trainerFirstName, now, openReport = false }: 
                 <>
                   <p className="pl__s">
                     That’s what’s left on your package. Pay {trainerFirstName} by UPI at <b>{money.payTo}</b> — the
-                    button opens your UPI app with the amount filled in. Then tap <b>I’ve paid</b> so {trainerFirstName} can confirm it.
+                    button opens your UPI app with the amount filled in.{claimsOn ? <> Then tap <b>I’ve paid</b> so {trainerFirstName} can confirm it.</> : null}
                   </p>
                   <div className="pl__tags" style={{ marginTop: 12 }}>
                     <Button
@@ -87,10 +91,10 @@ export function MoneyView({ money, trainerFirstName, now, openReport = false }: 
                 <>
                   <p className="pl__s">
                     {gymName
-                      ? <>That’s what’s left on your package. Pay at {gymName}’s desk, then tap <b>I’ve paid</b> so {trainerFirstName} can confirm it.</>
-                      : <>That’s what’s left on your package. Settle it with {trainerFirstName} directly, then tap <b>I’ve paid</b>.</>}
+                      ? <>That’s what’s left on your package. Pay at {gymName}’s desk{claimsOn ? <>, then tap <b>I’ve paid</b> so {trainerFirstName} can confirm it</> : null}.</>
+                      : <>That’s what’s left on your package. Settle it with {trainerFirstName} directly{claimsOn ? <>, then tap <b>I’ve paid</b></> : null}.</>}
                   </p>
-                  <div style={{ marginTop: 12 }}>{report}</div>
+                  {report && <div style={{ marginTop: 12 }}>{report}</div>}
                 </>
               )}
             </>
@@ -98,7 +102,7 @@ export function MoneyView({ money, trainerFirstName, now, openReport = false }: 
             <>
               <h1 className="pl__h">You’re all square.</h1>
               <p className="pl__s">Nothing is owed on your packages. Paid ahead for your next one? Tell {trainerFirstName}.</p>
-              <div style={{ marginTop: 12 }}>{report}</div>
+              {report && <div style={{ marginTop: 12 }}>{report}</div>}
             </>
           )}
         </Card.Body>
