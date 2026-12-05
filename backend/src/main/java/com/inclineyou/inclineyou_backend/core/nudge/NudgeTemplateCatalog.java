@@ -97,6 +97,14 @@ public final class NudgeTemplateCatalog {
     private static final Variable UPI =
             new Variable("{upi}", "your UPI ID on its own");
 
+    /**
+     * A whole sentence — "New bests today: Dumbbell step-up 10 kg × 10." — or nothing, when the session set none
+     * (5 Dec 2026, the session page's *Send a summary*). A best is the session's top set beating every earlier
+     * session's by estimated one-rep max, the portal's own rule; a first time has nothing to beat.
+     */
+    private static final Variable WINS =
+            new Variable("{wins}", "\"New bests today: …\" — or nothing, when the session set none");
+
     private static Variable count(String meaning) {
         return new Variable("{count}", meaning);
     }
@@ -160,8 +168,8 @@ public final class NudgeTemplateCatalog {
                 "session_summary",
                 "Post-session summary",
                 "Sent after a session, while it is still in their head.",
-                "Great work today, {name}. That's {count} sessions in the bank. Rest up, drink water, and I'll see you next time.",
-                List.of(NAME, count("sessions delivered, all time"), TRAINER)));
+                "Great work today, {name}. {wins} That's {count} sessions in the bank. Rest up, drink water, and I'll see you next time.",
+                List.of(NAME, WINS, count("sessions delivered, all time"), TRAINER)));
 
         add(new Template(
                 "re_engagement",

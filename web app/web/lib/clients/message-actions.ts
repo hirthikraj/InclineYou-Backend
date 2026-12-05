@@ -83,3 +83,21 @@ export async function retractMessage(clientId: string, messageId: string): Promi
     return fail(error);
   }
 }
+
+/**
+ * *Share with them in their portal* on the session page (5 Dec 2026): the session's note, posted as that session's
+ * recap — the one message about a session (`kind` is the server's to derive). One per session; a second is
+ * `RECAP_EXISTS`, which the page avoids by editing the one it has.
+ */
+export async function shareRecap(clientId: string, sessionId: string, id: string, body: string): Promise<MessageWriteResult & { at?: number }> {
+  const problem = check(body);
+  if (problem) return { ok: false, message: problem };
+  try {
+    await postMessage(clientId, { id, body: body.trim(), sessionId });
+    refresh(clientId);
+    revalidatePath('/sessions/[id]', 'page');
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}

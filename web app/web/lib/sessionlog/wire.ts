@@ -142,6 +142,8 @@ export interface SessionRowWire {
   /** Only once the log was opened. */
   log: { exercises: number; setsDone: number; volumeKg: number; lastSetAt: number | null } | null;
   charge: { packageId: string } | null;
+  /** V32: `pack` · `trial` · `complimentary` · `single`. */
+  billing?: string;
   /** `client` for a workout they did alone. Absent from a backend before 1.1's R107. */
   loggedBy?: 'trainer' | 'client';
   /** How the client said it felt, or null. Absent from a backend before 1.2. */
@@ -160,6 +162,16 @@ export interface LogWire {
   program: { id: string; name: string; weeks: number } | null;
   exercises: ExerciseWire[];
   totals: TotalsWire;
+  /** V64 — what the trainer set up ahead of it. Absent from a backend before V64, and on a client's own workout. */
+  prep?: PrepWire;
+}
+
+export interface PrepWire {
+  bookedAt: number;
+  confirmedAt?: number | null;
+  /** `load` is a decimal string. */
+  targets: { plannedFrom: string; load: string }[];
+  checklist: { id: string; body: string; doneAt?: number | null; createdAt: number }[];
 }
 
 /** `GET /v1/sessions/pick` — who can be logged right now. */

@@ -769,6 +769,7 @@
         <trigger name="trg_client_scrub_erased_gender" timing="BEFORE" event="UPDATE OF erased_at" function="scrub_erased_client_gender()" />
         <trigger name="trg_client_scrub_erased_goal" timing="BEFORE" event="UPDATE OF erased_at" function="scrub_erased_client_goal()" />
         <trigger name="trg_client_scrub_erased_lead" timing="BEFORE" event="UPDATE OF erased_at" function="scrub_erased_client_lead()" />
+        <trigger name="trg_client_scrub_erased_session_prep" timing="BEFORE" event="UPDATE OF erased_at" function="scrub_erased_client_session_prep()" />
         <trigger name="trg_client_stamp_tenant" timing="BEFORE" event="INSERT" function="stamp_tenant_id()" />
         <trigger name="trg_client_updated_at" timing="BEFORE" event="UPDATE" function="set_updated_at()" />
       </triggers>
@@ -1258,6 +1259,9 @@
         <column name="price" type="numeric(10,2)" nullable="true">
           <description>The price of a single session; set only when billing = single.</description>
         </column>
+        <column name="confirmed_at" type="timestamptz" nullable="true">
+          <description>V64: the trainer marked that the client confirmed this booking. Cleared when the session is moved. Never set by a client.</description>
+        </column>
       </columns>
       <primaryKey name="scheduled_session_pkey" columns="id" />
       <foreignKeys>
@@ -1268,7 +1272,7 @@
         <foreignKey name="scheduled_session_workout_id_fkey" column="workout_id" referencesTable="workout" referencesColumn="id" onUpdate="NO ACTION" onDelete="NO ACTION" />
         <foreignKey name="scheduled_session_slot_same_client" column="slot_id, client_id" referencesTable="client_schedule_slot" referencesColumn="id, client_id" onUpdate="NO ACTION" onDelete="NO ACTION" />
       </foreignKeys>
-      <referencedBy count="8">
+      <referencedBy count="10">
         <reference table="package" column="session_id" constraint="package_session_id_fkey" />
         <reference table="package_adjustment" column="session_id" constraint="package_adjustment_session_owner" />
         <reference table="client_message" column="session_id" constraint="client_message_session_owner" />
@@ -1277,6 +1281,8 @@
         <reference table="client_notification" column="session_id" constraint="client_notification_session_owner" />
         <reference table="nudge_log" column="session_id" constraint="nudge_log_session_owner" />
         <reference table="session_exercise" column="session_id" constraint="session_exercise_session_owner" />
+        <reference table="session_checklist_item" column="session_id" constraint="session_checklist_item_session" />
+        <reference table="session_target" column="session_id" constraint="session_target_session" />
       </referencedBy>
       <checks>
         <check name="scheduled_session_billing">((billing)::text = ANY ((ARRAY['pack'::character varying, 'trial'::character varying, 'complimentary'::character varying, 'single'::character varying])::text[]))</check>
@@ -1370,11 +1376,12 @@
         <foreignKey name="workout_exercise_exercise_id_fkey" column="exercise_id" referencesTable="exercise" referencesColumn="id" onUpdate="NO ACTION" onDelete="NO ACTION" />
         <foreignKey name="workout_exercise_alternative_of_main" column="alternative_of, workout_id" referencesTable="workout_exercise" referencesColumn="main_id, workout_id" onUpdate="NO ACTION" onDelete="CASCADE" />
       </foreignKeys>
-      <referencedBy count="4">
+      <referencedBy count="5">
         <reference table="workout_exercise" column="alternative_of" constraint="workout_exercise_alternative_of_main" />
         <reference table="session_exercise" column="planned_from" constraint="session_exercise_planned_from_fkey" />
         <reference table="workout_set" column="workout_exercise_id" constraint="workout_set_same_tenant" />
         <reference table="workout_set" column="workout_exercise_id" constraint="workout_set_workout_exercise_id_fkey" />
+        <reference table="session_target" column="workout_exercise_id" constraint="session_target_movement" />
       </referencedBy>
       <checks>
         <check name="workout_exercise_alternative">((alternative_of IS NULL) OR ((("position" &gt;= 1) AND ("position" &lt;= 2)) AND (group_id IS NULL) AND (section IS NULL)))</check>
@@ -3468,6 +3475,73 @@
         <index name="uq_signup_allowlist_phone" columns="phone" unique="true" where="removed_at IS NULL" />
       </indexes>
       <triggers />
+    </table>
+
+    <table name="session_checklist_item" group="Ungrouped" rowLevelSecurity="enabled">
+      <description />
+      <columns>
+        <column name="id" type="uuid" nullable="false" primaryKey="true" />
+        <column name="session_id" type="uuid" nullable="false" foreignKey="true" />
+        <column name="client_id" type="uuid" nullable="false" />
+        <column name="tenant_id" type="uuid" nullable="false">
+          <description>The workspace this row belongs to.</description>
+        </column>
+        <column name="body" type="varchar(140)" nullable="false" />
+        <column name="done_at" type="timestamptz" nullable="true" />
+        <column name="created_at" type="timestamptz" nullable="false" default="now()" />
+        <column name="updated_at" type="timestamptz" nullable="false" default="now()" />
+      </columns>
+      <primaryKey name="session_checklist_item_pkey" columns="id" />
+      <foreignKeys>
+        <foreignKey name="session_checklist_item_session" column="session_id, client_id, tenant_id" referencesTable="scheduled_session" referencesColumn="id, client_id, tenant_id" onUpdate="NO ACTION" onDelete="CASCADE" />
+      </foreignKeys>
+      <referencedBy count="0" />
+      <checks>
+        <check name="session_checklist_item_body">(btrim((body)::text) &lt;&gt; ''::text)</check>
+      </checks>
+      <indexes>
+        <index name="session_checklist_item_pkey" columns="id" unique="true" primary="true" />
+        <index name="idx_session_checklist_item_client" columns="client_id" unique="false" />
+        <index name="idx_session_checklist_item_session" columns="session_id, created_at" unique="false" />
+      </indexes>
+      <triggers>
+        <trigger name="trg_session_checklist_item_freeze_tenant" timing="BEFORE" event="UPDATE" function="freeze_tenant_id()" />
+        <trigger name="trg_session_checklist_item_stamp_tenant" timing="BEFORE" event="INSERT" function="stamp_tenant_id()" />
+        <trigger name="trg_session_checklist_item_updated_at" timing="BEFORE" event="UPDATE" function="set_updated_at()" />
+      </triggers>
+    </table>
+
+    <table name="session_target" group="Ungrouped" rowLevelSecurity="enabled">
+      <description />
+      <columns>
+        <column name="session_id" type="uuid" nullable="false" primaryKey="true" foreignKey="true" />
+        <column name="client_id" type="uuid" nullable="false" />
+        <column name="tenant_id" type="uuid" nullable="false">
+          <description>The workspace this row belongs to.</description>
+        </column>
+        <column name="workout_exercise_id" type="uuid" nullable="false" primaryKey="true" foreignKey="true" />
+        <column name="load_value" type="numeric(7,2)" nullable="false" />
+        <column name="created_at" type="timestamptz" nullable="false" default="now()" />
+        <column name="updated_at" type="timestamptz" nullable="false" default="now()" />
+      </columns>
+      <primaryKey name="session_target_pkey" columns="session_id, workout_exercise_id" />
+      <foreignKeys>
+        <foreignKey name="session_target_session" column="session_id, client_id, tenant_id" referencesTable="scheduled_session" referencesColumn="id, client_id, tenant_id" onUpdate="NO ACTION" onDelete="CASCADE" />
+        <foreignKey name="session_target_movement" column="workout_exercise_id, tenant_id" referencesTable="workout_exercise" referencesColumn="id, tenant_id" onUpdate="NO ACTION" onDelete="CASCADE" />
+      </foreignKeys>
+      <referencedBy count="0" />
+      <checks>
+        <check name="session_target_load">((load_value &gt;= (0)::numeric) AND (load_value &lt;= (1000)::numeric))</check>
+      </checks>
+      <indexes>
+        <index name="session_target_pkey" columns="session_id, workout_exercise_id" unique="true" primary="true" />
+        <index name="idx_session_target_client" columns="client_id" unique="false" />
+      </indexes>
+      <triggers>
+        <trigger name="trg_session_target_freeze_tenant" timing="BEFORE" event="UPDATE" function="freeze_tenant_id()" />
+        <trigger name="trg_session_target_stamp_tenant" timing="BEFORE" event="INSERT" function="stamp_tenant_id()" />
+        <trigger name="trg_session_target_updated_at" timing="BEFORE" event="UPDATE" function="set_updated_at()" />
+      </triggers>
     </table>
   </tables>
   <review date="2026-09-24" migration="V21">

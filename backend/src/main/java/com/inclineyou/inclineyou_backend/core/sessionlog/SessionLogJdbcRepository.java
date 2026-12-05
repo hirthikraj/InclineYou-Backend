@@ -99,6 +99,13 @@ public class SessionLogJdbcRepository {
                 JOIN workout_set ws ON ws.workout_exercise_id = se.planned_from
                 WHERE se.session_id = :sid::uuid
                 """, p);
+        // V64: a load the trainer changed for this session only, onto its kilogram sets — the console starts on it.
+        jdbc.update("""
+                UPDATE set_log sl SET target_load_value = st.load_value
+                FROM session_exercise se
+                JOIN session_target st ON st.session_id = se.session_id AND st.workout_exercise_id = se.planned_from
+                WHERE sl.session_exercise_id = se.id AND se.session_id = :sid::uuid AND sl.planned AND sl.load_kind = 'weight'
+                """, p);
     }
 
     public void stampEnded(UUID sessionId, Timestamp at) {

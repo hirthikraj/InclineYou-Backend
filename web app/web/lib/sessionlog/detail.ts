@@ -2,10 +2,13 @@ import 'server-only';
 
 import { cache } from 'react';
 
-import type { ClientNoteWire } from '@/lib/clients/client-api';
+import { clientMessages, getClientDetail, livePackage, type ClientNoteWire, type ClientPackageWire } from '@/lib/clients/client-api';
+import { effectiveWeek, toEntries } from '@/lib/programs/blueprint';
+import { getProgramRows } from '@/lib/programs/api';
+import { getTrainerIdentity } from '@/lib/shell/api';
 import { getExercise } from '@/lib/exercises/api';
 import type {
-  ExerciseGroup, LastTime, LoggedSet, PlannedRow, PlanView, SessionDetailData, SessionRow,
+  ExerciseGroup, LastTime, LoggedSet, NextPlan, PlannedRow, PlanView, SessionDetailData, SessionExtras, SessionRow, SetBest, UpcomingExtras,
 } from '@/lib/sessions/api';
 
 import { SessionLogApiError, getHistoryWire, getLogWire, send } from './api';
@@ -132,7 +135,7 @@ function lastTimeByExercise(items: HistoryItemWire[], before: number): Map<strin
     )[0];
     const exotic = hasExotic(latest);
     out.set(exerciseId, {
-      loadKg: kgOf(top), reps: repsOf(top), setCount: latest.length, at: latestAt,
+      loadKg: kgOf(top), reps: repsOf(top), setCount: latest.length, at: latestAt, sessionId: latest[0].sessionId,
       // A hold or a carry has no kg × reps to quote: say its best set in its own words instead of '1 sets'.
       ...(exotic ? { said: sayOne(topOf(latest) as HistoryItemWire) } : {}),
     });
@@ -197,6 +200,71 @@ function effortHolder(
   return top.set.effortValue >= best ? top.id : null;
 }
 
+/* ───────────────────────────────────────── against every earlier session ── */
+
+/**
+ * ONE BADGE PER MOVEMENT, ON THE SET IT IS ABOUT (5 Dec 2026).
+ *
+ * `bestSetId` asked *is this still the heaviest*, and a session that only TIED the best drew *Best ever* — a push-up
+ * set of 12 reps beside a last time of 12 reps. Here the question is asked of the sessions BEFORE this one, in the
+ * order a trainer reads it: more weight than ever (*Heaviest yet*), else more reps than ever at this weight or more
+ * (*Most reps yet*), else the top set equalling the best without beating it (*Matched best*). A first time has
+ * nothing to beat and gets none. Only kilogram and bodyweight rep sets are judged; a hold or a carry keeps the
+ * console's own verdict through `bestEver`.
+ */
+function setBests(
+  sets: { id: string | null; loadKg: number | null; reps: number | null }[],
+  prior: HistoryItemWire[],
+): Map<string, SetBest> {
+  const out = new Map<string, SetBest>();
+  const plain = prior.filter((i) => i.effortKind === 'reps' && (i.loadKind === 'weight' || i.loadKind === 'bodyweight'));
+  if (plain.length === 0) return out;
+  const judged = sets.filter((s) => s.id !== null && s.reps != null);
+  if (judged.length === 0) return out;
+
+  const priorMaxLoad = plain.reduce((m, i) => Math.max(m, kgOf(i) ?? 0), 0);
+  const repsAtOrAbove = (load: number) =>
+    plain.reduce((m, i) => ((kgOf(i) ?? 0) >= load ? Math.max(m, repsOf(i) ?? 0) : m), 0);
+
+  const top = [...judged].sort((a, b) => (b.loadKg ?? 0) - (a.loadKg ?? 0) || (b.reps ?? 0) - (a.reps ?? 0))[0];
+  const topLoad = top.loadKg ?? 0;
+  if (topLoad > 0 && topLoad > priorMaxLoad) {
+    out.set(top.id as string, 'heaviest');
+    return out;
+  }
+  const beaten = judged
+    .filter((s) => (s.reps as number) > repsAtOrAbove(s.loadKg ?? 0) && repsAtOrAbove(s.loadKg ?? 0) > 0)
+    .sort((a, b) => (b.reps as number) - (a.reps as number) || (b.loadKg ?? 0) - (a.loadKg ?? 0))[0];
+  if (beaten) {
+    out.set(beaten.id as string, 'reps');
+    return out;
+  }
+  if (topLoad === priorMaxLoad && (top.reps as number) === repsAtOrAbove(topLoad)) out.set(top.id as string, 'matched');
+  return out;
+}
+
+/** Next week's rows for one day, by movement — the week's own, or week 1's when it repeats. Lenient. */
+async function nextWeekPlan(
+  programId: string,
+  week: number,
+  day: number,
+): Promise<{ weeks: number; byExercise: Map<string, NextPlan> } | null> {
+  try {
+    const { program, rows } = await getProgramRows(programId);
+    const entries = toEntries(rows);
+    const weeks = Math.max(program.weeks ?? 1, ...entries.map((e) => e.week));
+    const byExercise = new Map<string, NextPlan>();
+    if (week + 1 > weeks) return { weeks, byExercise };
+    for (const e of effectiveWeek(entries, week + 1).rows.filter((r) => r.day === day)) {
+      if (byExercise.has(e.exerciseId)) continue;
+      byExercise.set(e.exerciseId, { sets: e.sets, reps: e.reps, load: e.targetLoad });
+    }
+    return { weeks, byExercise };
+  } catch {
+    return null;
+  }
+}
+
 /* ───────────────────────────────────────────────────────── the plan rows ── */
 
 /** The prescription for one movement: how many sets, and what the first one asked for. */
@@ -232,11 +300,20 @@ export const getSessionDetailData = cache(async (routeId: string): Promise<Sessi
   const clientId = log.client.id;
   const started = session.startedAt !== null;
 
-  const [history, notes] = await Promise.all([
+  const wk = session.workout;
+  const [history, notes, detail, trainer, next] = await Promise.all([
     getHistory(clientId),
     // v1.1 lists are `{items}` envelopes, not bare arrays — read `.items` (a bare array here crashed the whole record page).
     lenient<{ items?: ClientNoteWire[] }>(`/v1/clients/${encodeURIComponent(clientId)}/notes`, { items: [] }).then((r) => r.items ?? []),
+    getClientDetail(clientId).catch(() => null),
+    getTrainerIdentity(),
+    log.program && wk?.week != null && wk.day != null ? nextWeekPlan(log.program.id, wk.week, wk.day) : Promise.resolve(null),
   ]);
+  const portalOn = detail?.portal?.state === 'accepted' || detail?.portal?.state === 'paused';
+  const recapRef = session.recapMessage ?? null;
+  const recapFull = recapRef && portalOn
+    ? (await clientMessages(clientId)).find((m) => m.id === recapRef.id || m.sessionId === session.id) ?? null
+    : null;
 
   /* Removed movements are not on the card, but a PLANNED one that was removed was
      still prescribed — the plan table shows what was asked, whether or not it happened. */
@@ -278,6 +355,9 @@ export const getSessionDetailData = cache(async (routeId: string): Promise<Sessi
         ? effortHolder(asLogged, history.items.filter((i) => i.exerciseId === ex.exerciseId && effortFamily(i.effortKind) === family))
         : bestSetId(asLogged, bests.get(ex.exerciseId));
 
+      const prior = history.items.filter((i) => i.exerciseId === ex.exerciseId && i.doneAt < before && i.sessionId !== session.id);
+      const badges = family === null ? setBests(asLogged, prior) : new Map<string, SetBest>();
+
       totalSets += sets.length;
       totalVolume += volume;
       loggedByExercise.set(ex.exerciseId, sets.length);
@@ -297,11 +377,13 @@ export const getSessionDetailData = cache(async (routeId: string): Promise<Sessi
           rpe: s.set.rpe,
           notes: s.set.notes,
           bestEver: s.id !== null && s.id === holder,
+          best: s.id !== null && !hasExotic(sets) ? badges.get(s.id) ?? null : null,
         })),
         volumeKg: round1(volume),
         lastTime: lastByExercise.get(ex.exerciseId) ?? null,
         target,
         unplanned: ex.source !== 'planned',
+        next: next?.byExercise.get(ex.exerciseId) ?? null,
       });
     }
 
@@ -332,6 +414,9 @@ export const getSessionDetailData = cache(async (routeId: string): Promise<Sessi
         targetLoad: t.load,
         ...(t.effortSaid !== undefined ? { targetEffortSaid: t.effortSaid, targetLoadSaid: t.loadSaid } : {}),
         orderIndex: ex.position,
+        plannedFrom: ex.plannedFrom,
+        section: ex.section,
+        kgLoad: ex.sets.some((x) => x.planned) && ex.sets.filter((x) => x.planned).every((x) => x.loadKind === 'weight'),
         loggedSets: loggedByExercise.get(ex.exerciseId) ?? 0,
         lastTime: lastByExercise.get(ex.exerciseId) ?? null,
       };
@@ -372,8 +457,79 @@ export const getSessionDetailData = cache(async (routeId: string): Promise<Sessi
     notes: started ? null : session.notes,
   };
 
-  return { routeId, session: row, plan, workout, notes: sortedNotes, now };
+  const goalText = detail?.goal?.trim() || null;
+  const extras: SessionExtras = {
+    portalOn,
+    goal: goalText ? { text: goalText, measures: detail?.goalDetail?.measures ?? [] } : null,
+    recap: recapRef
+      ? {
+          id: recapRef.id,
+          body: recapFull?.body ?? '',
+          readAt: recapFull?.readAt ?? recapRef.readAt,
+          version: recapFull?.version ?? null,
+        }
+      : null,
+    nextWeek:
+      log.program && wk?.week != null && wk.day != null && next && wk.week + 1 <= next.weeks
+        ? { week: wk.week + 1, day: wk.day, programId: log.program.id }
+        : null,
+    sessionNotes: session.notes ?? '',
+    /* Only a gym client's session is at the gym: an independent client in person may be a home visit. */
+    place: row.mode === 'floor' && detail?.clientType === 'gym' && trainer.gymName ? trainer.gymName : null,
+  };
+
+  const upcoming = started ? undefined : await upcomingOf(log, clientId, history.items, extras, goalText);
+
+  return { routeId, session: row, plan, workout, notes: sortedNotes, now, extras, upcoming };
 });
+
+/**
+ * What the upcoming page needs beyond the plan (V64). Every read is lenient: a pack or a reminder the server cannot
+ * answer leaves its line out, never the page.
+ */
+async function upcomingOf(
+  log: LogWire,
+  clientId: string,
+  history: HistoryItemWire[],
+  extras: SessionExtras,
+  goal: string | null,
+): Promise<UpcomingExtras> {
+  const id = encodeURIComponent(clientId);
+  const from = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
+  const [packs, nudges] = await Promise.all([
+    lenient<{ items?: ClientPackageWire[] }>(`/v1/packages?clientId=${id}&scope=current`, { items: [] }).then((r) => r.items ?? []),
+    lenient<{ items?: { template: string; sessionId?: string | null; sentAt: number }[] }>(
+      `/v1/nudges?clientId=${id}&from=${from}`, { items: [] },
+    ).then((r) => r.items ?? []),
+  ]);
+  /* The pack it was charged to when there is one, else the running one. */
+  const pack = packs.find((p) => p.id === log.session.charge?.packageId) ?? livePackage(packs);
+  const reminded = nudges
+    .filter((n) => n.sessionId === log.session.id && n.template === 'session_reminder')
+    .reduce<number | null>((m, n) => (m == null || n.sentAt > m ? n.sentAt : m), null);
+
+  let last: { at: number; sessionId: string } | null = null;
+  for (const h of history) {
+    if (h.sessionId === log.session.id || h.doneAt >= log.session.scheduledAt) continue;
+    if (!last || h.doneAt > last.at) last = { at: h.doneAt, sessionId: h.sessionId };
+  }
+
+  const prep = log.prep;
+  return {
+    prepAvailable: prep != null,
+    bookedAt: prep?.bookedAt ?? null,
+    confirmedAt: prep?.confirmedAt ?? null,
+    targets: Object.fromEntries((prep?.targets ?? []).map((t) => [t.plannedFrom, Number(t.load)])),
+    checklist: (prep?.checklist ?? []).map((c) => ({ id: c.id, body: c.body, doneAt: c.doneAt ?? null })),
+    remindedAt: reminded,
+    pack: pack ? { name: pack.name, left: pack.sessionsRemaining, total: pack.sessionsTotal } : null,
+    lastSession: last,
+    place: extras.place,
+    goal,
+    chargedTo: log.session.charge?.packageId ?? null,
+    billing: log.session.billing ?? null,
+  };
+}
 
 /** `/sessions/:id` — the same four answers every guard on this half gives. */
 export function requireSessionDetail(id: string): Promise<Result<SessionDetailData>> {

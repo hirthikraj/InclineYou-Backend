@@ -293,7 +293,6 @@ class NudgeDraftTest {
         draft(client, "{\"template\":\"check_in\"}").andExpect(status().isNotFound());
         signedInAs(owner);
         draft(client, "{\"template\":\"invented_by_a_newer_build\"}").andExpect(status().isBadRequest());
-        draft(client, "{\"template\":\"session_summary\"}").andExpect(status().isBadRequest());
         draft(client, "{\"template\":\"re_engagement\"}").andExpect(status().isBadRequest());
         draft(client, "{\"id\":\"nope\",\"template\":\"check_in\"}").andExpect(status().isBadRequest());
         assertRows(0, "true");
@@ -330,6 +329,41 @@ class NudgeDraftTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(containsString("not a session of this client")));
         assertRows(2, "session_id IS NOT NULL");
+    }
+
+    @Test
+    @DisplayName("session_summary names a done session, and {wins} lists the bests it set (an override without it still gets them)")
+    void sessionSummaryWins() throws Exception {
+        UUID ex = UUID.fromString(jdbc.queryForObject("SELECT id::text FROM exercise WHERE deleted_at IS NULL ORDER BY name LIMIT 1", Map.of(), String.class));
+        String name = jdbc.queryForObject("SELECT name FROM exercise WHERE id = :e::uuid", Map.of("e", ex.toString()), String.class);
+        UUID before = sessionId("done", 8, "trainer");
+        UUID today = sessionId("done", 1, "trainer");
+        setDone(before, ex, 40, 8);
+        setDone(today, ex, 42.5, 8);
+
+        draft(client, "{\"template\":\"session_summary\",\"sessionId\":\"" + sessionId("scheduled", -1, "trainer") + "\"}")
+                .andExpect(status().isBadRequest());
+        draft(client, "{\"template\":\"session_summary\",\"sessionId\":\"" + today + "\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value(containsString("New best today: " + name + " 42.5 kg × 8.")))
+                .andExpect(jsonPath("$.message").value(containsString("That's 2 sessions in the bank")));
+        // A session with nothing beaten closes {wins} up to nothing.
+        draft(client, "{\"template\":\"session_summary\",\"sessionId\":\"" + before + "\"}")
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("Great work today, ")))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.not(containsString("New best"))));
+        mvc.perform(put("/v1/nudge-templates/session_summary").header("If-Match", "*").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"body\":\"Well done {name}.\"}")).andExpect(status().isOk());
+        draft(client, "{\"template\":\"session_summary\",\"sessionId\":\"" + today + "\"}")
+                .andExpect(jsonPath("$.message").value("Well done Rajalakshmi.\n\nNew best today: " + name + " 42.5 kg × 8."));
+        assertRows(3, "template = 'session_summary' AND reason = 'session'");
+    }
+
+    private void setDone(UUID sessionId, UUID ex, double load, int reps) {
+        UUID sx = UUID.randomUUID();
+        jdbc.update("INSERT INTO session_exercise (id, session_id, client_id, exercise_id, position) VALUES (:x::uuid, :s::uuid, :c::uuid, :e::uuid, 0)",
+                Map.of("x", sx.toString(), "s", sessionId.toString(), "c", client.toString(), "e", ex.toString()));
+        jdbc.update("INSERT INTO set_log (session_exercise_id, position, planned, load_kind, effort_kind, load_value, effort_value, done_at) VALUES (:x::uuid, 1, false, 'weight', 'reps', :l, :r, now())",
+                Map.of("x", sx.toString(), "l", new BigDecimal(String.valueOf(load)), "r", reps));
     }
 
     @Test

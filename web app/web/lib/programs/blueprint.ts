@@ -46,7 +46,7 @@
  *     the middle of a container joins it rather than splitting it in two.
  */
 
-import type { SetDetailWire, TemplateExerciseWire } from './api';
+import type { SetDetailWire, TemplateExerciseWire, TemplatePatch } from './api';
 import { newId } from '@/lib/ids';
 
 /* ══════════════════════════════════════════════════════════ goals ══ */
@@ -1598,4 +1598,53 @@ export function spreadWeek(entries: Entry[], from: number, weeks: number, scope:
   let next = entries;
   for (const w of targets) next = copyWeek(next, from, w);
   return next;
+}
+
+/**
+ * The draft, as the wire wants it.
+ *
+ * Exported because the client plan screen diffs its own unsaved draft against
+ * the blueprint it was copied from, and the diff works on wire rows — so the
+ * conversion has to exist outside the save path anyway. One function, so a row
+ * cannot be saved with one set of fields and compared with another.
+ */
+export function patchOf(
+  entries: Entry[],
+  labels: Record<string, string>,
+  days: number[],
+  weeks: number,
+): TemplatePatch {
+  return {
+    weeks,
+    trainingDays: days,
+    dayLabels: labels,
+    exercises: reindex(entries).map(entry => ({
+      exerciseId: entry.exerciseId,
+      sets: entry.sets,
+      reps: entry.reps,
+      restSeconds: entry.restSeconds,
+      targetLoad: entry.targetLoad,
+      notes: entry.notes,
+      dayOfWeek: entry.day,
+      orderIndex: entry.order,
+      week: entry.week,
+      durationSeconds: entry.durationSeconds,
+      tempo: entry.tempo,
+      altExerciseId: entry.altExerciseId,
+      /* Law 5. Written on every row, including the ones a pre-law-5 blueprint
+         seeded — the seed id is stable per slot, so a day that has never been
+         touched saves the container it is already being drawn as. */
+      workoutId: entry.workoutId,
+      workoutName: entry.workoutName,
+      groupId: entry.groupId,
+      setDetail: entry.setDetail
+        ? entry.setDetail.map(s => ({
+            reps: s.reps,
+            durationSeconds: s.durationSeconds,
+            toFailure: s.toFailure,
+            load: s.load ?? null,
+          }))
+        : null,
+    })),
+  };
 }

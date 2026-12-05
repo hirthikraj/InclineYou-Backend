@@ -12,5 +12,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record NudgeSummary(String id, String clientId, String template, String reason, long sentAt,
                            String message,
+                           /** The session a session reminder or summary was about (5 Dec 2026, additive): the upcoming session page
+                            *  ticks "Remind" on a draft for THIS session, not on any session_reminder this week. Absent otherwise. */
+                           String sessionId,
                            /** sent_at at full precision, for the cursor only — never on the wire. */
                            @JsonIgnore String cursorKey) {}

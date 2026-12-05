@@ -76,9 +76,10 @@ function fail(error: unknown, subject: string): NudgeSendResult {
 export async function sendNudge(
   clientId: string,
   templateName: string,
+  sessionId?: string,
 ): Promise<NudgeSendResult> {
   try {
-    const res = await postNudge(clientId, templateName);
+    const res = await postNudge(clientId, templateName, undefined, sessionId);
     revalidatePath('/today');
     revalidatePath('/clients', 'layout');
     return { ok: true, whatsappUrl: res.whatsappUrl, draft: res.message, sentAt: res.sentAt };

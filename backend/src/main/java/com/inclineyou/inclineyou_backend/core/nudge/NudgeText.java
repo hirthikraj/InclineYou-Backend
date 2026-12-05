@@ -2,6 +2,7 @@ package com.inclineyou.inclineyou_backend.core.nudge;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -39,6 +40,29 @@ final class NudgeText {
      */
     static String tidy(String message) {
         return message.replaceAll("[ \\t]{2,}", " ").replaceAll("[ \\t]+(\\r?\\n)", "$1").strip();
+    }
+
+    /** One best, as the sentence lists it: "Dumbbell step-up 10 kg × 10". */
+    record Best(String name, java.math.BigDecimal load, java.math.BigDecimal reps) {}
+
+    /**
+     * {@code {wins}}: "New bests today: Dumbbell step-up 10 kg × 10 and Kettlebell swing 18 kg × 15." — or "" when
+     * there are none, which {@link #tidy} closes up.
+     */
+    static String wins(List<Best> bests) {
+        if (bests == null || bests.isEmpty()) return "";
+        List<String> parts = bests.stream()
+                .map(b -> b.name() + " " + plain(b.load()) + " kg × " + plain(b.reps()))
+                .toList();
+        String joined = parts.size() == 1 ? parts.getFirst()
+                : String.join(", ", parts.subList(0, parts.size() - 1)) + " and " + parts.getLast();
+        return (parts.size() == 1 ? "New best today: " : "New bests today: ") + joined + ".";
+    }
+
+    private static String plain(java.math.BigDecimal v) {
+        if (v == null) return "0";
+        java.math.BigDecimal s = v.stripTrailingZeros();
+        return (s.scale() < 0 ? s.setScale(0) : s).toPlainString();
     }
 
     static String firstName(String full, String fallback) {

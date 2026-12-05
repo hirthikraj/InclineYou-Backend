@@ -207,12 +207,18 @@ export interface NudgeWire {
  *
  * `id` is the log row's: pass one per attempt, kept across its retries, so a
  * retry answers 200 from the stored row instead of logging a second.
- * `re_engagement` and `session_summary` answer 400 until their reasons are agreed (R64).
+ * `re_engagement` answers 400 until its reason is agreed (R64). `session_summary` takes a done session (5 Dec 2026),
+ * and with one its `{wins}` names the bests that session set.
  */
-export async function postNudge(clientId: string, templateName: string, id: string = newId()): Promise<NudgeWire> {
+export async function postNudge(
+  clientId: string,
+  templateName: string,
+  id: string = newId(),
+  sessionId?: string,
+): Promise<NudgeWire> {
   return request<NudgeWire>(`/v1/clients/${encodeURIComponent(clientId)}/nudges`, {
     method: 'POST',
-    body: JSON.stringify({ id, template: templateName }),
+    body: JSON.stringify({ id, template: templateName, ...(sessionId ? { sessionId } : {}) }),
   });
 }
 

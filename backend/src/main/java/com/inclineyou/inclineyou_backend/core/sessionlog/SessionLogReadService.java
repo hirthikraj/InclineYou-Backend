@@ -36,6 +36,7 @@ public class SessionLogReadService {
     private final SessionLogJdbcRepository repo;
     private final SessionReadService sessions;
     private final WorkspaceClock clock;
+    private final com.inclineyou.inclineyou_backend.core.session.SessionPrepJdbcRepository prep;
 
     public SessionLog log(UUID trainerId, UUID sessionId) {
         return assemble(trainerId, readable(trainerId, sessionId), null);
@@ -68,7 +69,8 @@ public class SessionLogReadService {
         Totals totals = head.startedAt() != null ? repo.totals(head.id())
                 : head.workoutId() != null ? repo.previewTotals(head.workoutId())
                 : new Totals(0, 0, BigDecimal.ZERO);
-        return new SessionLog(row, client, program, exercises, totals);
+        var ahead = "trainer".equals(head.loggedBy()) ? prep.read(head.id()) : null;
+        return new SessionLog(row, client, program, exercises, totals, ahead);
     }
 
     private List<ExerciseEntry> entries(UUID trainerId, SessionLogJdbcRepository.Head head, UUID only, ZoneId zone) {

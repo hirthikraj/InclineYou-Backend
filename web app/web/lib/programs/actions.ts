@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import {
   deleteTemplate as apiDelete,
   getCertifiedList,
+  getProgramRows,
   postApply,
   postCertifiedCopy,
   postDuplicate,
@@ -17,6 +18,7 @@ import {
   type ApplyPayload,
   type TemplatePatch,
 } from './api';
+import { daysOf, ownWeek, patchOf, toEntries, weekCountOf } from './blueprint';
 
 /**
  * EVERY WRITE ON `/programs`, AND THE ONE SHAPE THEY ALL ANSWER IN.
@@ -437,5 +439,70 @@ export async function resetClientPlan(
     return { ok: true, value: { removed: result.removed, added: result.added, version: result.version } };
   } catch (error) {
     return refusal(error, 'Could not reset this plan to the template.');
+  }
+}
+
+/**
+ * *PLAN WEEK N FROM THIS* — the session page's picked "next time" changes, written into the next week of the client's
+ * plan (5 Dec 2026).
+ *
+ * The same write the plan screen makes: read the copy, make the week its own if it still repeats week 1 (`ownWeek`,
+ * the builder's own rule — the other days come with it unchanged), change only the named movements on the session's
+ * day, and PUT the whole prescription against the version just read. A movement the week does not have is skipped
+ * and counted, never added: this page tunes a plan, it does not write one.
+ */
+export async function applyNextWeek(input: {
+  clientId: string;
+  programId: string;
+  week: number;
+  day: number;
+  changes: { exerciseId: string; reps: number | null; load: number | null }[];
+}): Promise<Result<{ changed: number; missing: number }>> {
+  try {
+    const { program, rows } = await getProgramRows(input.programId);
+    if (program.clientId !== input.clientId) return { ok: false, message: 'That plan is not this client’s any more.' };
+    let entries = toEntries(rows);
+    const weeks = weekCountOf(program, entries);
+    if (input.week > weeks) return { ok: false, message: `This plan has no week ${input.week}.` };
+    entries = ownWeek(entries, input.week).entries;
+
+    let changed = 0;
+    let missing = 0;
+    for (const change of input.changes) {
+      const hits = entries.filter((e) => e.week === input.week && e.day === input.day && e.exerciseId === change.exerciseId);
+      if (hits.length === 0) {
+        missing += 1;
+        continue;
+      }
+      changed += 1;
+      entries = entries.map((e) => {
+        if (!hits.includes(e)) return e;
+        return {
+          ...e,
+          ...(change.reps != null ? { reps: change.reps } : {}),
+          ...(change.load != null ? { targetLoad: change.load } : {}),
+          setDetail: e.setDetail
+            ? e.setDetail.map((s) => ({
+                ...s,
+                ...(change.reps != null ? { reps: change.reps } : {}),
+                ...(change.load != null ? { load: change.load } : {}),
+              }))
+            : null,
+        };
+      });
+    }
+    if (changed === 0) return { ok: false, message: `None of those movements are on that day of week ${input.week}.` };
+
+    await putProgramBlueprint(
+      input.programId,
+      patchOf(entries, program.dayLabels ?? {}, daysOf(program, entries), weeks),
+      program.version,
+    );
+    revalidatePath(`/clients/${input.clientId}/program`);
+    revalidatePath(`/clients/${input.clientId}/program/${input.programId}`);
+    revalidatePath('/sessions/[id]', 'page');
+    return { ok: true, value: { changed, missing } };
+  } catch (error) {
+    return refusal(error, 'Could not change next week’s plan.');
   }
 }

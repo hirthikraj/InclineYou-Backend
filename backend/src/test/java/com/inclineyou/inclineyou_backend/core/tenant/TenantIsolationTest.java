@@ -514,6 +514,35 @@ class TenantIsolationTest {
     }
 
     @Test
+    @DisplayName("V64 · a session's checklist is its workspace's and never a client's")
+    void sessionChecklistIsStaffOnly() throws SQLException {
+        portalFixtures();
+        for (var row : List.of(List.of(tenantA, meeraPrivate, "private line"), List.of(tenantB, meeraGym, "gym line"))) {
+            UUID s = UUID.randomUUID();
+            jdbc.update("""
+                    INSERT INTO scheduled_session (id, tenant_id, trainer_id, client_id, scheduled_at, duration_minutes, ends_at)
+                    VALUES (:s::uuid, :tid::uuid, :t::uuid, :c::uuid, now() + interval '1 day', 60, now() + interval '1 day')
+                    """, Map.of("s", s.toString(), "tid", row.get(0).toString(), "c", row.get(1).toString(), "t", trainerPriya.toString()));
+            jdbc.update("""
+                    INSERT INTO session_checklist_item (id, tenant_id, session_id, client_id, body)
+                    VALUES (gen_random_uuid(), :tid::uuid, :s::uuid, :c::uuid, :b)
+                    """, Map.of("tid", row.get(0).toString(), "s", s.toString(), "c", row.get(1).toString(), "b", row.get(2)));
+        }
+        try (Connection c = asAppRole()) {
+            assertThat(count(c, "SELECT count(*) FROM session_checklist_item")).as("unset context").isZero();
+            assertThat(count(c, "SELECT count(*) FROM session_target")).as("unset context").isZero();
+        }
+        try (Connection c = asAppRole()) {
+            staff(c, tenantA, List.of(tenantA, tenantB), trainerPriya);
+            assertThat(strings(c, "SELECT body FROM session_checklist_item")).containsExactly("private line");
+        }
+        try (Connection c = asAppRole()) {
+            clientSession(c);
+            assertThat(count(c, "SELECT count(*) FROM session_checklist_item")).as("no client policy").isZero();
+        }
+    }
+
+    @Test
     @DisplayName("V50 · a client reports a payment only through its door, for their own pack, and reads only their own reports; staff read their workspace's")
     void paymentClaimsAreTheClientsOnlyThroughTheDoor() throws SQLException {
         accept(meeraPrivate);

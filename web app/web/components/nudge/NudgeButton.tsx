@@ -122,6 +122,8 @@ export interface NudgeButtonProps {
   role?: string;
   /** Drop to a ghost button while this client was messaged inside the cooldown (the roster's rows). */
   quietWhenContacted?: boolean;
+  /** The session the message is about — the log row's subject, and what `session_summary` reads its `{wins}` off. */
+  sessionId?: string;
 }
 
 export function NudgeButton({
@@ -136,6 +138,7 @@ export function NudgeButton({
   showContactedNote = true,
   quietWhenContacted = false,
   role,
+  sessionId,
 }: NudgeButtonProps) {
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [pending, startTransition] = useTransition();
@@ -164,7 +167,7 @@ export function NudgeButton({
   const press = () => {
     setState({ kind: 'idle' });
     startTransition(async () => {
-      const result = await sendNudge(clientId, template);
+      const result = await sendNudge(clientId, template, sessionId);
       if (result.ok && result.whatsappUrl) {
         /* `noopener` is not optional: a window opened without it can reach back
            through `window.opener`, and the destination here is a third party. */

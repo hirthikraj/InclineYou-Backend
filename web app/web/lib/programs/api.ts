@@ -677,6 +677,15 @@ export async function getClientPlan(
   };
 }
 
+/**
+ * ONE CLIENT PLAN AND ITS ROWS, FOR A WRITE MADE OFF THE PLAN SCREEN — the session page's *Plan week N from this*
+ * (5 Dec 2026). The same read `getClientPlan` makes, without the roster, the origin and the history it draws.
+ */
+export async function getProgramRows(programId: string): Promise<{ program: ProgramWire; rows: ProgramExerciseWire[] }> {
+  const plan = await get<PlanProgramWire>(`/v1/programs/${encodeURIComponent(programId)}`);
+  return { program: programOf(plan), rows: programRowsOf(plan) };
+}
+
 export interface BuilderData extends ShelfData {
   template: TemplateWire;
   clients: ClientWire[];

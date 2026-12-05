@@ -71,8 +71,8 @@ public class NudgeDraftService {
 
     /**
      * {@code nudge_log.reason} derived from the template, so the caller never
-     * sends it. {@code re_engagement} and {@code session_summary} have no agreed
-     * reason yet (R64): until one is confirmed against {@code nudge_log_reason}
+     * sends it. {@code re_engagement} has no agreed reason yet (R64; {@code session_summary} got {@code session}
+     * on 5 Dec 2026): until one is confirmed against {@code nudge_log_reason}
      * and {@code nudge_log_subject}, they are refused rather than guessed.
      */
     private static final Map<String, String> REASON = Map.of(
@@ -81,7 +81,9 @@ public class NudgeDraftService {
             "missed_session", "no_show",
             "check_in", "lapsed",
             "well_done", "manual",
-            "session_reminder", "session");
+            "session_reminder", "session",
+            // 5 Dec 2026: a summary is about one delivered session, the same subject a reminder names.
+            "session_summary", "session");
     private static final Set<String> TEMPLATES = Set.of("payment_reminder", "renewal", "missed_session",
             "re_engagement", "session_reminder", "session_summary", "well_done", "check_in");
     private static final Set<String> TAKES_PACKAGE = Set.of("payment_reminder", "renewal");
@@ -152,7 +154,7 @@ public class NudgeDraftService {
         // must not say 0 because the JVM runs in UTC.
         LocalDate today = WorkspaceClock.today(clock.zone());
         String message = NudgeText.tidy(NudgeText.interpolate(bodyFor(trainerId, template),
-                variables(trainerId, clientId, template, packageId, today, client)));
+                variables(trainerId, clientId, template, packageId, sessionId, today, client)));
         if (message.length() > MAX_MESSAGE) {
             // Refused, never cut (9 Nov 2026): a cut message lost its end, which is where the UPI line and the
             // sign-off go, and could split an emoji in half. The editor stops wording at 750 so filling has room;
@@ -193,6 +195,11 @@ public class NudgeDraftService {
     /** The trainer's own wording if they have one, else the built-in (nudge_template is an override). */
     private String bodyFor(UUID trainerId, String template) {
         var saved = templates.overrides(trainerId).get(template);
+        // A wording saved before {wins} existed still gets the session's bests, on a line of their own (5 Dec 2026):
+        // the page's *Send a summary* promises them, and an empty {wins} closes up to nothing.
+        if (saved != null && "session_summary".equals(template) && !saved.body().contains("{wins}")) {
+            return saved.body() + "\n\n{wins}";
+        }
         if (saved != null) return saved.body();
         var t = NudgeTemplateCatalog.find(template);
         return t != null ? t.body() : NudgeTemplateCatalog.FALLBACK_BODY;
@@ -200,7 +207,7 @@ public class NudgeDraftService {
 
     /** Every variable this template could use, read from v1 tables. */
     private Map<String, String> variables(UUID trainerId, UUID clientId, String template, UUID packageId,
-                                          LocalDate today, DraftClient client) {
+                                          UUID sessionId, LocalDate today, DraftClient client) {
         var vars = new HashMap<String, String>();
         vars.put("{name}", NudgeText.firstName(client.name(), "there"));
         vars.put("{trainer}", NudgeText.firstName(client.trainerName(), "your trainer"));
@@ -251,6 +258,12 @@ public class NudgeDraftService {
                 Integer days = logs.daysSinceLastDone(clientId, clock.zone().getId(), today);
                 // Nothing ever delivered: a word, not "0 days", which would be a lie.
                 vars.put("{days}", days == null ? "a few" : String.valueOf(days));
+            }
+            case "session_summary" -> {
+                int n = logs.doneSessions(clientId);
+                vars.put("{count}", String.valueOf(n));
+                vars.put("{nth}", NudgeText.ordinal(n));
+                vars.put("{wins}", sessionId == null ? "" : NudgeText.wins(logs.sessionBests(clientId, sessionId)));
             }
             default -> { /* session_reminder: name and trainer only */ }
         }

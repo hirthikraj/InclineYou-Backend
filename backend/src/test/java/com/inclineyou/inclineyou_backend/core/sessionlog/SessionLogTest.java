@@ -94,6 +94,90 @@ class SessionLogTest {
         CurrentScope.clear();
     }
 
+    /* ----------------------------------------------------------------- V64: getting an upcoming session ready */
+
+    @Test
+    @DisplayName("V64 — a load changed for this session only rides the preview's prep and is laid down at start; the program is untouched")
+    void sessionOnlyTarget() throws Exception {
+        doGet("/v1/sessions/" + session + "/log")
+                .andExpect(jsonPath("$.prep.bookedAt").isNumber())
+                .andExpect(jsonPath("$.prep.confirmedAt").doesNotExist())
+                .andExpect(jsonPath("$.prep.targets.length()").value(0))
+                .andExpect(jsonPath("$.prep.checklist.length()").value(0));
+
+        mvc.perform(put("/v1/sessions/" + session + "/targets/" + wSquat).contentType(MediaType.APPLICATION_JSON).content("{\"load\":82.5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targets[0].plannedFrom").value(wSquat.toString()))
+                .andExpect(jsonPath("$.targets[0].load").value("82.5"));
+        // not a kilogram row (pull-up is bodyweight), and an alternative is not in the plan
+        mvc.perform(put("/v1/sessions/" + session + "/targets/" + wPull).contentType(MediaType.APPLICATION_JSON).content("{\"load\":5}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/v1/sessions/" + session + "/targets/" + wGoblet).contentType(MediaType.APPLICATION_JSON).content("{\"load\":5}"))
+                .andExpect(status().isNotFound());
+        // the preview still shows the program's own target
+        doGet("/v1/sessions/" + session + "/log").andExpect(jsonPath("$.exercises[0].sets[0].target.load").value(80));
+
+        doPost("/v1/sessions/" + session + "/start", "{}")
+                .andExpect(jsonPath("$.exercises[0].sets[0].target.load").value(82.5))
+                .andExpect(jsonPath("$.exercises[0].sets[2].target.load").value(82.5))
+                .andExpect(jsonPath("$.exercises[1].sets[0].target.load").value(60));
+        assertEquals(80, jdbc.queryForObject("SELECT max(load_value) FROM workout_set WHERE workout_exercise_id = :w::uuid",
+                Map.of("w", wSquat.toString()), Integer.class), "the program is untouched");
+        // once the log is open, the sets are where a load changes
+        mvc.perform(put("/v1/sessions/" + session + "/targets/" + wBench).contentType(MediaType.APPLICATION_JSON).content("{\"load\":62.5}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SESSION_STARTED"));
+    }
+
+    @Test
+    @DisplayName("V64 — confirm, and a move clears it; the checklist adds once per id, ticks, edits and deletes")
+    void confirmAndChecklist() throws Exception {
+        doPost("/v1/sessions/" + session + "/confirm", "{\"confirmed\":true}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.confirmedAt").isNumber());
+        doPatchAs("/v1/sessions/" + session, "{\"durationMinutes\":45}").andExpect(status().isOk());
+        doGet("/v1/sessions/" + session + "/log").andExpect(jsonPath("$.prep.confirmedAt").isNumber());
+        doPatchAs("/v1/sessions/" + session, "{\"scheduledAt\":" + (System.currentTimeMillis() / 60000 * 60000 + 5 * 3600_000L) + "}")
+                .andExpect(status().isOk());
+        doGet("/v1/sessions/" + session + "/log").andExpect(jsonPath("$.prep.confirmedAt").doesNotExist());
+
+        UUID item = UUID.randomUUID();
+        String add = "{\"id\":\"" + item + "\",\"body\":\"  Film one set of goblet squats  \"}";
+        doPost("/v1/sessions/" + session + "/checklist", add)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.checklist[0].body").value("Film one set of goblet squats"));
+        doPost("/v1/sessions/" + session + "/checklist", add).andExpect(jsonPath("$.checklist.length()").value(1));
+        doPatch("/v1/sessions/" + session + "/checklist/" + item, "{\"done\":true}").andExpect(jsonPath("$.checklist[0].doneAt").isNumber());
+        doPatch("/v1/sessions/" + session + "/checklist/" + item, "{\"body\":\"  \"}").andExpect(status().isBadRequest());
+        doPatch("/v1/sessions/" + session + "/checklist/" + item, "{\"done\":false,\"body\":\"Film two sets\"}")
+                .andExpect(jsonPath("$.checklist[0].doneAt").doesNotExist()).andExpect(jsonPath("$.checklist[0].body").value("Film two sets"));
+
+        // another session's id is a clash, not a second line
+        UUID later = booked(client, "now() + interval '3 days'", workout);
+        doPost("/v1/sessions/" + later + "/checklist", add).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ID_CONFLICT"));
+
+        doDelete("/v1/sessions/" + session + "/checklist/" + item).andExpect(status().isOk()).andExpect(jsonPath("$.checklist.length()").value(0));
+        doDelete("/v1/sessions/" + session + "/checklist/" + item).andExpect(status().isOk());
+
+        // cancelled: nothing to get ready for
+        doPostAs("/v1/sessions/" + later + "/cancel", "{\"reason\":\"client\"}").andExpect(status().isOk());
+        doPost("/v1/sessions/" + later + "/confirm", "{\"confirmed\":true}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SESSION_CANCELLED"));
+    }
+
+    @Test
+    @DisplayName("V64 — another trainer's session is not yours to prepare (404), and erasure deletes the checklist")
+    void prepIsTheTrainersOwn() throws Exception {
+        doPost("/v1/sessions/" + session + "/checklist", "{\"id\":\"" + UUID.randomUUID() + "\",\"body\":\"Ask about the knee\"}")
+                .andExpect(status().isOk());
+        signedIn(other);
+        CurrentScope.set(new TenantScope.Scope(null, other, tenantOf(other), List.of(), false));
+        doPost("/v1/sessions/" + session + "/confirm", "{\"confirmed\":true}").andExpect(status().isNotFound());
+        signedIn(me);
+        CurrentScope.set(new TenantScope.Scope(null, me, tenant, List.of(), false));
+
+        jdbc.queryForObject("SELECT erase_clients(ARRAY[CAST(:c AS uuid)], 'trainer')::text", Map.of("c", client.toString()), String.class);
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM session_checklist_item WHERE client_id = :c::uuid",
+                Map.of("c", client.toString()), Integer.class));
+    }
+
     /* ----------------------------------------------------------------- start: the plan is laid down once */
 
     @Test
@@ -834,6 +918,17 @@ class SessionLogTest {
 
     private ResultActions doPatch(String url, String body) throws Exception {
         return mvc.perform(patch(url).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    /** ScheduledSessionController reads an {@code Authentication} argument, which MockMvc fills only from a principal. */
+    private ResultActions doPatchAs(String url, String body) throws Exception {
+        return mvc.perform(patch(url).principal(SecurityContextHolder.getContext().getAuthentication())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions doPostAs(String url, String body) throws Exception {
+        return mvc.perform(post(url).principal(SecurityContextHolder.getContext().getAuthentication())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private ResultActions doDelete(String url) throws Exception {

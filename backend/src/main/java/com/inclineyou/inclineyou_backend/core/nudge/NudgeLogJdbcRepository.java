@@ -54,7 +54,7 @@ public class NudgeLogJdbcRepository {
             where.append(" AND (sent_at, id) < (:afterAt, :afterId::uuid)");
         }
         return jdbc.query("""
-                SELECT id::text AS id, client_id::text AS client_id, template, reason, sent_at, message
+                SELECT id::text AS id, client_id::text AS client_id, template, reason, sent_at, message, session_id::text AS session_id
                 FROM nudge_log
                 WHERE trainer_id = :tid::uuid AND sent_at >= :from""" + where + """
 
@@ -68,6 +68,7 @@ public class NudgeLogJdbcRepository {
                         rs.getString("reason"),
                         rs.getTimestamp("sent_at").getTime(),
                         withMessage ? rs.getString("message") : null,
+                        rs.getString("session_id"),
                         Cursor.key(rs.getTimestamp("sent_at"))));
     }
 
@@ -156,6 +157,41 @@ public class NudgeLogJdbcRepository {
                   AND scheduled_at >= now() - interval '30 days'
                 """, Map.of("cid", clientId.toString()), Integer.class);
         return n == null ? 0 : n;
+    }
+
+    private static final String E1 = "(sl.load_value * (1 + sl.effort_value / 30.0))";
+
+    /**
+     * The bests one session set, for {@code {wins}}: a movement whose top set by estimated one-rep max (Epley, the
+     * portal's ranking in {@code PortalWorkoutJdbcRepository.newBests}) beats every EARLIER done session's. A first
+     * time has nothing to beat, so it is not a best. At most three, the biggest jump first.
+     */
+    public List<NudgeText.Best> sessionBests(UUID clientId, UUID sessionId) {
+        return jdbc.query("""
+                WITH me AS (
+                    SELECT scheduled_at FROM scheduled_session
+                     WHERE id = :s::uuid AND client_id = :c::uuid AND deleted_at IS NULL),
+                cur AS (
+                    SELECT DISTINCT ON (se.exercise_id) se.exercise_id, sl.load_value, sl.effort_value, %1$s AS e1
+                      FROM session_exercise se JOIN set_log sl ON sl.session_exercise_id = se.id
+                     WHERE se.session_id = :s::uuid AND se.client_id = :c::uuid AND se.removed_at IS NULL AND sl.done_at IS NOT NULL
+                       AND sl.load_kind = 'weight' AND sl.effort_kind = 'reps' AND sl.load_value IS NOT NULL AND sl.effort_value IS NOT NULL
+                     ORDER BY se.exercise_id, %1$s DESC),
+                prior AS (
+                    SELECT se.exercise_id, max(%1$s) AS p1
+                      FROM session_exercise se JOIN set_log sl ON sl.session_exercise_id = se.id
+                      JOIN scheduled_session s ON s.id = se.session_id, me
+                     WHERE se.client_id = :c::uuid AND se.session_id <> :s::uuid AND se.removed_at IS NULL AND s.status = 'done'
+                       AND s.deleted_at IS NULL AND s.scheduled_at < me.scheduled_at AND sl.done_at IS NOT NULL
+                       AND sl.load_kind = 'weight' AND sl.effort_kind = 'reps' AND sl.load_value IS NOT NULL AND sl.effort_value IS NOT NULL
+                       AND se.exercise_id IN (SELECT exercise_id FROM cur)
+                     GROUP BY se.exercise_id)
+                SELECT e.name, cur.load_value, cur.effort_value
+                  FROM cur JOIN prior ON prior.exercise_id = cur.exercise_id JOIN exercise e ON e.id = cur.exercise_id
+                 WHERE cur.e1 > prior.p1
+                 ORDER BY (cur.e1 - prior.p1) DESC, e.name LIMIT 3""".formatted(E1),
+                Map.of("c", clientId.toString(), "s", sessionId.toString()),
+                (rs, i) -> new NudgeText.Best(rs.getString("name"), rs.getBigDecimal("load_value"), rs.getBigDecimal("effort_value")));
     }
 
     /** Sessions delivered, all time — the count the client file's {@code stats.sessionsDone} reports. */

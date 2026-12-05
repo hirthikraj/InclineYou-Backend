@@ -35,6 +35,8 @@ export const SAMPLE: Record<string, string> = {
      (NudgeDraftService, NudgeText.tidy). The sample shows the sentence. */
   '{pay_by_upi}': 'Pay by UPI to anbu@okaxis.',
   '{upi}': 'anbu@okaxis',
+  /* A whole sentence, or nothing when the session set no best (NudgeText.wins). */
+  '{wins}': 'New best today: Goblet squat 20 kg × 10.',
 };
 
 export function previewOf(body: string): string {

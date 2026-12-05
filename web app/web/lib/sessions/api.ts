@@ -110,6 +110,8 @@ export interface LastTime {
   /** How many sets landed on it that day, for "· 4 sets". */
   setCount: number;
   at: number;
+  /** The session it was, for a link to it. Absent from a reader that has none. */
+  sessionId?: string;
 }
 
 /** One row of the prescription — what the program said to do. */
@@ -126,6 +128,12 @@ export interface PlannedRow {
   targetEffortSaid?: string | null;
   targetLoadSaid?: string | null;
   orderIndex: number;
+  /** The plan row (`workout_exercise.id`) — what a session-only target keys on (V64). */
+  plannedFrom?: string | null;
+  /** The plan's own section — *Warm-up*, *Main lifts*. */
+  section?: string | null;
+  /** Every planned set is kilograms, so the load is this session's to change (V64). */
+  kgLoad?: boolean;
   /** Only meaningful once a log exists: did any set land against it? */
   loggedSets: number;
   /**
@@ -184,6 +192,21 @@ export interface LoggedSet {
    * bulk read is the way out if it ever matters.
    */
   bestEver: boolean;
+  /**
+   * WHAT THIS SET DID AGAINST EVERY EARLIER SESSION (5 Dec 2026) — at most one per movement, on the set it is about.
+   * `heaviest`: more weight than ever before. `reps`: more reps than ever at this weight or more. `matched`: the top
+   * set equals the best and does not beat it — which `bestEver` called "Best ever". Absent on a first time.
+   */
+  best?: SetBest | null;
+}
+
+export type SetBest = 'heaviest' | 'reps' | 'matched';
+
+/** What the plan asks of this movement on the same day of the NEXT week — its own week or the one it repeats. */
+export interface NextPlan {
+  sets: number | null;
+  reps: number | null;
+  load: number | null;
 }
 
 export interface ExerciseGroup {
@@ -225,6 +248,23 @@ export interface ExerciseGroup {
    * deciding what to load.
    */
   lastTime: LastTime | null;
+  /** Next week's prescription for this movement, on the same day; null when there is no next week or it is not in it. */
+  next?: NextPlan | null;
+}
+
+/** The session page's right column, read beside the log (5 Dec 2026). Every part is lenient. */
+export interface SessionExtras {
+  /** On the portal (accepted or paused): a recap can reach them. */
+  portalOn: boolean;
+  goal: { text: string; measures: import('@/lib/clients/client-api').GoalMeasureWire[] } | null;
+  /** The session's recap in the client's portal, when one was written. */
+  recap: { id: string; body: string; readAt: number | null; version: string | null } | null;
+  /** The week after this session's, when the plan has one, and the day it lands on. */
+  nextWeek: { week: number; day: number; programId: string } | null;
+  /** The one note on the session, as the console wrote it. */
+  sessionNotes: string;
+  /** In-person sessions: the gym the trainer coaches at, when their profile names one. */
+  place: string | null;
 }
 
 export interface SessionDetailData {
@@ -249,6 +289,33 @@ export interface SessionDetailData {
    */
   notes: ClientNoteWire[];
   now: number;
+  extras?: SessionExtras;
+  /** Only on a session that has not started (V64). */
+  upcoming?: UpcomingExtras;
+}
+
+/**
+ * GETTING READY FOR ONE SESSION (V64, 5 Dec 2026, from the reference) — what the upcoming page reads beyond the plan.
+ * `prepAvailable` is false against a backend before V64: the page then draws the plan without its steppers, the
+ * confirmation and the checklist rather than offering writes that would 404.
+ */
+export interface UpcomingExtras {
+  prepAvailable: boolean;
+  bookedAt: number | null;
+  confirmedAt: number | null;
+  /** plannedFrom → kilograms, for this session only. */
+  targets: Record<string, number>;
+  checklist: { id: string; body: string; doneAt: number | null }[];
+  /** The last session reminder drafted for THIS session (GET /v1/nudges sessionId). */
+  remindedAt: number | null;
+  pack: { name: string; left: number | null; total: number | null } | null;
+  /** The client's last session of any kind, and the last time this day's movements came up. */
+  lastSession: { at: number; sessionId: string } | null;
+  place: string | null;
+  goal: string | null;
+  /** The pack this session was charged to, once it is done (L4 `charge`). */
+  chargedTo: string | null;
+  billing: string | null;
 }
 
 /**

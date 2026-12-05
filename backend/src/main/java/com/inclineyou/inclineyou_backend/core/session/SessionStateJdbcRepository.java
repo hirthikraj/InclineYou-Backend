@@ -84,7 +84,8 @@ public class SessionStateJdbcRepository {
         var sets = new StringBuilder();
         if (e.scheduledAt() != null) {
             p.addValue("at", Timestamp.from(e.scheduledAt().value()));
-            sets.append(", scheduled_at = :at, slot_id = NULL");
+            // A yes to Monday 5 pm is not a yes to Tuesday (V64): a move to another time clears the client's confirmation.
+            sets.append(", confirmed_at = CASE WHEN scheduled_at = :at THEN confirmed_at END, scheduled_at = :at, slot_id = NULL");
         }
         if (e.durationMinutes() != null) {
             p.addValue("minutes", e.durationMinutes().value());

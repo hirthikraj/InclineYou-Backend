@@ -571,7 +571,7 @@ export interface LedgeredWire {
 
 /* messages to the client (tr-a7) */
 
-export const postMessage = (clientId: string, input: { id: string; body: string; kind?: 'note' | 'weekly' }) =>
+export const postMessage = (clientId: string, input: { id: string; body: string; kind?: 'note' | 'weekly'; sessionId?: string }) =>
   call<ClientMessageWire>(`/v1/clients/${cid(clientId)}/messages`, { method: 'POST', body: input });
 
 export const patchMessage = (clientId: string, messageId: string, body: string, version?: string) =>
