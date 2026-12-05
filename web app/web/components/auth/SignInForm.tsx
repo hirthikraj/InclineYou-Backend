@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { sendCode } from '@/lib/auth/actions';
 import { type Message, sendMessage } from '@/lib/auth/copy';
 import { GOOGLE_SIGN_IN_ENABLED, PHONE_PATTERN } from '@/lib/auth/policy';
-import { IconGoogle } from './Icons';
+import { IconGoogle, IconWhatsApp } from './Icons';
 import { MessageSlot } from './MessageSlot';
 import { TrustLine } from './TrustLine';
 import { Button } from '@/web-components/ui/Button';
@@ -108,7 +108,7 @@ export function SignInForm({ notice = null }: { notice?: Message | null }) {
         <p className="stp__sub" style={{ marginTop: 8 }}>
           {/* ONE PAGE FOR EVERYONE (10 Oct 2026 entry rule), and it said only *Sign in* — a trainer here for the first
               time had no sign this was also where their account starts (25 Nov 2026). */}
-          Your mobile number is your account, new or returning. There is no password to forget.
+          Your mobile number is your account, new or returning. No password to remember.
         </p>
       </header>
 
@@ -138,7 +138,7 @@ export function SignInForm({ notice = null }: { notice?: Message | null }) {
               {/* One child so the design's grid affix still centers as a unit;
                   the inner flex keeps the chevron and +91 on a single line. */}
               {/* No chevron (25 Nov 2026): +91 is fixed, and a chevron promised a menu that does not exist. */}
-              <span className="affix__in">+91</span>
+              <span className="affix__in"><IndiaFlag />+91</span>
             </span>
             <input
               className="ctl"
@@ -153,7 +153,9 @@ export function SignInForm({ notice = null }: { notice?: Message | null }) {
               ref={field}
               inputMode="numeric"
               autoComplete="tel-national"
-              value={phone}
+              placeholder="98765 43210"
+              // Shown in the 5 + 5 grouping an Indian number is read in; held as ten bare digits.
+              value={phone.length > 5 ? `${phone.slice(0, 5)} ${phone.slice(5)}` : phone}
               disabled={pending}
               onChange={(e) => {
                 setPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
@@ -165,6 +167,7 @@ export function SignInForm({ notice = null }: { notice?: Message | null }) {
               aria-describedby="ph-msg"
             />
           </div>
+          <p className="fld__h asx__hint">The number you use for WhatsApp.</p>
         </div>
 
         <div id="ph-msg">
@@ -172,7 +175,7 @@ export function SignInForm({ notice = null }: { notice?: Message | null }) {
         </div>
 
         <Button variant="primary" size="lg" type="submit" wide disabled={!ready || pending}>
-          {pending ? 'Sending…' : 'Send me a code'}
+          {pending ? 'Sending…' : <><IconWhatsApp size={16} />Send code on WhatsApp</>}
         </Button>
       </form>
 
@@ -209,11 +212,23 @@ export function SignInForm({ notice = null }: { notice?: Message | null }) {
       )}
 
       <TrustLine>
-        We send a 6-digit code on <b>WhatsApp</b>. It is the only thing we will ever send this number
-        without being asked, and <b>we will never ring you and ask you to read it back</b>.
+        We send a 6-digit code. It&rsquo;s the only message this number gets without asking.{' '}
+        <b>We will never call and ask you to read it out.</b>
       </TrustLine>
 
     </>
+  );
+}
+
+/** The tricolour, drawn: a flag emoji renders as the letters *IN* on Windows and most Linux desktops. */
+function IndiaFlag() {
+  return (
+    <svg className="asx__flag" width="18" height="12" viewBox="0 0 18 12" aria-hidden="true">
+      <rect width="18" height="4" fill="#FF9933" />
+      <rect y="4" width="18" height="4" fill="#FFFFFF" />
+      <rect y="8" width="18" height="4" fill="#138808" />
+      <circle cx="9" cy="6" r="1.5" fill="none" stroke="#000080" strokeWidth=".6" />
+    </svg>
   );
 }
 

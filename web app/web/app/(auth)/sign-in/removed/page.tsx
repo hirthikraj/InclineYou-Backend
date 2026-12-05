@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function Page() {
   const me = await readWall('removed');
   return (
-    <AuthShell eyebrow="Arrangement ended" lead="This one has ended." quote="Nothing went wrong with your number. It simply isn’t attached to a trainer right now.">
+    <AuthShell split eyebrow="Arrangement ended" lead="This one has ended." quote="Nothing went wrong with your number. It simply isn’t attached to a trainer right now.">
       <RemovedWall
         trainerName={me.trainer?.name ?? 'your trainer'}
         by={me.removedBy ?? 'trainer'}

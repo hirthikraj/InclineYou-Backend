@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function Page() {
   const me = await readWall('paused');
   return (
-    <AuthShell eyebrow="On hold" lead="Your training is paused." quote="Your history is safe. It all comes back the day your trainer picks things up again.">
+    <AuthShell split eyebrow="On hold" lead="Your training is paused." quote="Your history is safe. It all comes back the day your trainer picks things up again.">
       <PausedWall
         trainerName={me.trainer?.name ?? 'your trainer'}
         until={me.pausedUntil ? wallDate(me.pausedUntil) : null}

@@ -7,6 +7,7 @@ import { checkDelivery, forgetPendingPhone, resendCode, verifyCode } from '@/lib
 import { CODE_SENT, type Message, sendMessage, verifyMessage } from '@/lib/auth/copy';
 import {
   CODE_LENGTH,
+  CODE_TTL_MINUTES,
   SECOND_PATH_AFTER_RESENDS,
   SUPPORT_WHATSAPP_NUMBER,
   formatPhone,
@@ -14,10 +15,9 @@ import {
   resendDelay,
 } from '@/lib/auth/policy';
 import type { DeliveryStatus, OtpFailure, SendFailure } from '@/lib/auth/types';
-import { IconWhatsApp } from './Icons';
+import { IconChevronLeft, IconWhatsApp } from './Icons';
 import { MessageSlot } from './MessageSlot';
 import { OtpInput } from './OtpInput';
-import { TrustLine } from './TrustLine';
 import { Button } from '@/web-components/ui/Button';
 import { Tag } from '@/web-components/ui/Tag';
 
@@ -203,22 +203,26 @@ export function VerifyForm({
 
   return (
     <>
-      <h2 className="stp__hd" style={{ fontSize: 26 }} id="otp-h">
-        Enter the code
-      </h2>
-      <p className="stp__sub" style={{ marginTop: 8 }}>
-        Sent on WhatsApp to {formatPhone(phone)} ·{' '}
+      <header>
+        {/* The way back for the commonest slip on these two screens, a typo in ten digits: first on the card. */}
         <a
-          className="authwrap__lnk"
+          className="asx__back"
           href="/sign-in"
           onClick={(e) => {
             e.preventDefault();
             void changeNumber();
           }}
         >
-          change number
+          <IconChevronLeft size={14} />
+          Change number
         </a>
-      </p>
+        <h2 className="stp__hd" id="otp-h">
+          Enter the code
+        </h2>
+        <p className="stp__sub" style={{ marginTop: 8 }}>
+          Sent on WhatsApp to <b className="asx__num">{formatPhone(phone)}</b>
+        </p>
+      </header>
       {signupsPaused ? (
         // Said to everybody on a paused day, account or not — the server answers both alike so that this
         // screen cannot be used to learn whether a number is on InclineYou. Worded for both readers.
@@ -244,28 +248,10 @@ export function VerifyForm({
           disabled={locked || pending}
           autoFocus
         />
+        <p className="fld__h asx__hint">Paste it from WhatsApp, or type the six digits.</p>
       </div>
 
       <MessageSlot message={message} />
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 2 }}>
-        <span className="small" style={{ color: 'var(--tx-ink-3)' }}>
-          Didn&rsquo;t get it?
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={resend}
-          disabled={cooldown > 0 || pending}
-        >
-          {cooldown > 0 ? `Resend in ${mmss(cooldown)}` : 'Resend the code'}
-        </Button>
-      </div>
-      {delivery ? (
-        <p className="small" role="status" style={{ marginTop: 6, color: 'var(--tx-ink-3)' }}>
-          {deliveryLine(delivery)}
-        </p>
-      ) : null}
 
       <div style={{ marginTop: 16 }}>
         <Button
@@ -282,12 +268,23 @@ export function VerifyForm({
         </Button>
       </div>
 
+      <div className="asx__resend">
+        <Button variant="secondary" size="sm" onClick={resend} disabled={cooldown > 0 || pending}>
+          {cooldown > 0 ? `Send a new code (${mmss(cooldown)})` : 'Send a new code'}
+        </Button>
+        {delivery ? (
+          <span className="small" role="status">
+            {deliveryLine(delivery)}
+          </span>
+        ) : null}
+      </div>
+
       {secondPathOpen ? <SecondPaths /> : null}
 
-      <TrustLine>
-        Nobody from InclineYou will ever ring you and ask for this code. If somebody does, it is
-        not us.
-      </TrustLine>
+      <p className="asx__fine">
+        The code works for {CODE_TTL_MINUTES} minutes. Nobody from InclineYou will ever call and ask for it &mdash; if
+        somebody does, it is not us.
+      </p>
     </>
   );
 }

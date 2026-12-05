@@ -1,17 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 
 import { abandonPending, claimTrainer, signOut } from '@/lib/auth/actions';
 import { SETUP_STEPS } from '@/lib/setup/steps';
-import {
-  IconChevronRight,
-  IconDumbbell,
-  IconUsers,
-  IconWarn,
-} from './Icons';
-import { TrustLine } from './TrustLine';
+import { IconCheck, IconDumbbell, IconLock, IconUser, IconWarn, IconWhatsApp } from './Icons';
 import { Button } from '@/web-components/ui/Button';
 
 /**
@@ -52,11 +46,14 @@ export function UnknownNumber({
   policyVersion,
 }: {
   phone: string | null;
-  /** The privacy notice in force, which pressing "I’m a trainer" accepts. */
+  /** The privacy notice in force, which pressing "Open my trainer account" accepts. */
   policyVersion: string;
 }) {
   const router = useRouter();
-  const [howOpen, setHowOpen] = useState(false);
+  /* A CHOICE, THEN AN ACT (5 Dec 2026, from the reference). The two exits were buttons and the first one created an
+     account on a single press — on the screen a typo lands people on. Now they are two radios: picking one says what
+     happens next, and only the trainer's own button below creates anything. */
+  const [who, setWho] = useState<'trainer' | 'client' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -83,235 +80,176 @@ export function UnknownNumber({
 
   return (
     <>
-      {/*
-        No inline `fontSize: 26`. The design file sets one on every `.stp__hd`
-        and app.css replaced the base with `clamp(21px,5vw,26px)` for exactly
-        that reason — an inline value outranks the clamp, so the headline stayed
-        26px at 320px, where this one is the longest of the auth set. The clamp
-        is 26px at any width the desk ever sees, so nothing moves above 520px.
-      */}
-      <h2 className="stp__hd">We don’t know this number yet</h2>
-      <p className="stp__sub" style={{ marginTop: 8 }}>
-        {phone ? <>{phone} isn’t on InclineYou.</> : <>That number isn’t on InclineYou.</>} Which
-        are you?
-      </p>
+      <div className="unk__who">
+        <span className="tag tag--ok unk__ok"><IconCheck size={12} />Code confirmed</span>
+        {phone ? <b className="asx__num">{phone}</b> : null}
+        <button type="button" className="unk__lnk" onClick={differentNumber} disabled={pending}>
+          Not my number
+        </button>
+      </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 11, marginTop: 24 }}>
-        {/*
-          The trainer option carries the accent border and wash. Not because it is
-          recommended — the product has no opinion about which of the two anybody
-          is — but because it is the one that DOES something here, and the other
-          only explains. One of two identical cards being the irreversible one is
-          the arrangement to avoid.
-        */}
-        <Exit
-          icon={<IconDumbbell size={20} />}
+      <header>
+        <h2 className="stp__hd" id="unk-h">This number is new to InclineYou</h2>
+        <p className="stp__sub" style={{ marginTop: 8 }}>Which one are you?</p>
+      </header>
+
+      <div className="unk__opts" role="radiogroup" aria-labelledby="unk-h">
+        <Option
+          on={who === 'trainer'}
+          icon={<IconDumbbell size={18} />}
           title="I’m a trainer"
-          /* Derived from SETUP_STEPS rather than typed, so the promise cannot
-             drift from the flow. The design says "8 questions" and the array is
-             the reason it is eight. */
-          body={`Set up your roster — about a minute, ${SETUP_STEPS.length} questions`}
-          accent
-          onClick={beTrainer}
+          body="I coach clients and want my own account"
+          onPick={() => setWho('trainer')}
           disabled={pending}
-          busy={pending}
         />
-        <Exit
-          icon={<IconUsers size={20} />}
-          title="I train with somebody"
-          body="Your trainer adds you — we’ll show you how"
-          onClick={() => setHowOpen(true)}
+        <Option
+          on={who === 'client'}
+          icon={<IconUser size={18} />}
+          title="I train with a trainer"
+          body="My trainer uses InclineYou, or will"
+          onPick={() => setWho('client')}
           disabled={pending}
         />
       </div>
 
-      {/* Pressing the first button IS the acceptance (`POST /v1/trainers` carries the
-          version), so the screen says so where it can be read before it is pressed. */}
-      <p className="small" style={{ marginTop: 12, color: 'var(--tx-ink-3)' }}>
-        Opening an account means you accept our privacy notice (version {policyVersion}).
+      {who === 'trainer' ? (
+        <div className="unk__next">
+          {/* Pressing it IS the acceptance (`POST /v1/trainers` carries the version), so it says so above the button. */}
+          <p className="small">
+            {/* Derived from SETUP_STEPS, so the promise cannot drift from the flow. */}
+            Setup takes about a minute, {SETUP_STEPS.length} questions. Opening an account means you accept our privacy
+            notice (version {policyVersion}).
+          </p>
+          <Button variant="primary" size="lg" wide onClick={beTrainer} disabled={pending}>
+            {pending ? 'Setting that up…' : 'Open my trainer account'}
+          </Button>
+          <div aria-live="polite">
+            {error ? (
+              <div className="msg msg--err" style={{ marginTop: 10 }}>
+                <IconWarn size={15} />
+                <span>{error}</span>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : who === 'client' ? (
+        <ClientHow phone={phone} />
+      ) : null}
+
+      {/* One wrong digit lands somebody here and looks exactly like being new, so the cause is named before either
+          choice is made: a client who picks "trainer" to get past a typo has made an account they did not want. */}
+      <div className="unk__warn">
+        <span aria-hidden="true">!</span>
+        <p>
+          Have an account already? You may have signed up with another number. One wrong digit is the usual cause.{' '}
+          <button type="button" className="unk__lnk" onClick={differentNumber} disabled={pending}>
+            Try a different number
+          </button>
+        </p>
+      </div>
+
+      <p className="unk__trust">
+        <IconLock size={14} />
+        <span>We only ask this after the code, so nobody can check which numbers use InclineYou.</span>
       </p>
 
-      {/*
-        `aria-live` on the container rather than on a conditional element, for the
-        same reason `MessageSlot` is always present: a region that appears with
-        its message is announced as an insertion, and a screen reader may miss it.
-        Unlike that slot this one does NOT hold its height — there is nothing
-        below it whose position matters, and 44px of permanent blank above the
-        "typed it wrong?" note would read as a rendering fault.
-      */}
-      <div aria-live="polite">
-        {error ? (
-          <div className="msg msg--err" style={{ marginTop: 16 }}>
-            <IconWarn size={15} />
-            <span>{error}</span>
-          </div>
-        ) : null}
-      </div>
-
-      {/*
-        THE THIRD THING ON THE SCREEN, and it is not an afterthought. One wrong
-        digit lands somebody here and it is indistinguishable from being new — so
-        the likeliest cause is named before either exit is taken, because a client
-        who picks "I'm a trainer" to get past a typo has created an account they
-        cannot undo.
-      */}
-      <div className="msg msg--warn" style={{ marginTop: 16 }}>
-        <IconWarn size={15} />
-        <span>
-          <b>Typed it wrong?</b> One wrong digit is the usual cause, and it looks exactly like
-          this.
-        </span>
-      </div>
-
-      <Button
-        variant="secondary"
-        /* The design's 4px reads as 22px in the frame because `.msg`'s 38px
-           min-height is mostly empty under one line of text. This message is two
-           lines at every width the screen is used at, so the slack is gone and
-           4px puts "like this." on top of the button. 12px is the gap the frame
-           actually shows. */
-        style={{ marginTop: 12 }}
-        onClick={differentNumber}
-        disabled={pending}
-      >
-        Use a different number
-      </Button>
-
-      <TrustLine>
-        This question comes <b>after</b> the code, never before. Telling you which numbers exist
-        before you have proved you own one would hand anybody the customer list.
-      </TrustLine>
-
-      {/* A way out that is not a choice between the two exits: the token here is a
-          15-minute pending one, so signing out only clears the sitting. A form
-          posting the server action, so it works before hydration too. */}
-      <form action={signOut} style={{ marginTop: 8, textAlign: 'center' }}>
-        <Button type="submit" variant="ghost" size="sm" disabled={pending}>
-          Sign out
-        </Button>
+      {/* The token here is a 15-minute pending one, so signing out only clears the sitting. A form posting the server
+          action, so it works before hydration too. */}
+      <form action={signOut} className="unk__out">
+        <button type="submit" className="unk__lnk" disabled={pending}>Sign out</button>
       </form>
-
-      {howOpen && <HowSheet phone={phone} onClose={() => setHowOpen(false)} />}
     </>
   );
 }
 
-/** One exit. A real `<button>`, because both of them do something. */
-function Exit({
+/** One of the two answers: a radio drawn as a card. */
+function Option({
+  on,
   icon,
   title,
   body,
-  accent,
-  onClick,
+  onPick,
   disabled,
-  busy,
 }: {
+  on: boolean;
   icon: React.ReactNode;
   title: string;
   body: string;
-  accent?: boolean;
-  onClick: () => void;
+  onPick: () => void;
   disabled?: boolean;
-  busy?: boolean;
 }) {
   return (
     <button
-      /* `card--pick` / `card--pick-accent` rather than the design's inline
-         border and background — an inline `border` outranks `button.card:hover`
-         and would leave both of these hover-dead. See the note in app.css. */
-      className={`card ${accent ? 'card--pick-accent' : 'card--pick'}`}
       type="button"
-      onClick={onClick}
+      role="radio"
+      aria-checked={on}
+      className="unk__opt"
+      data-on={on || undefined}
+      onClick={onPick}
       disabled={disabled}
-      /* The whole card is the label, so the accessible name is both lines — a
-         button announced as "I'm a trainer" alone loses the minute and the eight
-         questions, which is the part somebody decides on. */
-      aria-label={`${title}. ${body}`}
     >
-      <div className="card__b" style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
-        {icon}
-        <span style={{ flex: 1 }}>
-          <b style={{ display: 'block', fontSize: 14.5, color: 'var(--tx-ink)' }}>{title}</b>
-          <span
-            style={{
-              display: 'block',
-              fontSize: 12.5,
-              color: 'var(--tx-ink-3)',
-              marginTop: 3,
-            }}
-          >
-            {busy ? 'Setting that up…' : body}
-          </span>
-        </span>
-        <IconChevronRight size={16} />
-      </div>
+      <span className="unk__ic">{icon}</span>
+      <span className="unk__tx">
+        <b>{title}</b>
+        <span>{body}</span>
+      </span>
+      <span className="unk__radio" aria-hidden="true" />
     </button>
   );
 }
 
 /**
- * The second exit's answer.
+ * "I train with a trainer" — the fix is not on this screen, so the screen says how it happens and hands over the one
+ * message that starts it (5 Dec 2026, from the reference).
  *
- * The phone opens a bottom sheet; the web's equivalent of a sheet is not a sheet.
- * §24: a modal is the one overlay that "must be read and answered, not looked
- * past", which is exactly this — it is a short instruction with one thing to do,
- * and the screen behind it is not what the reader needs.
+ * The steps are the invite as built: the trainer adds the number, sends the personal link from their own WhatsApp,
+ * and the link's page asks for a date of birth and one code to that number. The reference's "no new code needed" is
+ * not true of it, so it is not said.
  *
- * **The true thing to say is that the fix is not here.** Their trainer adds them;
- * nothing on this screen can. So it says that, gives them the number to send, and
- * — the line that stops a second visit being a surprise — says that nothing was
- * created just now and signing in again costs one more code.
+ * The button is a `wa.me` link with the text and no number — we do not know the trainer's — so WhatsApp opens on its
+ * contact picker with the message filled in. Nothing is sent until the person sends it.
  */
-function HowSheet({ phone, onClose }: { phone: string | null; onClose: () => void }) {
-  const close = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    // Focus the one action, so a keyboard reader lands inside the dialog rather
-    // than behind it — and so Escape and Enter both do something obvious.
-    close.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
+function ClientHow({ phone }: { phone: string | null }) {
+  const text = `Hi! I’d like to track my training with you on InclineYou.${phone ? ` My number is ${phone}.` : ''} Could you add me?`;
+  /* The number never breaks across lines on screen; the message sent keeps ordinary spaces. */
+  const shown = phone ? text.replace(phone, phone.replace(/ /g, '\u00a0')) : text;
   return (
-    <>
-      {/* A button, not a div with an onClick: clicking away is a real way out and
-          has to be one for a keyboard too. */}
-      <button className="scrim" type="button" aria-label="Close" onClick={onClose} />
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="how-t">
-        <div className="modal__hd">
-          <h3 className="modal__t" id="how-t">
-            Your trainer adds you
-          </h3>
-        </div>
-        <div className="modal__body">
-          <p>
-            InclineYou works from your trainer’s roster, so they add you with the number you just
-            typed — there is nothing for you to set up.
-          </p>
-          <p style={{ marginTop: 12 }}>
-            Send them this number
-            {phone ? (
-              <>
-                , <b style={{ color: 'var(--tx-ink)' }}>{phone}</b>,
-              </>
-            ) : null}{' '}
-            and sign in again once they say they’ve added you. Your plan, your sessions and
-            anything you owe will be here.
-          </p>
-          <p className="small" style={{ marginTop: 12 }}>
-            Nothing was created just now. Signing in again costs one more code.
-          </p>
-        </div>
-        <div className="modal__foot">
-          <Button variant="primary" ref={close} onClick={onClose}>
-            Got it
-          </Button>
-        </div>
+    <div className="unk__next unk__how" role="region" aria-label="How your trainer adds you">
+      <b>Your trainer adds you. Here&rsquo;s how it works:</b>
+      <ol className="unk__steps">
+        <li data-now>
+          <i>1</i>
+          <span>
+            <b>Ask your trainer to add you</b>
+            <span>They add you with this number{phone ? <>: <b className="unk__nb">{phone}</b></> : null}.</span>
+          </span>
+        </li>
+        <li>
+          <i>2</i>
+          <span>
+            <b>You get a WhatsApp invite</b>
+            <span>From your trainer, with a link to your portal.</span>
+          </span>
+        </li>
+        <li>
+          <i>3</i>
+          <span>
+            <b>Open the link and you&rsquo;re in</b>
+            <span>Your date of birth and one code, then your plan, sessions and progress are there.</span>
+          </span>
+        </li>
+      </ol>
+      <div className="unk__chat">
+        <p className="unk__bubble">{shown}</p>
+        <small>Ready to send to your trainer</small>
       </div>
-    </>
+      <a className="unk__wa" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+        <IconWhatsApp size={18} />
+        Message my trainer on WhatsApp
+      </a>
+      <p className="small unk__fine">
+        Already have an invite link? Open it from your trainer&rsquo;s WhatsApp message. Nothing was created just now.
+      </p>
+    </div>
   );
 }

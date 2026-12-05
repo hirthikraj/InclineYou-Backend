@@ -26,7 +26,7 @@ export default async function Page() {
   if (!version) redirect('/sign-in');
 
   return (
-    <AuthShell
+    <AuthShell split
       eyebrow="Before you continue"
       lead="One thing has changed."
       quote="We tell you when the notice changes and ask again — nothing else about your account does."

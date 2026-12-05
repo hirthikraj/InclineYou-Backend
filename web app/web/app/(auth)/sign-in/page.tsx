@@ -46,7 +46,7 @@ export default async function SignInPage({
   }
 
   return (
-    <AuthShell>
+    <AuthShell split step={0}>
       <SignInForm notice={sessionNotice(why)} />
     </AuthShell>
   );

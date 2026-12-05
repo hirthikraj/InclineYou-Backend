@@ -65,11 +65,18 @@ export default async function Page() {
 
   return (
     <AuthShell
+      split
+      step={2}
       eyebrow="New number"
       lead="Everyone starts here."
-      quote="Clients are added by their trainer; trainers open their own account. Either way it begins with this number."
-    >
-      <UnknownNumber phone={phone} policyVersion={policyVersion} />
+      accent="starts"
+      quote="Trainers set up their own account. Clients are added by their trainer, and get a link to sign in."
+      features={[
+        { icon: 'dumbbell', text: 'Trainers open their own account' },
+        { icon: 'user', text: 'Clients are added by their trainer' },
+        { icon: 'phone', text: 'Either way, it starts with this number' },
+      ]}
+    >      <UnknownNumber phone={phone} policyVersion={policyVersion} />
     </AuthShell>
   );
 }

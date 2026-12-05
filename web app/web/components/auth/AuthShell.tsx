@@ -1,4 +1,52 @@
+import { SUPPORT_WHATSAPP_NUMBER } from '@/lib/auth/policy';
 import { Logo } from '@/web-components/ui/Logo';
+import { IconDumbbell, IconUser, IconWallet } from './Icons';
+import { ThemeToggle } from './ThemeToggle';
+
+/** The three steps of the way in. `/sign-in` is 0, `/sign-in/verify` is 1; nobody stays on "You're in" to see it. */
+const STEPS = ['Number', 'Code', 'You\u2019re in'] as const;
+
+const FEATURES: { icon: 'dumbbell' | 'wallet' | 'user' | 'phone'; text: string }[] = [
+  { icon: 'dumbbell', text: 'Plans, sets and progress for every client' },
+  { icon: 'wallet', text: 'Packs, payments and who owes what' },
+  { icon: 'user', text: 'Clients see their own plan in a portal' },
+];
+
+const FEATURE_ICON = {
+  dumbbell: <IconDumbbell size={15} />,
+  wallet: <IconWallet size={15} />,
+  user: <IconUser size={15} />,
+  phone: (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <rect x="7" y="3" width="10" height="18" rx="2.2" />
+      <path d="M11 17.5h2" />
+    </svg>
+  ),
+};
+
+/** The lead with one word in the accent — the last by default (EVERY SESSION. EVERY **NUMBER.**), or the one named. */
+function accentLast(lead: string, word?: string) {
+  if (word) {
+    const at = lead.toLowerCase().indexOf(word.toLowerCase());
+    if (at >= 0) {
+      return (
+        <>
+          {lead.slice(0, at)}
+          <span className="asx__hi">{lead.slice(at, at + word.length)}</span>
+          {lead.slice(at + word.length)}
+        </>
+      );
+    }
+  }
+  const i = lead.trimEnd().lastIndexOf(' ');
+  if (i < 0) return <span className="asx__hi">{lead}</span>;
+  return (
+    <>
+      {lead.slice(0, i + 1)}
+      <span className="asx__hi">{lead.slice(i + 1)}</span>
+    </>
+  );
+}
 
 /**
  * The canvas every sign-in screen sits on — §04's `.authwrap`.
@@ -38,8 +86,21 @@ export function AuthShell({
   eyebrow = 'Coaching, written down',
   lead = 'Every session. Every number.',
   quote = 'The plan, the sets and the payments — in one place both of you can see.',
+  split = false,
+  step,
+  accent,
+  features,
   children,
 }: {
+  /** The sign-in family's plate (5 Dec 2026, from the reference): the brand on a dark half, the form on the other.
+      The invite, join and setup screens keep the single column. */
+  split?: boolean;
+  /** Which of Number · Code · You're in to light, on the split plate. Omitted draws no steps. */
+  step?: 0 | 1 | 2;
+  /** The word of `lead` to set in lime; the last one when omitted. */
+  accent?: string;
+  /** The three lines under the quote, on a screen with steps; the product's own three when omitted. */
+  features?: { icon: 'dumbbell' | 'wallet' | 'user' | 'phone'; text: string }[];
   /** The mono, tracked-out microlabel over the headline. Never names a role
       unless the screen knows which role is reading it. */
   eyebrow?: string;
@@ -49,6 +110,58 @@ export function AuthShell({
   quote?: string | null;
   children: React.ReactNode;
 }) {
+  if (split) {
+    const support = SUPPORT_WHATSAPP_NUMBER;
+    return (
+      <div className="app app--noshell">
+        <div className="asx">
+          <div className="asx__theme"><ThemeToggle /></div>
+          {/* Pinned dark like the old canvas; the form's half keeps the document's theme, which is the app's. */}
+          <aside className="asx__brand" data-theme="dark">
+            <Logo cap={19} />
+            <div className="asx__say">
+              <span className="asx__k">{eyebrow}</span>
+              <p className="asx__lead">{accentLast(lead, accent)}</p>
+              {quote ? <p className="asx__quote">{quote}</p> : null}
+              {/* The product in three lines, on the two screens everybody passes; a paused or removed client's own
+                  screen keeps to its own sentence. */}
+              {step != null ? (
+                <ul className="asx__feats">
+                  {(features ?? FEATURES).map((f) => (
+                    <li key={f.text}><span>{FEATURE_ICON[f.icon]}</span>{f.text}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+            <p className="asx__by">The app for personal trainers and the people they coach</p>
+          </aside>
+          <main className="asx__main">
+            <div className="asx__col">
+              <div className="asx__mlogo"><Logo cap={17} /></div>
+              {step != null ? (
+                <ol className="asx__steps" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+                  {STEPS.map((t, i) => (
+                    <li key={t} data-s={i < step ? 'done' : i === step ? 'now' : undefined} aria-current={i === step ? 'step' : undefined}>
+                      <i />
+                      {t}
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+              <div className="authwrap__card asx__card">{children}</div>
+              {support ? (
+                <p className="asx__help">
+                  Trouble signing in?{' '}
+                  <a href={`https://wa.me/${support}`} target="_blank" rel="noreferrer">Message us on WhatsApp</a>
+                </p>
+              ) : null}
+            </div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="app app--noshell">
       {/* `data-theme` is on the CANVAS and not on the card inside it: §01's

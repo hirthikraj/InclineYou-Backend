@@ -57,7 +57,7 @@ export default async function Page() {
        screen. Repeating the subtitle here — which the first version did — spends
        the one sentence the product gets read before anything is asked on
        something the reader is about to read anyway. */
-    <AuthShell
+    <AuthShell split
       eyebrow="Nothing live"
       lead="Your trainer opens the door."
       quote="InclineYou works from a trainer’s roster. The moment somebody adds this number, everything is here waiting."

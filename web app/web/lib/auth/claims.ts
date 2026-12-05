@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { Role } from './types';
+import { nationalDigits } from './policy';
 
 /**
  * What the session cookie says about itself.
@@ -125,7 +126,8 @@ export function readClaims(token: string | null, roleHint?: string | null): Sess
  */
 export function formatPhone(digits: string | null): string | null {
   if (!digits) return null;
-  const d = digits.replace(/\D/g, '');
+  // `919841657299` from the token's claim and `+919841657299` from the wire both carry the 91 (see `nationalDigits`).
+  const d = nationalDigits(digits);
   if (d.length !== 10) return d ? `+91 ${d}` : null;
   return `+91 ${d.slice(0, 5)} ${d.slice(5)}`;
 }

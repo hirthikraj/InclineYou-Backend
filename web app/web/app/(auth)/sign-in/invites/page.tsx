@@ -26,7 +26,7 @@ export default async function Page() {
   if (invites.length === 1) redirect(`/invite/${invites[0].inviteId}`);
 
   return (
-    <AuthShell eyebrow="You’ve been invited" lead="More than one invite." quote="Pick the trainer you’re joining. You can join one at a time.">
+    <AuthShell split eyebrow="You’ve been invited" lead="More than one invite." quote="Pick the trainer you’re joining. You can join one at a time.">
       {invites.length === 0 ? (
         <>
           <h2 className="stp__hd" style={{ fontSize: 26 }}>Nothing waiting</h2>

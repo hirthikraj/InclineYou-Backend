@@ -77,6 +77,21 @@ export function mmss(totalSeconds: number): string {
 
 /** `+91 98410 22119` — the grouping an Indian trainer reads their own number in. */
 export function formatPhone(digits: string): string {
-  const d = digits.replace(/\D/g, '').slice(-10);
+  const d = nationalDigits(digits);
   return d.length === 10 ? `+91 ${d.slice(0, 5)} ${d.slice(5)}` : `+91 ${d}`;
+}
+
+/**
+ * The ten digits a person reads, from any shape the number arrives in (5 Dec 2026).
+ *
+ * The backend holds a number with its country code — `+919841657299`, and in a token's `phone` claim as the bare
+ * `919841657299` — while the sign-in form holds the ten typed digits. Every formatter here took the ten-digit case
+ * only, so `/sign-in/new` printed "+91 919841657299". The 91 is dropped only when it is a prefix to ten more digits:
+ * a ten-digit number that itself starts 91 is a real mobile number and is left alone.
+ */
+export function nationalDigits(raw: string): string {
+  const d = raw.replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) return d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) return d.slice(1);
+  return d;
 }

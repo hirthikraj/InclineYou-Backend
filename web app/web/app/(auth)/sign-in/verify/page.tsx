@@ -31,10 +31,7 @@ export default async function VerifyPage() {
   const cooldown = (await getResendWait()) ?? resendDelay(0);
 
   return (
-    <AuthShell
-      lead="Six digits. That is it."
-      quote="No password to remember and nothing to reset — the code lands in about ten seconds."
-    >
+    <AuthShell split step={1}>
       <VerifyForm phone={phone} initialCooldown={cooldown} signupsPaused={await getSignupsPaused()} />
     </AuthShell>
   );

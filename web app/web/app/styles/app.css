@@ -37528,3 +37528,288 @@ button.gsh-chip svg{flex:none;color:var(--tx-ink-3)}
   .lgx-ex__t p{white-space:nowrap;font-size:13px}
   .lgx-ex__a{gap:2px}
 }
+
+/* ═══ SIGN-IN, SPLIT (5 Dec 2026, from the reference) ═══════════════════════════════════════════════════════════════
+   The sign-in family on two halves: the brand on a ruled dark plate, the form on the document's own ground with the
+   three steps over it. `AuthShell split`; the invite, join and setup screens keep `.authwrap`'s single column.
+   The card is still `.authwrap__card`, so §04's entrance ladder and the card's child rules carry over unchanged. */
+.asx{height:100%;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--tx-canvas)}
+.asx__brand{
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;flex-direction:column;padding:clamp(28px,5vh,52px) clamp(28px,4.2vw,56px);
+  background:var(--tx-canvas);color:var(--tx-ink);
+}
+.asx__brand::before{
+  content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;
+  background-image:linear-gradient(90deg,var(--tx-line) 0 1px,transparent 1px),linear-gradient(0deg,var(--tx-line) 0 1px,transparent 1px);
+  background-size:52px 52px;opacity:.7;
+}
+.asx__brand::after{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  right:-28%;bottom:-38%;width:110%;aspect-ratio:1;
+  background:radial-gradient(closest-side,var(--tx-accent-soft),transparent 72%);
+}
+@media (prefers-reduced-motion:no-preference){
+  .asx__brand::after{animation:auth-drift 26s ease-in-out infinite alternate}
+}
+.asx__say{margin-block:auto;padding-block:32px;max-width:520px}
+.asx__k{display:block;font-size:13px;font-weight:500;color:var(--tx-ink-2)}
+.asx__lead{
+  margin-top:16px;font-family:var(--tx-brand);font-weight:800;text-transform:uppercase;
+  font-size:clamp(34px,3.9vw,54px);line-height:.98;letter-spacing:-.035em;text-wrap:balance;
+}
+.asx__hi{color:var(--tx-accent)}
+.asx__quote{margin-top:20px;font-size:15.5px;line-height:1.55;color:var(--tx-ink-2);max-width:46ch;text-wrap:pretty}
+.asx__feats{margin-top:26px;display:flex;flex-direction:column;gap:12px;list-style:none;padding:0}
+.asx__feats li{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--tx-ink-2)}
+.asx__feats span{
+  flex:0 0 auto;width:28px;height:28px;border-radius:var(--tx-r2);display:grid;place-items:center;
+  background:var(--tx-surface-2,var(--tx-surface));border:1px solid var(--tx-line);color:var(--tx-accent);
+}
+.asx__by{font-size:12.5px;color:var(--tx-ink-3)}
+
+.asx__main{min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding:clamp(24px,5vh,56px) 24px}
+.asx__col{width:min(100%,384px);margin:auto;display:flex;flex-direction:column}
+.asx__mlogo{display:none}
+.asx__steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;list-style:none;padding:0;margin:0 0 18px}
+.asx__steps li{display:flex;flex-direction:column;gap:7px;font-size:11.5px;font-weight:500;color:var(--tx-ink-3)}
+.asx__steps i{display:block;height:3px;border-radius:2px;background:var(--tx-line-strong)}
+.asx__steps li[data-s="now"]{color:var(--tx-ink);font-weight:600}
+.asx__steps li[data-s="now"] i{background:var(--tx-accent)}
+.asx__steps li[data-s="done"]{color:var(--tx-ink-2)}
+.asx__steps li[data-s="done"] i{background:var(--tx-ink-2)}
+.asx .asx__card{
+  margin-top:0;padding:28px 26px;border-radius:18px;
+  box-shadow:0 1px 2px rgba(0,0,0,.04),0 18px 44px -26px rgba(0,0,0,.28);
+}
+.asx .stp__hd{font-size:26px}
+.asx__hint{margin-top:7px}
+.asx__flag{display:block;border-radius:2px;box-shadow:0 0 0 .5px rgba(0,0,0,.25)}
+.asx .affix__in{gap:7px}
+.asx__help{margin-top:18px;text-align:center;font-size:12.5px;color:var(--tx-ink-3)}
+.asx__help a{color:var(--tx-accent-text);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+
+/* the code screen */
+.asx__back{
+  position:relative;display:inline-flex;align-items:center;gap:6px;margin-bottom:16px;
+  font-size:13px;font-weight:500;color:var(--tx-ink-2);border-radius:var(--tx-r1);
+}
+.asx__back::before{content:"";position:absolute;inset:-8px -6px}
+.asx__back:hover{color:var(--tx-ink)}
+.asx__back:focus-visible{outline:2px solid var(--tx-focus);outline-offset:3px}
+.asx__num{font-family:var(--tx-mono);font-weight:700;color:var(--tx-ink);letter-spacing:.04em;white-space:nowrap}
+.asx .otp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.asx .otp__s{width:auto;height:54px}
+.asx__resend{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;
+  margin-top:18px;padding-top:16px;border-top:1px solid var(--tx-line);
+}
+.asx__resend .small{color:var(--tx-ink-3)}
+.asx__fine{margin-top:14px;font-size:12px;line-height:1.5;color:var(--tx-ink-3)}
+
+/* A phone, and a narrow window: one column. The dark half becomes a band with the lockup and the line; the form
+   comes straight under it, because on a phone the budget is the field. */
+@media (max-width:900px){
+  .asx{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);overflow-y:auto}
+  .asx__brand{padding:max(18px,env(safe-area-inset-top)) 20px 22px}
+  .asx__say{margin:0;padding:18px 0 0}
+  .asx__lead{margin-top:8px;font-size:clamp(26px,7.6vw,34px)}
+  .asx__quote,.asx__feats,.asx__by,.asx__k{display:none}
+  .asx__main{overflow:visible;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+  .asx__col{margin:0 auto}
+}
+@media (max-width:560px){
+  .asx .asx__card{padding:22px 18px;flex:0 0 auto;border:1px solid var(--tx-line-strong)}
+}
+/* the reference's charcoal and its lit corner; a hairline between the halves for the dark theme, where both are dark */
+.asx__brand{background:var(--tx-surface);border-right:1px solid var(--tx-line)}
+.asx__brand::after{
+  right:-34%;bottom:-46%;
+  background:radial-gradient(closest-side,color-mix(in oklab,var(--tx-accent) 30%,transparent),transparent 74%);
+}
+/* An empty message slot keeps a sliver, not a 38px band: on this card it read as a hole between the field and its
+   button. A refusal pushes the button down once, under the field it is about. */
+.asx .msg:empty{min-height:12px}
+@media (max-width:900px){.asx__brand{border-right:0;border-bottom:1px solid var(--tx-line)}}
+/* THE LIGHT, REWORKED (5 Dec 2026, owner's note). A 30% lime mixed into charcoal painted a wide olive stain over half
+   the plate — muddy, not lit. Now a light source sits in the corner: a small, bright core and a faint halo, added
+   with `screen` so it brightens the ground instead of tinting it, and blurred so no ring of the gradient shows. It
+   no longer drifts: a moving stain this size behind a form someone is typing into was a distraction. */
+.asx__brand::after{
+  right:auto;bottom:auto;left:100%;top:100%;width:min(78%,560px);aspect-ratio:1;
+  translate:-62% -62%;
+  background:
+    radial-gradient(closest-side,color-mix(in oklab,var(--tx-accent) 34%,transparent),transparent 62%),
+    radial-gradient(closest-side,color-mix(in oklab,var(--tx-accent) 10%,transparent),transparent 100%);
+  mix-blend-mode:screen;filter:blur(18px);
+  animation:none;
+}
+@media (max-width:900px){.asx__brand::after{width:70%;translate:-55% -60%}}
+/* …and no shape at all: the light is the plate's own gradient from its bottom-right corner, eased over many stops so
+   it has no edge to find — a glow, not a disc. */
+.asx__brand::after{
+  inset:0;left:0;top:0;width:auto;aspect-ratio:auto;translate:none;filter:none;mix-blend-mode:normal;
+  background:radial-gradient(120% 90% at 100% 100%,
+    color-mix(in oklab,var(--tx-accent) 20%,transparent) 0%,
+    color-mix(in oklab,var(--tx-accent) 11%,transparent) 16%,
+    color-mix(in oklab,var(--tx-accent) 5%,transparent) 32%,
+    color-mix(in oklab,var(--tx-accent) 1.5%,transparent) 48%,
+    transparent 62%);
+}
+@media (max-width:900px){.asx__brand::after{width:auto;translate:none}}
+
+/* ── the light/dark switch, top right of the sign-in plate (5 Dec 2026) ── */
+.asx{position:relative}
+.asx__theme{position:absolute;top:clamp(16px,3vh,28px);right:clamp(16px,2.4vw,28px);z-index:2}
+.thtg{
+  position:relative;display:inline-grid;grid-template-columns:1fr 1fr;align-items:center;
+  width:64px;height:32px;padding:3px;border-radius:999px;cursor:pointer;
+  background:var(--tx-surface);border:1px solid var(--tx-line-strong);
+  box-shadow:0 1px 2px rgba(0,0,0,.06);
+}
+.thtg::before{content:"";position:absolute;inset:-6px}   /* a 44px-tall target round a 32px control */
+.thtg:hover{border-color:var(--tx-field-line-hover)}
+.thtg:focus-visible{outline:2px solid var(--tx-focus);outline-offset:3px}
+.thtg__thumb{
+  position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;
+  background:var(--tx-ink);transition:translate var(--tx-t-base,200ms) var(--tx-ease,ease);
+}
+.thtg[data-on="dark"] .thtg__thumb{translate:32px 0;background:var(--tx-accent)}
+.thtg__i{position:relative;justify-self:center;color:var(--tx-ink-3);transition:color var(--tx-t-base,200ms)}
+.thtg[data-on="light"] .thtg__i--sun{color:var(--tx-canvas)}
+.thtg[data-on="dark"] .thtg__i--moon{color:var(--tx-accent-ink,#0A0B0D)}
+@media (prefers-reduced-motion:reduce){.thtg__thumb{transition:none}}
+/* On a phone the switch sits on the dark band, whatever the document's theme: it wears the band's glass, not a card. */
+@media (max-width:900px){
+  .asx__theme{top:max(14px,env(safe-area-inset-top));right:16px}
+  .thtg{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);box-shadow:none}
+  .thtg__i{color:rgba(255,255,255,.6)}
+  .thtg[data-on="light"] .thtg__thumb{background:#F4F4F1}
+  .thtg[data-on="light"] .thtg__i--sun{color:#0A0B0D}
+}
+
+/* ── THE PHONE, FROM ITS OWN REFERENCE (5 Dec 2026) ──────────────────────────────────────────────────────────────────
+   The dark band carries the lockup, the line and, under it, the kicker; the form is not a card on a ground but a
+   sheet that rises over the band's lower edge with its top corners rounded and runs to the bottom of the screen —
+   steps, form, the trust box and the help line all on it. The card's own border, radius and shadow go: on a phone a
+   box drawn 16px inside a sheet is a frame around the only thing there. */
+@media (max-width:560px){
+  .asx{grid-template-rows:auto 1fr;min-height:100%}
+  .asx__brand{padding:max(18px,env(safe-area-inset-top)) 20px 40px}
+  .asx__say{display:flex;flex-direction:column;padding-top:20px}
+  .asx__k{display:block;order:2;margin-top:12px;font-size:13px}
+  .asx__lead{margin-top:0;font-size:clamp(26px,7.4vw,32px)}
+  .asx__main{
+    position:relative;z-index:1;margin-top:-20px;
+    background:var(--tx-surface);border-radius:20px 20px 0 0;
+    border-top:1px solid var(--tx-line);
+    padding:18px 20px calc(24px + env(safe-area-inset-bottom));
+  }
+  .asx__col{width:100%;margin:0;flex:1 1 auto}
+  .asx__steps{margin-bottom:22px}
+  .asx .asx__card{
+    padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;flex:0 0 auto;
+  }
+  .asx .stp__hd{font-size:24px}
+  .asx__help{margin-top:auto;padding-top:28px}
+}
+
+/* ── /sign-in/new, from the reference (5 Dec 2026) ──────────────────────────────────────────────────────────────── */
+.unk__who{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:20px}
+.unk__ok{display:inline-flex;align-items:center;gap:4px;font-weight:600}
+.unk__lnk{
+  position:relative;padding:0;border:0;background:none;cursor:pointer;font:inherit;font-size:13px;font-weight:600;
+  color:var(--tx-accent-text);text-decoration:underline;text-underline-offset:2px;border-radius:var(--tx-r1);
+}
+.unk__lnk::before{content:"";position:absolute;inset:-8px -4px}
+.unk__lnk:focus-visible{outline:2px solid var(--tx-focus);outline-offset:3px}
+.unk__lnk:disabled{opacity:.5;cursor:default}
+.unk__who .unk__lnk{font-size:12.5px}
+.unk__opts{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.unk__opt{
+  display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;
+  padding:16px;border-radius:14px;background:var(--tx-surface);border:1px solid var(--tx-line-strong);
+  color:var(--tx-ink);font:inherit;
+  transition:border-color var(--tx-t-fast) var(--tx-ease),background-color var(--tx-t-fast) var(--tx-ease);
+}
+.unk__opt:hover{border-color:var(--tx-field-line-hover)}
+.unk__opt:focus-visible{outline:2px solid var(--tx-focus);outline-offset:2px}
+.unk__opt[data-on]{border-color:var(--tx-accent-line);background:var(--tx-accent-soft)}
+.unk__ic{flex:0 0 auto;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;
+  background:var(--tx-surface-2);color:var(--tx-ink-2)}
+.unk__opt[data-on] .unk__ic{background:var(--tx-accent);color:var(--tx-accent-ink)}
+.unk__tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+.unk__tx b{font-size:15px;font-weight:700}
+.unk__tx span{font-size:12.5px;line-height:1.4;color:var(--tx-ink-3)}
+.unk__radio{flex:0 0 auto;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--tx-ink-3);position:relative}
+.unk__opt[data-on] .unk__radio{border-color:var(--tx-accent-text)}
+.unk__opt[data-on] .unk__radio::after{content:"";position:absolute;inset:3.5px;border-radius:50%;background:var(--tx-accent-text)}
+.unk__next{margin-top:14px;display:flex;flex-direction:column;gap:12px}
+.unk__next>.small{color:var(--tx-ink-3);line-height:1.5}
+.unk__how{padding:14px 16px;border-radius:12px;background:var(--tx-surface-2);gap:6px;font-size:13.5px;line-height:1.5;color:var(--tx-ink-2)}
+.unk__how>b{color:var(--tx-ink);font-size:14px}
+.unk__how p b{color:var(--tx-ink);white-space:nowrap}
+.unk__warn{
+  display:flex;gap:10px;margin-top:16px;padding:12px 14px;border-radius:12px;
+  background:var(--tx-warn-soft);border:1px solid color-mix(in oklab,var(--tx-warn) 35%,transparent);
+  font-size:12.5px;line-height:1.55;color:var(--tx-ink-2);
+}
+.unk__warn>span{flex:0 0 auto;font-weight:800;color:var(--tx-warn)}
+.unk__warn .unk__lnk{font-size:12.5px;color:var(--tx-warn)}
+.unk__trust{display:flex;gap:9px;margin-top:16px;font-size:12px;line-height:1.5;color:var(--tx-ink-3)}
+.unk__trust svg{flex:0 0 auto;margin-top:2px}
+.unk__out{margin-top:22px;text-align:center}
+.unk__out .unk__lnk{color:var(--tx-ink-2);font-weight:500}
+.asx__col{width:min(100%,420px)}
+.unk__who .unk__lnk{margin-left:auto;white-space:nowrap}
+.unk__ok{white-space:nowrap}
+@media (max-width:560px){.asx__col{width:100%}}
+.unk__who{gap:8px 10px}
+.unk__who .asx__num{font-size:13px;letter-spacing:.02em}
+
+/* ── "I train with a trainer", from its reference (5 Dec 2026) ── */
+.unk__opt[data-on]{border:1.5px solid var(--tx-accent-text);padding:15.5px}
+.unk__opt[data-on] .unk__ic{background:var(--tx-ink);color:var(--tx-accent)}
+[data-theme="dark"] .unk__opt[data-on] .unk__ic{background:var(--tx-accent);color:var(--tx-accent-ink)}
+.unk__opt[data-on] .unk__radio{border-width:5px;border-color:var(--tx-accent-text)}
+.unk__opt[data-on] .unk__radio::after{display:none}
+.unk__how{padding:16px;background:var(--tx-surface);border:1px solid var(--tx-line);border-radius:14px;gap:12px}
+.unk__how>b{font-size:13.5px;font-weight:700}
+.unk__steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.unk__steps li{position:relative;display:flex;gap:12px;padding-bottom:14px}
+.unk__steps li:last-child{padding-bottom:0}
+.unk__steps li:not(:last-child)::before{
+  content:"";position:absolute;left:11.5px;top:26px;bottom:2px;width:1.5px;background:var(--tx-line-strong)}
+.unk__steps i{
+  flex:0 0 auto;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;
+  font-style:normal;font-size:11.5px;font-weight:700;background:var(--tx-surface-2);color:var(--tx-ink-2);
+}
+.unk__steps li[data-now] i{background:var(--tx-accent);color:var(--tx-accent-ink)}
+.unk__steps li>span{display:flex;flex-direction:column;gap:2px;padding-top:2px}
+.unk__steps b{font-size:13.5px;color:var(--tx-ink)}
+.unk__steps li>span>span{font-size:12.5px;line-height:1.45;color:var(--tx-ink-3)}
+/* a WhatsApp chat, drawn: the wallpaper and the sent bubble, so it reads as the message it will be */
+.unk__chat{margin-top:4px;padding:12px;border-radius:12px;background:#EFE7DE;display:flex;flex-direction:column;gap:6px}
+.unk__bubble{
+  align-self:flex-end;max-width:94%;padding:9px 11px;border-radius:10px 10px 2px 10px;
+  background:#D9FDD3;color:#111B21;font-size:13.5px;line-height:1.45;
+}
+.unk__chat small{align-self:flex-end;font-size:11px;color:#667781}
+[data-theme="dark"] .unk__chat{background:#0B141A}
+[data-theme="dark"] .unk__bubble{background:#005C4B;color:#E9EDEF}
+[data-theme="dark"] .unk__chat small{color:#8696A0}
+.unk__wa{
+  display:flex;align-items:center;justify-content:center;gap:10px;height:48px;border-radius:12px;
+  background:var(--tx-ink);color:var(--tx-canvas);font-weight:700;font-size:14.5px;
+}
+.unk__wa:hover{opacity:.92}
+.unk__wa:focus-visible{outline:2px solid var(--tx-focus);outline-offset:3px}
+.unk__fine{color:var(--tx-ink-3);line-height:1.5}
+.unk__nb{white-space:nowrap;font-weight:500;color:inherit}
+.unk__nb{white-space:nowrap;font-weight:500;color:inherit}
+/* A long sheet (the client's how-it-works) outgrew the grid's 1fr row and its fill stopped mid-screen: on a phone
+   the plate is a column, and the sheet grows with what is on it. */
+@media (max-width:560px){
+  .asx{display:flex;flex-direction:column}
+  .asx__main{flex:1 0 auto}
+}

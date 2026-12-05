@@ -65,7 +65,7 @@ export default async function Page() {
   if (rosters.memberships.length === 1) redirect('/me/today');
 
   return (
-    <AuthShell
+    <AuthShell split
       eyebrow="Two trainers"
       lead="Both books are yours."
       quote="You train with more than one trainer, and neither of them can see the other’s."
