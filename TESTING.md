@@ -17,10 +17,17 @@ Docker must be running for both.
 
 ```bash
 cd ~/InclineYou/InclineYou-Backend
-docker compose up -d
+docker compose up -d postgres
 ```
 
 The tests need Postgres only. Redis is not used: the suite always runs without it, the same as CI.
+
+Name the service. A bare `docker compose up -d` also starts the `backend` and `frontend` containers, and the backend one fails
+with `failed to bind host port 0.0.0.0:8080/tcp: address already in use` whenever your own `./mvnw spring-boot:run` is up.
+Postgres still starts and the tests still run; clear the leftover containers with `docker compose rm -f backend frontend`.
+
+Stop your own running backend before the tests anyway: its connection pool plus the tests' can pass Postgres's limit
+("too many clients").
 
 ### 2. Run them
 
