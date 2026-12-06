@@ -277,6 +277,43 @@ class IdorSweepTest {
     }
 
     @Test
+    @DisplayName("a number with no trainer cannot read, accept or decline somebody else's invite by its id")
+    void pendingNumberCannotTakeAnotherInvite() throws Exception {
+        // The portal pass reaches /v1/me/invites as client X, who already has a trainer, so accept is refused for that before
+        // the invite is looked at. A pending number — proved, no account, no invite of its own — reaches the ownership check.
+        String pending = accounts.verify(TestAccounts.randomPhone(), null);
+        UUID invite = idy.get("myInvite");
+        String before = jdbc.queryForObject("SELECT row_to_json(i)::text FROM client_invite i WHERE id = :id", Map.of("id", invite), String.class)
+                + clientFingerprint(ay.id());
+        String accept = "{\"dateOfBirth\":\"1990-01-01\",\"policyVersion\":\"2026-09\",\"trainingTerms\":true}";
+        // Somebody else's invite must answer exactly as an id that does not exist: a read is the uniform "expired" card
+        // (MeInviteController, by design), the two writes are refused — and nothing of Y's is in any of them.
+        UUID madeUp = UUID.randomUUID();
+        for (String[] c : new String[][] {{"GET", ""}, {"POST", "/accept"}, {"POST", "/decline"}}) {
+            MvcResult theirs = mvc.perform(meInvite(c, invite, pending, accept)).andReturn();
+            MvcResult none = mvc.perform(meInvite(c, madeUp, pending, accept)).andReturn();
+            String what = c[0] + " /v1/me/invites/{id}" + c[1];
+            assertThat(theirs.getResponse().getStatus()).as(what).isEqualTo(none.getResponse().getStatus());
+            assertThat(theirs.getResponse().getContentAsString().replace(invite.toString(), "<id>"))
+                    .as(what).isEqualTo(none.getResponse().getContentAsString().replace(madeUp.toString(), "<id>"));
+            // accept is refused with the controller's own "not one of your invites" (422 INVITE_UNAVAILABLE), its answer for
+            // any id missing from the caller's list; decline is a silent 204 no-op (it acts only on the caller's own list, and
+            // says nothing about whether the id exists) — the row check after the loop proves it did nothing
+            int st = theirs.getResponse().getStatus();
+            if (c[1].equals("/accept")) {
+                assertThat(st).as(what).isEqualTo(422);
+                assertThat(theirs.getResponse().getContentAsString()).as(what).contains("INVITE_UNAVAILABLE");
+            }
+            if (c[1].equals("/decline")) assertThat(st).as(what).isEqualTo(204);
+            assertThat(theirs.getResponse().getContentAsString()).doesNotContain(MARK).doesNotContain("Yamini");
+        }
+        assertThat(jdbc.queryForObject("SELECT row_to_json(i)::text FROM client_invite i WHERE id = :id", Map.of("id", invite), String.class)
+                + clientFingerprint(ay.id())).isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app_user u JOIN client c ON c.phone = u.phone WHERE c.id = :c", Map.of("c", ay.id()), Integer.class))
+                .as("still exactly Y's own login").isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("role walls over every route: no token is 401; a client or a pending number is refused every trainer route; a trainer every portal route")
     void roleWalls() throws Exception {
         String pending = accounts.verify(TestAccounts.randomPhone(), null);
@@ -539,7 +576,8 @@ class IdorSweepTest {
         if (p.endsWith("/exercises/{sxId}")) return "{\"notes\":\"Hijack\"}";
         if (p.endsWith("/sets")) return "{" + id + ",\"loadKind\":\"weight\",\"effortKind\":\"reps\",\"loadValue\":10,\"effortValue\":5}";
         if (p.endsWith("/sets/{setId}")) return "{\"loadValue\":11}";
-        if (p.endsWith("/swap")) return "{\"toExerciseId\":\"" + mine.get("exercise") + "\",\"reason\":\"busy\"}";
+        if (p.endsWith("/swap")) return "{\"toExerciseId\":\"" + mine.get("exercise") + "\",\"reason\":\"unavailable\"}";
+        if (p.endsWith("/no-show")) return "{\"charge\":false}";
         if (p.endsWith("/payments") && p.startsWith("/v1/packages/")) return "{" + id + ",\"amount\":\"100\",\"method\":\"cash\"}";
         if (p.endsWith("/extend")) return "{\"days\":7}";
         if (p.endsWith("/refund")) return "{\"amount\":\"100\"}";
@@ -556,7 +594,7 @@ class IdorSweepTest {
         if (p.equals("/v1/assessment-templates/{id}")) return "{\"name\":\"Hijack\"}";
         if (p.equals("/v1/assessment-schedules/{id}")) return "{\"intervalDays\":7}";
         if (p.equals("/v1/exercises/{id}")) return "{\"name\":\"Hijack press\"}";
-        if (p.equals("/v1/gym-arrangements/{id}")) return "{\"gymName\":\"Hijack\"}";
+        if (p.equals("/v1/gym-arrangements/{id}")) return "{\"note\":\"Hijack\"}";
         if (p.equals("/v1/trainer-payouts/{id}")) return "{\"amount\":\"1\"}";
         if (p.endsWith("/approve")) return "{}";
         return "{}";
@@ -665,6 +703,11 @@ class IdorSweepTest {
             return;
         }
         if (s == 403 || s == 404) return;
+        if (s == 400) {
+            // A body refused before the ownership check proves nothing about the check: fix the body in bodyFor/portalBodyFor.
+            offenders.put(r + " " + vars, "400 — the request never reached the ownership check: " + snippet(res));
+            return;
+        }
         Map<String, String> made = new LinkedHashMap<>(vars);
         made.replaceAll((k, v) -> isForeign(v) ? UUID.randomUUID().toString() : v);
         int control = call(r, made, token, body).getResponse().getStatus();
@@ -684,6 +727,13 @@ class IdorSweepTest {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    private MockHttpServletRequestBuilder meInvite(String[] c, UUID id, String token, String acceptBody) {
+        String path = "/v1/me/invites/" + id + c[1];
+        MockHttpServletRequestBuilder req = c[0].equals("GET") ? MockMvcRequestBuilders.get(path)
+                : MockMvcRequestBuilders.post(path).contentType(MediaType.APPLICATION_JSON).content(c[1].equals("/accept") ? acceptBody : "{}");
+        return as(req, token);
     }
 
     private void expectStatus(Map<String, String> offenders, Route r, Map<String, String> vars, String token, Set<Integer> ok, String who)

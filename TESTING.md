@@ -39,7 +39,7 @@ cd backend
 Near the end of the output you should see:
 
 ```
-Tests run: 960, Failures: 0, Errors: 0, Skipped: 1
+Tests run: 961, Failures: 0, Errors: 0, Skipped: 1
 BUILD SUCCESS
 ```
 
@@ -60,11 +60,12 @@ The **1 skipped** test is expected. It is a sign-in lock test that needs Redis, 
 
 - **`IdorSweepTest`** reads every route from Spring at run time and, as trainer B, calls each one with trainer A's real ids
   (and B's own parent with A's child, e.g. B's session + A's set). It passes only if the answer is 403/404 or exactly what a
-  made-up id gets, nothing of A's comes back, and a hash of every row in A's workspace is unchanged. The same for one client
+  made-up id gets (a 400 always fails: the request never reached the ownership check), nothing of A's comes back, and a hash of every row in A's workspace is unchanged. The same for one client
   against another on the portal, A's ids inside B's request bodies, A's ids as query parameters on B's lists, and the role
   walls (no token, client, pending number, trainer on the portal) over every route. **A new route with an id fails
   `everyRouteIsCovered` until it is given a fixture in the test, or a written reason it is not somebody's row.** The suite
   connects as the schema owner, so this is the application's wall; `TenantIsolationTest` is the database's.
+  A pending number (signed in, no account yet) is also tried on another number's invite: read, accept, decline.
 - **`RateLimitHttpTest`**: every rate-limit tier through the real filter — sign-in per address (failed guesses count too),
   the forwarded address only with the proxy key, an invite link's own ceiling, the join page, `/health` exempt, signed-in
   callers by subject, nudges, the webhook, and the portal download's five an hour.
