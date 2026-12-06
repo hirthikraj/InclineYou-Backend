@@ -499,6 +499,12 @@ replays client-UUID writes against REST, not a sync endpoint.
   locally — and the filter logs its state at boot, warning when it is off.
 - Every new endpoint needs a tier decision. Anything that sends a message goes in
   `MESSAGING`.
+- **Every new endpoint with an id in its path needs an IDOR decision** (6 Dec 2026). `security/IdorSweepTest` reads
+  the routes from Spring and fails `everyRouteIsCovered` until the new variable has a fixture in its `seed`/`kindsFor`,
+  or a written reason in `NOT_AN_OBJECT`. It then calls the route as another trainer (and, on the portal, as another
+  client) and requires 403/404, or exactly what a made-up id gets, with the other account's rows unchanged. The suite
+  connects as the owner, so a SECURITY DEFINER door's `session_user = 'inclineyou_app'` check is OFF there: the service
+  must check ownership itself (the sweep found `DELETE /v1/portal/payment-claims/{id}` relying on the door alone).
 
 ## Errors
 

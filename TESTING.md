@@ -32,7 +32,7 @@ cd backend
 Near the end of the output you should see:
 
 ```
-Tests run: 898, Failures: 0, Errors: 0, Skipped: 1
+Tests run: 960, Failures: 0, Errors: 0, Skipped: 1
 BUILD SUCCESS
 ```
 
@@ -45,7 +45,30 @@ The **1 skipped** test is expected. It is a sign-in lock test that needs Redis, 
 ./mvnw test -Dtest='LoginRulesTest#wrongCodesLockTheNumber'  # one test
 ./mvnw test -Dtest='LoginRulesTest,OtpDailyCeilingTest,SignUpGateTest,SignInFlowTest,ProductionGuardTest,FixedCodeOtpSenderTest'
                                                              # all the login rules (launch guide Step 2)
+./mvnw test -Dtest='IdorSweepTest,RateLimitHttpTest,WhatsAppWebhookTest,JoinCodeThrottleTest,TenantIsolationTest'
+                                                             # the security walls (6 Dec 2026 verification)
 ```
+
+### The security tests (6 Dec 2026)
+
+- **`IdorSweepTest`** reads every route from Spring at run time and, as trainer B, calls each one with trainer A's real ids
+  (and B's own parent with A's child, e.g. B's session + A's set). It passes only if the answer is 403/404 or exactly what a
+  made-up id gets, nothing of A's comes back, and a hash of every row in A's workspace is unchanged. The same for one client
+  against another on the portal, A's ids inside B's request bodies, A's ids as query parameters on B's lists, and the role
+  walls (no token, client, pending number, trainer on the portal) over every route. **A new route with an id fails
+  `everyRouteIsCovered` until it is given a fixture in the test, or a written reason it is not somebody's row.** The suite
+  connects as the schema owner, so this is the application's wall; `TenantIsolationTest` is the database's.
+- **`RateLimitHttpTest`**: every rate-limit tier through the real filter — sign-in per address (failed guesses count too),
+  the forwarded address only with the proxy key, an invite link's own ceiling, the join page, `/health` exempt, signed-in
+  callers by subject, nudges, the webhook, and the portal download's five an hour.
+- **`WhatsAppWebhookTest`**: an unsigned, mis-signed or other-secret status post is 401 and moves nothing; the handshake
+  answers only our token.
+- **`JoinCodeThrottleTest`**: the join page's "Send me a code" waits like sign-in does.
+- **`SignUpGateTest`** (allowlist) also covers: removed or paused between the code and the claim, pause ending every browser
+  and nobody else's, note-only edits signing nobody out, admin-route 404/400 edges, the admin seat outranking a paused row,
+  and a listed and an unlisted number getting the same answer.
+- **`UiRoutesHttpTest`**: the UI actions that had no HTTP test — the lead log, the gym's terms, Mark done on several, and
+  marking a payment paid.
 
 ### Which database the tests use
 

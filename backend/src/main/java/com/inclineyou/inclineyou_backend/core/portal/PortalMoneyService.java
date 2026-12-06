@@ -125,7 +125,10 @@ public class PortalMoneyService {
     /** "I tapped it by mistake": only an open report can be taken back. */
     @Transactional
     public void withdraw(String phone, UUID claimId) {
-        access.clientId(phone);
+        UUID client = access.clientId(phone);
+        // The door checks the caller too, but only on the request role (session_user = inclineyou_app): on an owner connection
+        // it lets any id through. The application's own wall comes first, as everywhere else (IdorSweepTest found this, 6 Dec 2026).
+        if (claims.forClient(client, claimId).isEmpty()) throw ApiException.notFound("That payment report is not yours.");
         String result = claims.withdraw(claimId).path("result").asString();
         switch (result) {
             case "withdrawn", "already" -> { }
