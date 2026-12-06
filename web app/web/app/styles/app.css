@@ -29913,7 +29913,10 @@ body:has(.npad:not(.npad--inline)) .body{padding-bottom:calc(400px + env(safe-ar
 .bk .bk__body{display:flex;flex-direction:column;gap:18px;padding-top:16px}
 
 /* step 1 */
-.bk .bk__search{height:36px;border-radius:var(--tx-rfull)}
+/* `flex:0 0 auto`: `.search` is `flex:1`, and in this COLUMN body that grows the
+   field to the panel's height (a plain `height` is ignored by the flex algorithm)
+   — with the full radius it drew as a 380px circle while the list sat below it. */
+.bk .bk__search{flex:0 0 auto;height:36px;border-radius:var(--tx-rfull)}
 .bk__none{padding:4px 2px}
 .bk__sec{display:flex;flex-direction:column;gap:2px}
 .bk__sech{
@@ -36836,6 +36839,7 @@ button.gsh-chip svg{flex:none;color:var(--tx-ink-3)}
   .sxr-me__r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
   .sxr-me__t{display:flex;flex-direction:column;gap:2px;min-width:0}
   .sxr-me__t b{font-size:15px;color:var(--tx-ink)}
+  .sxr-me__t .sxr-me__n{margin:0;font:inherit;font-size:15px;font-weight:700;color:var(--tx-ink)}
   .sxr-me__t span{font-size:12.5px;line-height:1.4;color:var(--tx-ink-3)}
   .sxr-me__b{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .sxr-me__b .btn{justify-content:center;min-height:44px}

@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { api, freshTrainer, psql } from './accounts';
 import { actAsTrainer, bookAt, createClient, istAt, istDate, uniqueName } from './coach';
+import { startAdd } from './helpers';
 
 // A trainer of each test's own, working 06:00–22:00 every day: the shared coach's diary fills up run after run (every
 // test books tomorrow), and a full day draws the booking panel differently.
@@ -34,22 +35,24 @@ function sessionsOf(clientId: string): { status: string; at: string }[] {
 
 /** Booking panel, step 1 → 2: find the client, then put them on tomorrow at the typed time. */
 async function startBooking(page: Page, client: string, hh: string, mm: string, ampm: 'AM' | 'PM'): Promise<void> {
-  await page.goto('/today');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('dialog').getByRole('link', { name: /Book a session/ }).click();
+  await startAdd(page, 'session');
   const choose = page.getByRole('region', { name: 'New session, choose a client' });
-  await choose.getByRole('searchbox', { name: 'Search the roster' }).or(choose.getByRole('textbox', { name: 'Search the roster' })).first().fill(client.split(' ').at(-1)!);
-  await choose.getByRole('option', { name: new RegExp(`^${client}`) }).click();
+  await choose.getByRole('searchbox', { name: 'Search clients by name' }).fill(client.split(' ').at(-1)!);
+  await choose.getByRole('button').filter({ hasText: client }).first().click();
 
-  const panel = page.getByRole('region', { name: /^New session, / });
+  const panel = page.getByRole('region', { name: /^New session for / });
   const tomorrow = istDate(1);
   const day = Number(tomorrow.iso.slice(8));
-  await panel.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: new RegExp(`^${tomorrow.short} ${day}\\b`) }).click();
-  // A day with open times offers them and puts "Another time" behind a button; a full day shows the time field at once.
+  // A day's name runs its parts together ("Mon731 open"), so the radio is found by its date.
+  await panel.getByRole('radiogroup', { name: 'Day' }).getByRole('radio')
+    .filter({ hasText: new RegExp(`^(${tomorrow.short}|Tomorrow)`) })
+    .filter({ has: page.locator('b', { hasText: new RegExp(`^${day}$`) }) })
+    .click();
+  // The open times are offered as chips; a typed time is behind "Use a custom time" (the redesigned panel, 5 Dec 2026).
   const hour = panel.getByRole('textbox', { name: 'Starts, hour' });
-  const another = panel.getByRole('button', { name: 'Another time' });
-  await expect(hour.or(another).first()).toBeVisible();
-  if (await another.isVisible()) await another.click();
+  const custom = panel.getByRole('button', { name: 'Use a custom time' });
+  await expect(hour.or(custom).first()).toBeVisible();
+  if (await custom.isVisible()) await custom.click();
   // Typed key by key: the field takes no fill() (every insertion is cancelled and folded into its own buffer), and the
   // hour moves focus on to the minute by itself once it is whole.
   await panel.getByRole('textbox', { name: 'Starts, hour' }).click();
@@ -66,7 +69,7 @@ test.describe('schedule', () => {
     const clientId = await createClient(token, name);
 
     await startBooking(page, name, '07', '30', 'AM');
-    const panel = page.getByRole('region', { name: /^New session, / });
+    const panel = page.getByRole('region', { name: /^New session for / });
     await expect(panel.getByText('No pack', { exact: true })).toBeVisible();
     await panel.getByRole('button', { name: /^Book (session|anyway)$/ }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Booked' })).toContainText(name);
@@ -82,7 +85,7 @@ test.describe('schedule', () => {
     const clientId = await createClient(token, name);
 
     await startBooking(page, name, '11', '45', 'AM');
-    await page.getByRole('region', { name: /^New session, / }).getByRole('button', { name: /^Book (session|anyway)$/ }).click();
+    await page.getByRole('region', { name: /^New session for / }).getByRole('button', { name: /^Book (session|anyway)$/ }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Booked' })).toContainText('11:45 AM');
     expect(sessionsOf(clientId)).toEqual([{ status: 'scheduled', at: `${istDate(1).iso} 11:45` }]);
   });
@@ -93,7 +96,7 @@ test.describe('schedule', () => {
     const clientId = await createClient(token, name);
 
     await startBooking(page, name, '08', '00', 'AM');
-    const panel = page.getByRole('region', { name: /^New session, / });
+    const panel = page.getByRole('region', { name: /^New session for / });
     await panel.getByRole('button', { name: /^Make it single/ }).click();
     const price = panel.getByRole('textbox', { name: /^Price/ });
     await price.fill('800');
@@ -111,7 +114,7 @@ test.describe('schedule', () => {
     const clientId = await createClient(token, name);
 
     await startBooking(page, name, '09', '00', 'AM');
-    await page.getByRole('region', { name: /^New session, / }).getByRole('button', { name: /^Book (session|anyway)$/ }).click();
+    await page.getByRole('region', { name: /^New session for / }).getByRole('button', { name: /^Book (session|anyway)$/ }).click();
     const toast = page.getByRole('status').filter({ hasText: 'Booked' });
     await toast.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => sessionsOf(clientId).length).toBe(0);
@@ -128,7 +131,7 @@ test.describe('schedule', () => {
     await page.getByRole('region', { name: new RegExp(`^${name}, `) }).getByRole('button', { name: 'Move this session' }).click();
     await expect(page.getByText(/tap or click where it should go/)).toBeVisible();
     // A free hour later in the day: the last gap is always after everybody's morning bookings.
-    await page.getByRole('button', { name: /free · .+\. Tap to book\.$/ }).last().click();
+    await page.getByRole('button', { name: /^Free from .+\. Book\.$/ }).last().click();
     await page.getByRole('button', { name: 'Save now' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Moved' }).first()).toContainText(name);
 
@@ -180,7 +183,7 @@ test.describe('schedule', () => {
     await bookAt(token, clientId, istAt(1, 12));
 
     await startBooking(page, name, '12', '00', 'PM');
-    await page.getByRole('region', { name: /^New session, / }).getByRole('button', { name: /^Book (session|anyway)$/ }).click();
+    await page.getByRole('region', { name: /^New session for / }).getByRole('button', { name: /^Book (session|anyway)$/ }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'already has a session' })).toBeVisible();
     expect(sessionsOf(clientId)).toHaveLength(1);
   });

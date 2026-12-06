@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { api } from './accounts';
 import { actAsCoach, applyTemplate, book, createClient, createTemplate, istDate, uniqueName } from './coach';
+import { onDesktop } from './helpers';
 
 test.beforeEach(async ({ context, baseURL }, info) => {
   await actAsCoach(context, info.project.name, baseURL!);
@@ -24,33 +25,52 @@ test.describe('programs', () => {
 
     await page.goto('/programs/templates');
     await page.getByRole('button', { name: /^(New template|Write your own from scratch|Write your first plan)$/ }).filter({ visible: true }).first().click();
-    const create = page.getByRole('dialog', { name: 'New template' });
+    const create = page.getByRole('dialog', { name: 'New program template' });
     await create.locator('#np-name').fill(name);
-    await create.getByRole('button', { name: '1 day a week' }).click();
-    await create.locator('#np-weeks').fill('4');
+    await create.getByRole('radio', { name: '1 day a week' }).click();
+    await create.getByRole('button', { name: '4 wks' }).click();
     await create.getByRole('button', { name: 'Create and start building' }).click();
     await expect(page).toHaveURL(/\/programs\/[0-9a-f-]+$/);
     const templateId = page.url().split('/').at(-1)!;
 
     // Day 1 → write its workout.
-    await page.getByRole('button', { name: /^Open Day 1/ }).filter({ visible: true }).first().click();
+    // A phone opens the day from its row; a desk draws the week as columns, each empty day with "+ Create workout".
+    await page.getByRole('button', { name: /^Open Day 1/ })
+      .or(page.getByRole('region', { name: 'Day 1' }).getByRole('button', { name: /Create workout/ }))
+      .filter({ visible: true }).first().click();
     const workout = page.getByRole('dialog', { name: 'Write a workout' });
     await workout.getByRole('textbox', { name: 'What this workout is called' }).fill('Push A');
-    await workout.locator('.wkb__addbar').getByRole('button').first().click();
-    const library = page.getByRole('region', { name: 'Add exercises' });
+    // A phone opens the library from the add bar and closes it with Done; a desk keeps it open beside the workout.
+    if (!onDesktop()) await workout.locator('.wkb__addbar').getByRole('button').first().click();
+    // The phone's library is its own region; the desk's sits inside the workout dialog, as its left column.
+    const library = onDesktop() ? workout.getByRole('complementary', { name: 'The exercise library' }) : page.getByRole('region', { name: 'Add exercises' });
     await library.getByRole('searchbox', { name: 'Search the exercise library' }).fill('bench press');
     await library.locator('button[title="Add Barbell bench press"]').click();
-    await library.getByRole('button', { name: /^Done/ }).click();
+    if (!onDesktop()) await library.getByRole('button', { name: /^Done/ }).click();
 
     // The exercise's sheet: 3 sets of 10 at 40 kg.
     // The card's name button ("Barbell bench press … 3 sets …"), not the library row still in the DOM behind it.
-    await workout.getByRole('button', { name: /^Barbell bench press .*\d+ sets/ }).filter({ visible: true }).first().click();
-    const sheet = page.getByRole('dialog', { name: 'Edit Barbell bench press' });
-    await sheet.getByRole('textbox', { name: 'Reps' }).fill('10');
-    await sheet.getByRole('textbox', { name: 'Reps' }).press('Enter');
-    await sheet.getByRole('textbox', { name: 'Weight, kg' }).fill('40');
-    await sheet.getByRole('textbox', { name: 'Weight, kg' }).press('Enter');
-    await sheet.getByRole('button', { name: 'Done' }).click();
+    if (onDesktop()) {
+      // A desk expands the card in place and edits each set on its own row.
+      await workout.getByRole('button', { name: 'Expand Barbell bench press' }).click();
+      for (const n of [1, 2, 3]) {
+        const weight = workout.getByRole('textbox', { name: `Weight for set ${n} of Barbell bench press` });
+        await weight.fill('40');
+        await weight.press('Enter');
+        const reps = workout.getByRole('textbox', { name: `Repetitions for set ${n} of Barbell bench press` });
+        await reps.fill('10');
+        await reps.press('Enter');
+      }
+    } else {
+      // A phone opens the exercise's sheet, whose Reps and Weight apply to every set.
+      await workout.getByRole('button', { name: /^Barbell bench press .*\d+ sets/ }).filter({ visible: true }).first().click();
+      const sheet = page.getByRole('dialog', { name: 'Edit Barbell bench press' });
+      await sheet.getByRole('textbox', { name: 'Reps' }).fill('10');
+      await sheet.getByRole('textbox', { name: 'Reps' }).press('Enter');
+      await sheet.getByRole('textbox', { name: 'Weight, kg' }).fill('40');
+      await sheet.getByRole('textbox', { name: 'Weight, kg' }).press('Enter');
+      await sheet.getByRole('button', { name: 'Done' }).click();
+    }
     await workout.getByRole('button', { name: /^Save/ }).click();
     await expect(workout).toBeHidden();
 
@@ -108,13 +128,16 @@ test.describe('programs', () => {
 
     await page.goto(`/sessions/${sessionId}/log`);
     await page.getByRole('button', { name: 'Start the log' }).click();
-    const row1 = page.locator('tr[data-set="1"]');
-    await expect(row1.getByRole('textbox', { name: 'Load, set 1' })).toHaveValue('40');
-    await expect(row1.getByRole('textbox', { name: 'Reps, set 1' })).toHaveValue('10');
-    await expect(page.locator('tr[data-set="2"]')).toBeVisible();
+    // The console (5 Dec 2026) puts set 1 in focus with the plan's numbers offered in its steppers; set 2 waits below.
+    const row1 = page.locator('li[data-set="1"]');
+    await expect(row1).toHaveAttribute('data-state', 'active');
+    await expect(row1.getByRole('textbox', { name: 'Weight · kg' })).toHaveValue('40');
+    await expect(row1.getByRole('textbox', { name: 'Reps' })).toHaveValue('10');
+    await expect(page.locator('li[data-set="2"]')).toHaveAttribute('data-state', 'pending');
 
-    await row1.getByRole('button', { name: 'Log set 1' }).click();
+    await row1.getByRole('button', { name: 'Done · set 1' }).click();
     await expect(row1).toHaveAttribute('data-state', 'done');
+    await expect(row1).toContainText('40 kg × 10');
     await expect(page.getByTestId('set-summary')).toContainText('1 of 2 sets');
   });
 

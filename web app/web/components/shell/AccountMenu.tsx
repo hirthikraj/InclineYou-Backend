@@ -200,6 +200,7 @@ export function AccountMenu({
       <button
         className="rail__acct"
         type="button"
+        data-testid="account-menu"
         ref={trigger}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -410,7 +411,7 @@ function ConfirmRows({ onCancel }: { onCancel: () => void }) {
 
   return (
     <>
-      <button className="menu__i menu__i--danger" type="submit" disabled={pending}>
+      <button className="menu__i menu__i--danger" type="submit" disabled={pending} data-testid="sign-out">
         <Out size={15} />
         {pending ? 'Signing out…' : 'Sign out'}
       </button>

@@ -48,7 +48,7 @@ services:
       OTP_DEV_CODES_IN_LOG: "false"
       SIGNUP_GATE_ENABLED: "true"
       # One admin per browser project (e2e/accounts.ts), so the two never share a number's resend wait.
-      ADMIN_PHONES: "+919000010099,+919000020099"
+      ADMIN_PHONES: "+919000010099,+919000020099,+919000030099"
       RATE_LIMIT_ENABLED: "true"
       APP_OTP_ABUSE_MAXNUMBERSPERIP: "100000"
       APP_OTP_ABUSE_MAXSTRIKESPERIP: "100000"

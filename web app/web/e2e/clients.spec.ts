@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 
 import { api, psql } from './accounts';
 import { actAsCoach, clientPhone, istDate, uniqueName } from './coach';
+import { onDesktop, startAdd } from './helpers';
 
 test.beforeEach(async ({ context, baseURL }, info) => {
   await actAsCoach(context, info.project.name, baseURL!);
@@ -15,13 +16,13 @@ test.beforeEach(async ({ context, baseURL }, info) => {
 
 /** + → Add a client, then step 1: name, number, date of birth, gender. */
 async function whoStep(page: Page, name: string, phone: string, dob: { d: string; m: string; y: string }): Promise<void> {
-  await page.goto('/today');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('dialog').getByRole('link', { name: /Add a client/ }).click();
-  await expect(page).toHaveURL(/\/clients\/new$/);
+  await startAdd(page, 'client');
+  // A phone opens the full page; a desk opens the same flow as a drawer over the roster.
+  if (!onDesktop()) await expect(page).toHaveURL(/\/clients\/new$/);
   await page.locator('#nc-name').fill(name);
   await page.locator('#nc-phone').fill(phone.slice(3));
-  await expect(page.getByText(/· free to add$/)).toBeVisible();
+  // The number check's verdict is on the live preview card, which a phone hides; it still says when the check is done.
+  await expect(page.getByRole('main').locator('[aria-live="polite"]').filter({ hasText: /· free to add$/ })).toHaveCount(1);
   await page.getByRole('textbox', { name: 'Date of birth, day' }).fill(dob.d);
   await page.getByRole('textbox', { name: 'Date of birth, month' }).fill(dob.m);
   await page.getByRole('textbox', { name: 'Date of birth, year' }).fill(dob.y);
@@ -36,7 +37,7 @@ function clientRow(phone: string): string {
 
 test.describe('adding a client', () => {
   test('an active client is added through every step and lands on their file', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.slow();
     const name = uniqueName('Asha');
     const phone = clientPhone();
     await whoStep(page, name, phone, { d: '15', m: '06', y: '1992' });

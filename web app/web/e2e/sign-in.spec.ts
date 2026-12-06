@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { FIXED_CODE, WRONG_CODE, api, national, phoneFor, projectNumber, savedToken, strangerPhone } from './accounts';
-import { askForCode, expectSentToSignIn, expectToday, signIn, typeCode } from './helpers';
+import { askForCode, expectSentToSignIn, expectToday, onDesktop, signIn, typeCode } from './helpers';
 
 test.describe('sign-in', () => {
   // A smoke test: it runs against the live site after every release, so it must not need the fixed code or send a message.
@@ -42,19 +42,19 @@ test.describe('sign-in', () => {
   });
 
   test('resend stays disabled through the wait, then sends a new code', async ({ page }, info) => {
-    test.setTimeout(120_000);
+    test.slow();
     await askForCode(page, phoneFor(projectNumber(info.project.name), 'resend'));
     const resend = page.getByTestId('resend-code');
     await expect(resend).toBeDisabled();
-    await expect(resend).toContainText('Resend in');
+    await expect(resend).toContainText(/Send a new code \(\d:\d\d\)/);
 
     // The server's first wait is 30 seconds.
     await expect(resend).toBeEnabled({ timeout: 45_000 });
-    await expect(resend).toContainText('Resend the code');
+    await expect(resend).toHaveText('Send a new code');
     await resend.click();
     // A new code went out: the countdown restarts on the next, longer rung.
     await expect(resend).toBeDisabled();
-    await expect(resend).toContainText('Resend in');
+    await expect(resend).toContainText(/Send a new code \(\d:\d\d\)/);
 
     // Only the newest request can be verified, so landing on Today proves the resend replaced the first code.
     await typeCode(page, FIXED_CODE);
@@ -76,9 +76,12 @@ test.describe('sign-in', () => {
 
   test('after signing out, Today cannot be reached', async ({ page }, info) => {
     await signIn(page, phoneFor(projectNumber(info.project.name), 'signOut'));
-    // The redesign moved the account (and Sign out) off the More sheet onto the top bar's initials (`AccountSheet.tsx`).
-    await page.getByTestId('account-menu').click();
-    await page.getByTestId('sign-out').click();
+    // A phone: the top bar's initials open a sheet whose Sign out goes at once (`AccountSheet.tsx`). A desk: the
+    // sidebar's account button opens a menu, and its Sign out asks once more (`AccountMenu.tsx`). Both triggers are in
+    // the page; only the one for this screen is visible.
+    await page.getByTestId('account-menu').filter({ visible: true }).click();
+    if (onDesktop()) await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await page.getByTestId('sign-out').filter({ visible: true }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
     await expectSentToSignIn(page);
   });

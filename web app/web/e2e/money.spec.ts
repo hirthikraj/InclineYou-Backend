@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { api, psql } from './accounts';
 import { actAsCoach, createClient, createPack, packagesOf, sellPack, uniqueName, walkIn } from './coach';
+import { startAdd } from './helpers';
 
 test.beforeEach(async ({ context, baseURL }, info) => {
   await actAsCoach(context, info.project.name, baseURL!);
@@ -23,8 +24,9 @@ async function pickOption(page: Page, select: string, text: string): Promise<voi
   await page.locator(select).selectOption(value!);
 }
 
-function packBar(page: Page) {
-  return page.getByRole('region', { name: 'The pack in play' });
+/** The Payments tab's summary strip (redesigned 5 Dec 2026): Owed now · Pack left · Paid to you · Billed. */
+function figure(page: Page, term: 'Owed now' | 'Pack left' | 'Paid to you' | 'Billed') {
+  return page.getByRole('main').locator('dl > div').filter({ has: page.getByRole('term').filter({ hasText: term }) }).first();
 }
 
 test.describe('money', () => {
@@ -61,8 +63,8 @@ test.describe('money', () => {
     await panel.getByRole('button', { name: 'Sell it' }).click();
     await expect(page.getByText('Pack sold')).toBeVisible();
 
-    await expect(packBar(page)).toContainText('12 / 12');
-    await expect(packBar(page)).toContainText('₹9,000');
+    await expect(figure(page, 'Pack left')).toContainText('12 of 12');
+    await expect(figure(page, 'Owed now')).toContainText('₹9,000');
     const [sold] = await packagesOf(token, clientId);
     expect(Number(sold.amountDue)).toBe(9000);
   });
@@ -75,14 +77,16 @@ test.describe('money', () => {
 
     await page.goto(`/clients/${clientId}/payments`);
     await page.getByRole('button', { name: 'Take a payment' }).filter({ visible: true }).first().click();
-    await expect(page.locator('#cs-amount')).toHaveValue(/^9,?000/);
-    await page.locator('#cs-amount').fill('5000');
-    await expect(page.getByText('₹4,000 will still be owed on this pack.')).toBeVisible();
-    await page.getByLabel('Paid by').selectOption({ label: 'Cash' });
-    await page.getByRole('button', { name: 'Record it' }).click();
-    await expect(page.getByText(`₹5,000 from ${name.split(' ')[0]}`)).toBeVisible();
+    // The redesigned sheet (5 Dec 2026) opens on the pack's balance.
+    const sheet = page.getByRole('dialog', { name: `Record a payment from ${name.split(' ')[0]}` });
+    await expect(sheet.locator('#rps-amount')).toHaveValue('9000');
+    await sheet.locator('#rps-amount').fill('5000');
+    await expect(sheet.getByText('₹4,000 will still be owed on this pack.')).toBeVisible();
+    await sheet.getByRole('radiogroup', { name: 'Paid by' }).getByRole('radio', { name: 'Cash' }).click();
+    await sheet.getByRole('button', { name: 'Record payment' }).click();
+    await expect(page.getByText(`₹5,000 received by Cash from ${name.split(' ')[0]}`)).toBeVisible();
 
-    await expect(packBar(page)).toContainText('₹4,000');
+    await expect(figure(page, 'Owed now')).toContainText('₹4,000');
     const [pkg] = await packagesOf(token, clientId);
     expect(Number(pkg.amountPaid)).toBe(5000);
     expect(Number(pkg.amountDue)).toBe(4000);
@@ -94,16 +98,14 @@ test.describe('money', () => {
     const clientId = await createClient(token, name);
     await sellPack(token, clientId, await createPack(token, uniqueName('Eight'), 8, 6400));
 
-    await page.goto('/today');
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
-    await page.getByRole('dialog').getByRole('link', { name: /Record a payment/ }).click();
-    const panel = page.getByRole('dialog', { name: 'Record payment' });
+    await startAdd(page, 'payment');
+    const panel = page.getByRole('dialog', { name: 'Record a payment' });
     await expect(panel).toBeVisible();
     await pickOption(page, '#rp-client', name);
     // Their one pack is picked, with what it owes.
     await expect(page.locator('#rp-amount')).toHaveValue(/^6,?400/);
-    await panel.getByRole('button', { name: 'Cash', exact: true }).click();
-    await panel.getByRole('button', { name: 'Record payment' }).click();
+    await panel.getByRole('radio', { name: 'Cash', exact: true }).click();
+    await panel.getByRole('button', { name: 'Record ₹6,400' }).click();
     await expect(panel).toBeHidden();
 
     const [pkg] = await packagesOf(token, clientId);
@@ -122,7 +124,7 @@ test.describe('money', () => {
     await expect(page.locator('.msg--ok')).toContainText('Marked');
 
     await page.goto(`/clients/${clientId}/payments`);
-    await expect(packBar(page)).toContainText('11 / 12');
+    await expect(figure(page, 'Pack left')).toContainText('11 of 12');
     const [pkg] = await packagesOf(token, clientId);
     expect(pkg.sessionsRemaining).toBe(11);
   });
@@ -140,7 +142,9 @@ test.describe('money', () => {
     await expect(page.getByText('Pack sold')).toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
 
-    await expect(packBar(page)).toHaveCount(0);
+    // With no pack the tab goes back to its empty state: no summary strip, only the way to sell one.
+    await expect(page.getByText('The pack is gone')).toBeVisible();
+    await expect(page.getByRole('main').getByRole('term').filter({ hasText: 'Pack left' })).toHaveCount(0);
     await expect.poll(async () => (await packagesOf(token, clientId)).length).toBe(0);
   });
 

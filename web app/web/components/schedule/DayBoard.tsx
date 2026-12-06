@@ -240,7 +240,13 @@ export function DayBoard({
                     it.kind === 'gap' ? (
                       <div className="dayb__r dayb__r--gap" key={`g${it.at}`}>
                         <span className="dayb__t">{formatMinute(it.at)}</span>
-                        <button type="button" className="dayb__gap" onClick={() => onBook(day.at, it.at)}>
+                        <button
+                          type="button"
+                          className="dayb__gap"
+                          onClick={() => onBook(day.at, it.at)}
+                          /* The same name as the hour track's gaps; the visible one drops *until* on a phone. */
+                          aria-label={`Free from ${formatMinute(it.at)} until ${formatMinute(it.to)}. Book.`}
+                        >
                           {/* The phone puts the time inside the box and drops *until*. */}
                           <span>
                             <i className="dayb__gt">{formatMinute(it.at).replace(/ [AP]M$/, '')}</i>
@@ -382,7 +388,7 @@ function SessionRow({
       <div className={cls}>
         {isLive && <span className="dayb__nowtag">Now {formatMinute(nowMin)}</span>}
         <Avatar name={s.clientName} id={s.clientId} />
-        <button type="button" className="dayb__who" onClick={onOpen}>
+        <button type="button" className="dayb__who" onClick={onOpen} aria-label={whoLabel(s, p.startMinute, p.endMinute, p.clashesWith)}>
           <b>
             {s.clientName}
             {s.noPack && <em className="dayb__tag dayb__tag--warn">No pack</em>}
@@ -401,6 +407,19 @@ function SessionRow({
 }
 
 type MarkState = ReturnType<ReturnType<typeof useMarkRows>['stateOf']>;
+
+/** A row's name for a screen reader: who and WHEN first. The visible row puts the time in a column beside the button,
+ *  so without this every 6:00 and 7:15 row on a day read as the bare client name — the time the old blocks led with. */
+function whoLabel(s: ScheduleSession, startMinute: number, endMinute: number, clashesWith: string[]): string {
+  return [
+    s.clientName,
+    `${formatMinute(startMinute)} to ${formatMinute(endMinute)}`,
+    s.noPack ? 'no pack covers it' : null,
+    s.mode === 'remote' ? 'online' : null,
+    clashesWith.length ? `overlaps ${clashesWith.join(', ')}` : null,
+    s.detail || null,
+  ].filter(Boolean).join(', ');
+}
 
 /** The row's state and its verb — one place, so the agenda and the hour track
  *  can never disagree about what a session is waiting for. */
@@ -581,7 +600,12 @@ function HourTrack({
                       }}
                     >
                       {!short && !split && <Avatar name={s.clientName} id={s.clientId} />}
-                      <button type="button" className="dayb__who" onClick={() => onOpenSession(s.id)}>
+                      <button
+                        type="button"
+                        className="dayb__who"
+                        onClick={() => onOpenSession(s.id)}
+                        aria-label={whoLabel(s, p.startMinute, p.endMinute, p.clashesWith)}
+                      >
                         <b>
                           <span className="dayh__name">{s.clientName}</span>
                           {s.noPack && <em className="dayb__tag dayb__tag--warn">No pack</em>}

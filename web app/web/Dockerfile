@@ -34,5 +34,10 @@ EXPOSE 3000
 ENV NODE_ENV=production
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
+# India time on the server, as in every trainer's browser. Today and Schedule are rendered on the server with
+# `lib/today/time.ts`, which reads LOCAL time (`getHours`, `startOfDay` …); on a UTC host (App Platform, the e2e stack)
+# the server drew a day 5½ hours behind the browser — React threw a hydration error (#418) on every load, and between
+# midnight and 5:30 AM IST the server rendered yesterday. Node's bundled ICU resolves the zone; alpine needs no tzdata.
+ENV TZ=Asia/Kolkata
 
 CMD ["node", "server.js"]

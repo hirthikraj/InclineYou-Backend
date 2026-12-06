@@ -611,7 +611,8 @@ function PhoneHead({ data }: { data: SessionDetailData }) {
       <div className="sxr-me__r">
         <span className="av av--md" style={{ background: avatarToken(s.clientId) }}>{initials(s.clientName)}</span>
         <div className="sxr-me__t">
-          <b>{s.clientName}</b>
+          {/* The page's heading on a phone, where the desk's `.ph` (and its h1) is hidden. */}
+          <h1 className="sxr-me__n">{s.clientName}</h1>
           {meta && <span>{meta}</span>}
         </div>
         {up?.prepAvailable && (

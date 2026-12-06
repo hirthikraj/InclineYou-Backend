@@ -28,7 +28,7 @@ async function assessmentsOf(token: string, clientId: string): Promise<Assessmen
 
 test.describe('assessments', () => {
   test('the trainer sends the weekly check-in, the client hands it in on their phone, the trainer marks it reviewed', async ({ page, context, browser, baseURL }, info) => {
-    test.setTimeout(120_000);
+    test.slow();
     const token = coachToken(info.project.name);
     await weeklyTemplate(token);
     const invite = await invitedClient(token, 'Isha');
@@ -62,7 +62,9 @@ test.describe('assessments', () => {
     // Trainer: it waits under To review; open it and mark it reviewed.
     const [done] = await assessmentsOf(token, invite.clientId);
     await page.goto(`/clients/assessments/${done.id}`);
-    await expect(page.getByText('72.5').first()).toBeVisible();
+    // "This check-in: 72.5 kg" — under the phone's Measurements cards, and under the desk's measurement table.
+    await expect(page.getByRole('main').getByRole('definition').filter({ hasText: /^72\.5 kg$/ }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('Knee felt fine this week.')).toBeVisible();
     await page.getByRole('button', { name: 'Mark as reviewed' }).click();
     await expect.poll(async () => (await assessmentsOf(token, invite.clientId))[0]?.reviewedAt).not.toBeNull();
   });

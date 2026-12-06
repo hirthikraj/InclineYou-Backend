@@ -5,7 +5,7 @@ Two kinds of test, run separately:
 | | What it checks | Where | Time |
 | --- | --- | --- | --- |
 | **Backend tests** | The API and database rules: sign-in, the allowlist, money and the rest (about 900 tests) | `backend/` | ~2 min |
-| **Browser tests** | The whole app in a real browser at phone size: frontend, backend and database together (112 tests) | `web app/web/` | ~1 min, plus the first build |
+| **Browser tests** | The whole app in a real browser at two phone sizes and on a desktop screen: frontend, backend and database together (171 runs: 57 tests × 3 sizes) | `web app/web/` | ~2½ min, plus the first build |
 
 Docker must be running for both.
 
@@ -131,13 +131,22 @@ npm run e2e         # load the test accounts, then run every test
 npm run e2e:down    # stop the stack and delete its database
 ```
 
-The first `e2e:up` takes a few minutes to build; later ones are faster. When the tests pass you should see `112 passed`.
+The first `e2e:up` takes a few minutes to build; later ones are faster. When the tests pass you should see `171 passed`.
 
 **After changing any code, run `npm run e2e:up` again before `npm run e2e`.** That rebuilds the app; without it, the tests run against the old build.
 
 ### What the tests cover
 
-Each test runs on two phone sizes, Pixel 7 and iPhone 14.
+Each test runs on three screens: two phone sizes, Pixel 7 and iPhone 14, and a 1440×900 desktop (added 6 Dec 2026).
+The desktop is a different layout, not a wider phone: a sidebar instead of the bottom bar, side panels, the week's time
+grid, the log console's side columns. Where a test starts from the phone's **+** button, the desktop goes in through
+that screen's own button instead (`startAdd` in `e2e/helpers.ts`): Clients → *Add client*, Today → *New session*,
+Payments → *Record a payment*. *Log a workout* has no desktop button anywhere, so the desktop test opens `/sessions/new`
+directly.
+
+One more test, `e2e/page-errors.spec.ts`, opens the main trainer screens and fails on any uncaught error in the browser.
+It caught the web server running on UTC: Today and Schedule were rendered 5½ hours behind the trainer's browser (React
+error #418 on every load), now fixed with `TZ=Asia/Kolkata` in the web `Dockerfile`.
 
 1. A number not on the allowlist is sent no code and never gets in *(smoke test)*
 2. A paused number is refused at the code, with the reason
@@ -152,8 +161,8 @@ Two more smoke tests check that the sign-in page loads and that pages needing a 
 
 **Session logging** (`e2e/session-logging.spec.ts`):
 
-1. A walk-in, start to finish: the **+** button → *Log a workout* → pick the client → add an exercise from the library → log two sets on the phone's number pad (40 kg × 10, 42.5 kg × 8) → *Finish the log* → *Mark the session done*. The booking then shows Done with both sets.
-2. A logged set is saved on the server: it is still there after a reload, and un-logging it survives a reload too.
+1. A walk-in, start to finish: the **+** button → *Log a workout* → pick the client → add an exercise from the library → log two sets in the set-in-focus console (40 kg × 10, 42.5 kg × 8, typed into the Weight and Reps steppers, then *Done · set n*) → *Finish* → *Mark the session done*. The session page then shows Done with both sets.
+2. A logged set is saved on the server: it is still there after a reload, and deleting it (*Edit* → *Delete this set*) survives a reload too.
 3. A session booked for today is started from the picker's *Booked today*.
 4. A client who didn't come is marked *No-show · no charge*, and the no-show can be taken back.
 5. A client who hasn't consented can't be logged a third time (two sessions are allowed before they accept their invite).
@@ -163,7 +172,7 @@ Two more smoke tests check that the sign-in page loads and that pages needing a 
 1. A template is built on the phone: named, 1 day a week, 4 weeks, a workout with bench press at 3 × 10 @ 40 kg. It saves by itself, and the saved sets are checked on the server.
 2. A ready-made program is copied into the trainer's templates as "… (copy)".
 3. A template is assigned to a client on fixed days. The booked session then shows on Schedule (tomorrow, 6:00 AM).
-4. A program session's log opens with its planned sets filled in (40 × 10), and one tap logs a planned set.
+4. A program session's log opens with set 1 in focus and the plan's numbers offered (40 × 10), and one tap (*Done · set 1*) logs it.
 5. A client on a 2-day plan is re-assigned a 3-day template on fixed days, and ends up with three weekly slots. (This was refused until 30 Nov 2026; see `postApply` in `lib/programs/api.ts`.)
 
 **Money** (`e2e/money.spec.ts`):
@@ -233,6 +242,14 @@ The browser runs in India time (`timezoneId: 'Asia/Kolkata'`), so "today", "tomo
 
 These feature tests don't sign in on the screen. They use the session of one test trainer, `+9190000p0008` (`e2e/coach.ts`), and each test creates its own client with a unique name, so they can run in parallel. Clients pile up on a stack that stays up; `npm run e2e:down` clears them.
 
+**After the UI revamp (6 Dec 2026)** the suite was brought up to the redesigned screens: 50 of 112 had failed on
+changed labels and flows (the six-part setup, the add-client preview card, the Payments tab's summary strip and payment
+sheet, the booking panel, the day board, the set-in-focus log console, Today's row menu, the template dialog). Three
+app fixes came out of it: the log console's heading had no accessible name on a phone, the day board's session buttons
+had lost their time from their accessible name (and the agenda's gaps had none), and the session pages had no `<h1>` on a
+phone. The console's set rows carry `data-set` / `data-state` (done · active · pending · skipped) and its count
+`data-testid="set-summary"`, so the tests do not depend on its wording.
+
 ### If a test fails
 
 ```bash
@@ -247,15 +264,63 @@ This opens a report in your browser. Each failure has a screenshot, a video and 
 npx playwright test --headed                    # watch the browser while the tests run
 npx playwright test --ui                        # interactive: pick tests and step through them
 npx playwright test -g "wrong code"             # only tests whose name matches
-npx playwright test --project=pixel-7           # one phone size only
+npx playwright test --project=pixel-7           # one screen only: pixel-7, iphone-14 or desktop
 E2E_SMOKE=1 npx playwright test                 # only the 3 smoke tests
 E2E_SMOKE=1 E2E_BASE_URL=https://your-live-site npx playwright test
                                                 # smoke tests against the live site (no sign-in, no messages)
 ```
 
+### Run one test with the browser visible
+
+From `web app/web/`, with the test stack up (`npm run e2e:up`):
+
+```bash
+npx playwright test e2e/money.spec.ts --headed                  # one spec file
+npx playwright test -g "part payment" --headed                  # one test, by part of its name
+npx playwright test e2e/schedule.spec.ts:67 --headed            # one test, by file and line number
+npx playwright test -g "part payment" --headed --project=pixel-7
+                                                                # one screen (otherwise it runs three times, once per size)
+npx playwright test -g "part payment" --project=pixel-7 --debug # Playwright Inspector: headed, paused, one step at a time
+npx playwright test --ui                                        # pick a test, watch it, step back through every action
+```
+
+The feature tests sign in using a session that `npm run e2e` saves, so run the whole suite once before running a single
+test (otherwise you get "No saved token").
+
+### Run it slowly, to watch
+
+Playwright has no command-line flag for this, so the config reads `E2E_SLOWMO`: a pause in milliseconds before every
+click, keystroke and page load. Use it with `--headed` so there is something to watch:
+
+```bash
+E2E_SLOWMO=500 npx playwright test -g "part payment" --headed --project=desktop   # one test, half a second per action
+E2E_SLOWMO=1000 npx playwright test e2e/schedule.spec.ts --headed --project=pixel-7 --workers=1
+                                                                                   # a whole file, one test at a time
+```
+
+Under `E2E_SLOWMO` a test may take up to 10 minutes before it times out (normally 1 minute), so a slowed test isn't failed
+for being slow. Use it on one test or one file: the whole suite at 500 ms takes a very long time. Waiting for something to
+appear is not slowed, only the actions. To pause and step yourself instead, use `--debug`.
+
+### Run the tests one at a time
+
+By default the tests run side by side in several browsers at once (`fullyParallel` in `playwright.config.ts`). One worker
+runs them one after another, in file order:
+
+```bash
+npx playwright test --workers=1                          # the whole suite, one test at a time
+npx playwright test --workers=1 --project=desktop        # one screen only, one at a time
+npx playwright test e2e/money.spec.ts --workers=1        # one file, its tests in order
+npx playwright test --workers=1 --headed                 # one at a time, with the browser visible
+npx playwright test --workers=1 -x                       # stop at the first failure
+```
+
+Expect 10 minutes or more for the whole suite this way, against about 2½ in parallel. The sign-in resend test alone waits
+out the real 30-second countdown on each screen.
+
 ### Test accounts
 
-The accounts are in `e2e/test-accounts.sql`, which only the test setup loads; it is never a Flyway migration. Numbers are `+9190000` + project (`1` = Pixel 7, `2` = iPhone 14) + a slot (`0001`–`0007`, admin `0099`), for example `+919000010001`. Each test has its own number, so tests never get in each other's way. `+91900009…` numbers are never on the list: they are the "stranger".
+The accounts are in `e2e/test-accounts.sql`, which only the test setup loads; it is never a Flyway migration. Numbers are `+9190000` + project (`1` = Pixel 7, `2` = iPhone 14, `3` = desktop) + a slot (`0001`–`0007`, admin `0099`), for example `+919000010001`. Each test has its own number, so tests never get in each other's way. `+91900009…` numbers are never on the list: they are the "stranger".
 
 Setup puts every account back to a clean state each time, so `npm run e2e` can be run as often as you like on the same stack.
 

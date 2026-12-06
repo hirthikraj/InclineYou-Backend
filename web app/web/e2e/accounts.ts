@@ -1,6 +1,6 @@
 /**
  * The test accounts (e2e/test-accounts.sql) and the stack's fixed code. One number per test per browser project:
- * `+9190000` · project (1 = Pixel 7, 2 = iPhone 14) · a four-digit slot. A number is never shared between two tests, so
+ * `+9190000` · project (1 = Pixel 7, 2 = iPhone 14, 3 = desktop) · a four-digit slot. A number is never shared between two tests, so
  * no test can trip another's resend wait or lock.
  */
 import { execSync } from 'node:child_process';
@@ -31,10 +31,10 @@ export type Slot = keyof typeof SLOTS;
 /** The slots global-setup.ts opens a finished trainer account on. */
 export const TRAINER_SLOTS: Slot[] = ['login', 'wrongCode', 'resend', 'stayIn', 'signOut', 'revokedLive', 'paused', 'coach', 'admin'];
 
-export const PROJECTS = [1, 2] as const;
+export const PROJECTS = [1, 2, 3] as const;
 
-export function projectNumber(projectName: string): 1 | 2 {
-  return projectName.startsWith('iphone') ? 2 : 1;
+export function projectNumber(projectName: string): 1 | 2 | 3 {
+  return projectName.startsWith('iphone') ? 2 : projectName === 'desktop' ? 3 : 1;
 }
 
 export function phoneFor(project: number, slot: Slot): string {

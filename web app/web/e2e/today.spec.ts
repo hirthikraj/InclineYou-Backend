@@ -25,7 +25,7 @@ function rowOf(page: Page, name: string) {
 
 test.describe('today’s queue', () => {
   test('a client who owes is raised, and Remind drafts their WhatsApp message with the amount', async ({ page, context, baseURL }) => {
-    test.setTimeout(90_000);
+    test.slow();
     const { token } = await freshTrainer();
     await actAsTrainer(context, token, baseURL!);
     const client = await clientWithPhone(token, 'Meera');
@@ -71,8 +71,9 @@ test.describe('today’s queue', () => {
 
     await page.goto('/today');
     await expect(rowOf(page, client.name)).toContainText('₹6,000 due');
-    await page.getByRole('button', { name: `Snooze or dismiss ${client.name}’s row` }).click();
-    await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+    // Snooze and Dismiss moved into the row's actions menu (Today revamp).
+    await page.getByRole('button', { name: `Actions for ${client.name}` }).click();
+    await page.getByRole('menuitem', { name: 'Dismiss', exact: true }).click();
     await expect(page.getByText(/^Dismissed: this will not be raised again/)).toBeVisible();
 
     await page.reload();

@@ -168,7 +168,9 @@ export function LogHead({
         <div className="lgx-hd__t">
           <h1>
             <span className="lgx-hd__full">{title}</span>
-            <span className="lgx-hd__short" aria-hidden="true">{title.replace(clientName, clientName.split(' ')[0])}</span>
+            {/* No aria-hidden: CSS shows exactly one of the two, and a hidden span is already out of the accessibility tree.
+                With it, a phone's heading had no name at all. */}
+            <span className="lgx-hd__short">{title.replace(clientName, clientName.split(' ')[0])}</span>
           </h1>
           <p>
             <span className="lgx-hd__clockm tnum">{elapsed === null ? null : <>{hms(elapsed)} · </>}</span>
@@ -233,7 +235,7 @@ export function LogList({
 }) {
   return (
     <aside className="lgx-list" aria-label="Today's exercises">
-      <p className="lgx-list__k">
+      <p className="lgx-list__k" data-testid="set-summary">
         <b className="tnum">{setsLogged}</b> of {setsPlanned} sets
         {volumeKg > 0 ? <> · {volumeKg.toLocaleString('en-IN')} kg moved</> : null}
       </p>
@@ -386,7 +388,7 @@ export function SetFocus({
           if (row.done) {
             const extras = [row.rpe != null ? `RPE ${trim(row.rpe)}` : null, row.note].filter(Boolean).join(' · ');
             return (
-              <li key={row.number}>
+              <li key={row.number} data-set={row.number} data-state="done">
                 <div className="lgx-done" data-pr={row.pr || undefined}>
                   <span className="lgx-done__n" aria-hidden="true"><Tick size={13} /></span>
                   <span className="lgx-done__k">Set {row.number}</span>
@@ -407,7 +409,7 @@ export function SetFocus({
           }
           if (isSkipped(row.number)) {
             return (
-              <li key={row.number}>
+              <li key={row.number} data-set={row.number} data-state="skipped">
                 <div className="lgx-pend lgx-pend--skip">
                   <span className="lgx-pend__n">{row.number}</span>
                   <span>Skipped · stays not done</span>
@@ -418,7 +420,7 @@ export function SetFocus({
           }
           if (active && row.number === active.number) {
             return (
-              <li key={row.number}>
+              <li key={row.number} data-set={row.number} data-state="active">
                 <ActiveSet
                   view={view}
                   row={row}
@@ -438,7 +440,7 @@ export function SetFocus({
             );
           }
           return (
-            <li key={row.number}>
+            <li key={row.number} data-set={row.number} data-state="pending">
               <button type="button" className="lgx-pend" onClick={() => setPicked({ card: id, n: row.number })}>
                 <span className="lgx-pend__n">{row.number}</span>
                 <span className="lgx-pend__v">{offered(row, drafts[key]) || row.targetSaid || 'Nothing planned'}</span>

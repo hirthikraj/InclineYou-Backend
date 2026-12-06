@@ -31,7 +31,8 @@ async function openAccount(page: Page, phone: string): Promise<void> {
 
 async function nameStep(page: Page, name: string): Promise<void> {
   await page.getByRole('textbox', { name: 'Your name' }).fill(name);
-  await page.getByRole('radiogroup', { name: 'Gender' }).getByRole('button', { name: 'Woman' }).click();
+  // The redesigned name step (5 Dec 2026) asks gender as "You are", one radio per answer.
+  await page.getByRole('radiogroup', { name: 'You are' }).getByRole('radio', { name: 'Woman' }).click();
 }
 
 /** The new trainer's own profile, read as the app reads it: with the session the browser now holds. */
@@ -42,32 +43,34 @@ async function myProfile(page: Page): Promise<{ name: string; experienceBand: st
 
 test.describe('new trainer setup', () => {
   test('a new trainer answers setup, skips what can wait, and lands on Today', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.slow();
     const phone = newTrainerNumber();
     await openAccount(page, phone);
 
     await nameStep(page, 'Lakshmi Iyer');
-    await page.getByRole('button', { name: 'Continue' }).click();
-    // Packs, payment and working hours can wait.
-    for (const step of ['packs', 'payment', 'hours']) {
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+
+    // Six parts since 5 Dec 2026: about you · how you coach · when you work · what you sell · getting paid · known for.
+    await expect(page).toHaveURL(/\/setup\/coach$/);
+    await page.getByRole('radio', { name: /On my own/ }).click();
+    await page.getByRole('checkbox', { name: /At their home/ }).click();
+    await page.getByRole('button', { name: /^Continue/ }).click();
+    // Hours, packs and payment can wait.
+    for (const step of ['hours', 'packs', 'payment']) {
       await expect(page).toHaveURL(new RegExp(`/setup/${step}$`));
-      await page.getByRole('button', { name: 'Skip this step' }).or(page.getByRole('link', { name: 'Skip this step' })).first().click();
+      await page.getByRole('button', { name: 'Skip this step' }).first().click();
     }
-    await expect(page).toHaveURL(/\/setup\/experience$/);
-    await page.getByRole('radiogroup', { name: 'How long you have been coaching' }).getByRole('radio', { name: '3–5 years' }).click();
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page).toHaveURL(/\/setup\/specialities$/);
-    await page.getByRole('group', { name: 'Specialities' }).getByRole('button', { name: 'Strength & conditioning' }).click();
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page).toHaveURL(/\/setup\/certifications$/);
-    await page.getByRole('button', { name: 'Skip this step' }).or(page.getByRole('link', { name: 'Skip this step' })).first().click();
-    await expect(page).toHaveURL(/\/setup\/languages$/);
-    await page.getByRole('group', { name: 'Languages' }).getByRole('button', { name: 'Tamil' }).click();
-    await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    // The four profile questions are one page now ("What are you known for"), whichever of their routes it opens on.
+    await expect(page).toHaveURL(/\/setup\/(experience|specialities|certifications|languages)$/);
+    await expect(page.getByRole('heading', { name: /What are you known for/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Strength & conditioning', exact: true }).click();
+    await page.getByRole('radiogroup', { name: 'Years coaching' }).getByRole('radio', { name: '3–5 years' }).click();
+    await page.getByRole('button', { name: /^Tamil/ }).click();
+    await page.getByRole('button', { name: 'Finish setup' }).click();
 
     await expect(page).toHaveURL(/\/setup\/done$/);
-    await expect(page.getByRole('heading', { name: 'You’re set up, Lakshmi' })).toBeVisible();
-    await page.getByRole('link', { name: 'Go to today' }).or(page.getByRole('button', { name: 'Go to today' })).first().click();
+    await expect(page.getByRole('heading', { name: 'You’re set up, Lakshmi.' })).toBeVisible();
+    await page.getByRole('link', { name: 'Go to Today' }).click();
     await expectToday(page);
 
     const me = await myProfile(page);
@@ -89,7 +92,7 @@ test.describe('new trainer setup', () => {
   test('setup cannot be left before the trainer has a name', async ({ page }) => {
     const phone = newTrainerNumber();
     await openAccount(page, phone);
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Add your name to continue' }).click();
     await expect(page.getByText('Your name is the one thing we can’t skip.')).toBeVisible();
     await expect(page).toHaveURL(/\/setup\/name$/);
   });
