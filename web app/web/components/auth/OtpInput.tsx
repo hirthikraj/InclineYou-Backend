@@ -44,6 +44,7 @@ export function OtpInput({
       <input
         ref={inputRef}
         className="otp__in"
+        data-testid="otp-input"
         // The three attributes that make an SMS code arrive by itself. Chrome
         // and Safari both key the autofill suggestion off `one-time-code`.
         inputMode="numeric"

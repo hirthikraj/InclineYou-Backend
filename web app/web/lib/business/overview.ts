@@ -162,6 +162,7 @@ export interface ActivityLine {
   at: number;
   text: string;
   amount: number | null;
+  packageId: string;
 }
 
 /**
@@ -176,6 +177,7 @@ export function activityLines(items: OverviewActivity[]): ActivityLine[] {
       : a.kind === 'write_off' ? 'had an amount written off'
       : 'was refunded',
     amount: a.amount,
+    packageId: a.packageId,
   }));
 }
 

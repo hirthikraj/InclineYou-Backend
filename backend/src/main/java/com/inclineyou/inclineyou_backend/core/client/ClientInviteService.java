@@ -1,5 +1,6 @@
 package com.inclineyou.inclineyou_backend.core.client;
 
+import com.inclineyou.inclineyou_backend.shared.util.WhatsAppLink;
 import com.inclineyou.inclineyou_backend.core.client.dto.BulkInviteRequest;
 import com.inclineyou.inclineyou_backend.core.client.dto.BulkInviteResult;
 import com.inclineyou.inclineyou_backend.core.client.dto.InviteCreated;
@@ -11,8 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -164,10 +163,9 @@ public class ClientInviteService {
                 + "your workouts. Tap to join: " + link;
     }
 
-    /** {@code wa.me} takes digits only, and %20 rather than + for a space. */
+    /** Digits only for the number and %20 for a space; {@link WhatsAppLink} says why it is not {@code wa.me}. */
     static String waUrl(String phone, String text) {
-        return "https://wa.me/" + phone.replaceAll("\\D", "") + "?text="
-                + URLEncoder.encode(text, StandardCharsets.UTF_8).replace("+", "%20");
+        return WhatsAppLink.withText(phone, text);
     }
 
     /** Sign-up stores the phone number as the trainer's name until setup asks for a real one; a number is not a name. */

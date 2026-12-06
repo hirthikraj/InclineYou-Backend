@@ -87,6 +87,20 @@ queue, despite `InclineYou-Client-Portal-Spec.md` asking for a PWA.
 
 ---
 
+## Security headers and backend paths (pre-launch review, 29 Nov 2026)
+
+- **`proxy.ts` sets a nonce-based CSP on every page** (`script-src 'nonce-…' 'strict-dynamic'`, `frame-ancestors 'self'`,
+  `connect-src 'self'`, `worker-src 'self'` for `/sw.js`). The root layout reads `x-nonce` (which makes every page
+  dynamic) and passes it to `NoFlashScript`. **Any new inline `<script>` needs that nonce or it is blocked**; a
+  third-party script, frame or `fetch` from the browser needs a CSP change, which breaks the *browser talks only to
+  Next* rule anyway. `style-src` keeps `'unsafe-inline'` (React `style={…}`) and must not gain a nonce, which would turn
+  it off. The fixed headers (HSTS outside dev, nosniff, Referrer-Policy, `X-Frame-Options: SAMEORIGIN`,
+  Permissions-Policy) are in `next.config.ts`, and `poweredByHeader` is off.
+- **Every backend URL goes through `backendUrl(path)`** (`lib/http/path.ts`): under `/v1/`, no dot segments (plain or
+  encoded), backslash, `#` or whitespace — so an id handed to a server action cannot steer a call to another route. Do
+  not write `${BASE}${path}` again.
+- `inclineyou_pending_phone` is httpOnly now; the verify screen reads it on the server.
+
 ## Talking to the backend
 
 **The browser NEVER reaches Spring.** `lib/auth/api.ts` is `server-only` and
@@ -488,6 +502,17 @@ subtree out, and five of those are live shell screens.
   for three destinations, so these screens cannot verify themselves from the
   token, and guessing is actively harmful. `verifyCode` records the wall in
   `inclineyou_wall`; no cookie means a stale bookmark and a fresh sign-in.
+- **Invite-only sign-up (V52, 29 Nov 2026).** `verifyCode` can now be refused
+  *after* a right code: `INVITE_ONLY` (the number is not on the admin's allowlist
+  and has no invite) and `ACCESS_PAUSED` (an admin paused it) are the `OtpFailure`
+  kinds `inviteOnly` / `paused`, drawn on the verify screen in amber with a lock —
+  another code gets the same answer, so the copy says *use a different number*.
+  `claimTrainer` reads the same two codes (an invited client's pending token can
+  still reach *I'm a trainer*). The list lives at **`/admin/allowlist`**
+  (`components/admin/AllowlistPanel.tsx`, `lib/admin/`): the page 404s unless the
+  backend answers, and the account menu shows it only when `/v1/trainers/me` says
+  `admin: true` (`ADMIN_ACCOUNT` in `nav.tsx`). Pause and remove are row actions,
+  with the remove confirm on the row — no browser dialog.
 - **Known gap:** `destinationFor` routes a legacy `paused` role to
   `/sign-in/paused`, but `verifyCode` bails first because that response carries no
   token — so the screen is unreachable from a verify.

@@ -1,3 +1,4 @@
+import { waSendUrl } from '@/lib/text/whatsapp-link';
 import type { ClientPackageWire, ClientPaymentWire } from '@/lib/clients/client-api';
 
 /**
@@ -260,12 +261,12 @@ export function invoiceMessage(input: {
   return lines.join('\n');
 }
 
-/** `https://wa.me/…` for a 10-digit Indian number, or null if there is none. */
+/** A WhatsApp link with the message typed, for a 10-digit Indian number, or null if there is none. */
 export function whatsappUrl(phone: string | null | undefined, message: string): string | null {
   const digits = (phone ?? '').replace(/\D/g, '');
   if (digits.length < 10) return null;
   const e164 = digits.length === 10 ? `91${digits}` : digits;
-  return `https://wa.me/${e164}?text=${encodeURIComponent(message)}`;
+  return waSendUrl(e164, message);
 }
 
 /**

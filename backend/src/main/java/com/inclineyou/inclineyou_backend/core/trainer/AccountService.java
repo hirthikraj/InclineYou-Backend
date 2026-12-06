@@ -91,6 +91,7 @@ public class AccountService {
     private final OtpAbuseGuard abuse;
     private final StepUpService stepUp;
     private final SessionStore sessions;
+    private final com.inclineyou.inclineyou_backend.core.allowlist.AllowlistService allowlist;
     private final com.inclineyou.inclineyou_backend.core.client.ClientStateService clientStates;
     private final com.inclineyou.inclineyou_backend.core.client.ClientJdbcRepository clients;
 
@@ -153,6 +154,8 @@ public class AccountService {
             throw AccountRuleException.phoneTaken();
         }
         sessions.revokeOthers(trainerId.toString(), currentSessionHash(rawToken), Instant.now(), SessionStore.PHONE_CHANGED);
+        // Invite-only (V52): the allowance is the person's, so it moves with them — or the new number's next sign-in is refused.
+        allowlist.followPhone(previous, newPhone);
 
         log.info("trainer {} changed phone {} → {}", trainerId, masked(previous), masked(newPhone));
         return new PhoneChangedResponse(newPhone);

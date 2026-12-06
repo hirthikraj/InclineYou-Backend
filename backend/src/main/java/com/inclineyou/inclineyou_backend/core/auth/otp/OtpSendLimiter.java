@@ -58,7 +58,30 @@ public class OtpSendLimiter {
     public void check(String phone, Instant now) {
         var otp = props.getOtp();
 
-        // The day's ceiling first. When both limits apply it is the longer wait, and quoting the 30-second one would be a promise the next request breaks.
+        // The resend ladder FIRST, and the day's ceiling only for a request that passed it (pre-launch review, 29 Nov 2026).
+        // The order used to be the other way round, so a request the ladder refused still spent one of the day's ten — and
+        // ten quick requests for somebody else's number, from a couple of addresses, locked its owner out of sign-in for
+        // 24 hours. Now only a request that is going on to send can spend the allowance.
+        var ladder = otp.getResendLadderSeconds();
+        if (ladder != null && !ladder.isEmpty()) {
+            Instant windowStart = now.minus(Duration.ofMinutes(otp.getSendWindowMinutes()));
+            long sentInWindow = store.countSendsSince(phone, windowStart);
+            Instant lastSent = sentInWindow == 0 ? null : store.lastSentAt(phone);
+            if (lastSent != null) {
+                int step = (int) Math.min(sentInWindow, ladder.size()) - 1;
+                Instant readyAt = lastSent.plusSeconds(ladder.get(step));
+                if (readyAt.isAfter(now)) {
+                    // Quote the longer wait when both apply, or the next request contradicts this one. The ceiling is
+                    // only READ here: an empty bucket's tryConsume takes nothing, so it is asked only once it is empty.
+                    if (!buckets.hasToken("otp:day:" + phone, otp.getMaxSendsPerDay(), Duration.ofHours(24))) {
+                        var day = buckets.tryConsume("otp:day:" + phone, otp.getMaxSendsPerDay(), Duration.ofHours(24));
+                        if (!day.allowed()) throw new OtpThrottledException(day.retryAfterSeconds());
+                    }
+                    throw new OtpThrottledException(secondsUntil(now, readyAt));
+                }
+            }
+        }
+
         var daily = buckets.tryConsume(
                 "otp:day:" + phone,
                 otp.getMaxSendsPerDay(),
@@ -67,22 +90,6 @@ public class OtpSendLimiter {
         if (!daily.allowed()) {
             log.warn("OTP send refused for {}: {} in 24h", masked(phone), otp.getMaxSendsPerDay());
             throw new OtpThrottledException(daily.retryAfterSeconds());
-        }
-
-        var ladder = otp.getResendLadderSeconds();
-        if (ladder == null || ladder.isEmpty()) return;
-
-        Instant windowStart = now.minus(Duration.ofMinutes(otp.getSendWindowMinutes()));
-        long sentInWindow = store.countSendsSince(phone, windowStart);
-        if (sentInWindow == 0) return;
-
-        Instant lastSent = store.lastSentAt(phone);
-        if (lastSent == null) return;
-
-        int step = (int) Math.min(sentInWindow, ladder.size()) - 1;
-        Instant readyAt = lastSent.plusSeconds(ladder.get(step));
-        if (readyAt.isAfter(now)) {
-            throw new OtpThrottledException(secondsUntil(now, readyAt));
         }
     }
 

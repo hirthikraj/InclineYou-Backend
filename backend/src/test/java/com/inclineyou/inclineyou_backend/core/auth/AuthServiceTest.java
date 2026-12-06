@@ -65,7 +65,11 @@ class AuthServiceTest {
     @BeforeEach
     void setUp() {
         props.getPrivacy().setPolicyVersion("2026-09");
-        auth = new AuthService(appUserRepo, trainerRepo, otpService, tokens, tenantScope, props, clientLookup);
+        // The invite-only gate is off here (as for the whole suite); SignUpGateTest pins it.
+        props.getSignupGate().setEnabled(false);
+        var gate = new com.inclineyou.inclineyou_backend.core.allowlist.SignUpGate(props,
+                new com.inclineyou.inclineyou_backend.core.allowlist.AdminAccess(props), null);
+        auth = new AuthService(appUserRepo, trainerRepo, otpService, tokens, tenantScope, props, clientLookup, gate);
         when(otpService.verifyRequest(any(UUID.class), anyString())).thenReturn(PHONE);
     }
 

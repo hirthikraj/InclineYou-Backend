@@ -4,6 +4,7 @@ import { cache } from 'react';
 
 import { getToken } from '@/lib/auth/session';
 import { listAll, type ListEnvelope } from '@/lib/http/client';
+import { backendUrl } from '@/lib/http/path';
 
 /**
  * THE MONEY SCREEN'S DATA LAYER.
@@ -21,7 +22,6 @@ import { listAll, type ListEnvelope } from '@/lib/http/client';
  * without it.
  */
 
-const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 const TIMEOUT_MS = 8_000;
 
 export class MoneyApiError extends Error {
@@ -70,7 +70,7 @@ async function get<T>(path: string): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       headers: { authorization: `Bearer ${token}` },
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -90,7 +90,7 @@ export async function post<T>(path: string, body: unknown): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       method: 'POST',
       headers: {
         authorization: `Bearer ${token}`,
@@ -131,7 +131,7 @@ export async function patch<T>(path: string, body: unknown): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       method: 'PATCH',
       headers: {
         authorization: `Bearer ${token}`,

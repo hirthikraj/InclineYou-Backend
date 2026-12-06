@@ -194,7 +194,7 @@ function Hero({ home, first, whatsappUrl }: { home: PortalHomeWire; first: strin
 /** A sentence under the week that is never a reproach. */
 function weekLine(w: HomeWeek): string {
   if (w.done >= w.planned) return 'That’s the week. Anything more is a bonus.';
-  if (w.done === 0) return 'A fresh week — your first one is waiting.';
+  if (w.done === 0) return 'A fresh week of your plan — your first one is waiting.';
   return `${w.planned - w.done} to go — nice going.`;
 }
 
@@ -254,7 +254,12 @@ function WeekCard({ week, now, zone }: { week: HomeWeek; now: number; zone: stri
         </span>
       </CardHead>
       <CardBody>
-        <WeekDots days={strip} done={week.done} planned={week.planned} />
+        {/* "in week N", not "this week" (29 Nov 2026, F-5): this is the PLAN's week, which can roll over before the
+            calendar's — on a Sunday it read "0 of 3 this week" while the trainer's file said "2 of 3 this week". */}
+        <WeekDots
+          days={strip}
+          caption={<><b>{week.done}</b> of {week.planned} done in week {week.week}</>}
+        />
         <p className="small ink2 mt2">{weekLine(week)}</p>
       </CardBody>
       <CardBody flush divided>

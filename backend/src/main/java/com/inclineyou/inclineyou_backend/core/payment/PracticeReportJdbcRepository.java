@@ -92,14 +92,25 @@ public class PracticeReportJdbcRepository {
                 """, s.params(), (rs, i) -> new MonthAmounts(rs.getString("m"), rs.getBigDecimal("billed"), null));
     }
 
-    /** Paid payments per month by paid_at; {@code a} is collected, {@code b} the trainer's part of it. */
+    /**
+     * Paid payments per month by paid_at; {@code a} is collected (gross), {@code b} the trainer's part of it LESS the
+     * month's refunds by refunded_at — what the trainer kept, the same take-home as {@link MoneySummaryService}
+     * (29 Nov 2026, F-13: the Reports and Overview charts showed ₹93k beside an Overview take-home net of a ₹4,500 refund).
+     */
     public List<MonthAmounts> collectedByMonth(Span s) {
         return jdbc.query("""
-                SELECT to_char(y.paid_at AT TIME ZONE :tz, 'YYYY-MM') AS m, sum(y.amount) AS collected,
-                       sum(coalesce(sh.share, y.amount)) AS take_home
-                FROM payment y LEFT JOIN payment_trainer_share sh ON sh.payment_id = y.id
-                WHERE y.trainer_id = :tid::uuid AND y.deleted_at IS NULL AND y.status = 'paid'
-                  AND y.paid_at >= :fromAt AND y.paid_at < :toAt GROUP BY 1
+                SELECT m, sum(collected) AS collected, sum(take_home) AS take_home FROM (
+                    SELECT to_char(y.paid_at AT TIME ZONE :tz, 'YYYY-MM') AS m, y.amount AS collected,
+                           coalesce(sh.share, y.amount) AS take_home
+                    FROM payment y LEFT JOIN payment_trainer_share sh ON sh.payment_id = y.id
+                    WHERE y.trainer_id = :tid::uuid AND y.deleted_at IS NULL AND y.status = 'paid'
+                      AND y.paid_at >= :fromAt AND y.paid_at < :toAt
+                    UNION ALL
+                    SELECT to_char(y.refunded_at AT TIME ZONE :tz, 'YYYY-MM'), 0, -y.amount
+                    FROM payment y
+                    WHERE y.trainer_id = :tid::uuid AND y.deleted_at IS NULL AND y.status = 'refund'
+                      AND y.refunded_at >= :fromAt AND y.refunded_at < :toAt
+                ) x GROUP BY m
                 """, s.params(), (rs, i) -> new MonthAmounts(rs.getString("m"), rs.getBigDecimal("collected"),
                 rs.getBigDecimal("take_home")));
     }

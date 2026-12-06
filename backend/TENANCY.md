@@ -458,6 +458,7 @@ trainer's own `solo` tenant**. Teams and gyms start empty and fill from new work
 | `app_user` | A **person**, not a workspace. The whole requirement is that one person spans tenants; a column here would have to pick one. Reachable pre-auth. No RLS. |
 | `trainer` | An **identity and a public-facing profile**. It spans tenants for the same reason `app_user` does, and V33–V35 built it for an audience wider than any one tenant — the person deciding whether to accept an invite. Gets `home_tenant_id` (see §4). No RLS; scoped in app code. |
 | `otp_request` | Pre-authentication by definition — there is no tenant yet when the row is written. No RLS; already guarded by the attempt lock and send ceiling. |
+| `signup_allowlist` | V52, the invite-only gate. About a **person's number**, read at sign-in before anybody has a workspace. No RLS, like `app_user`; exposed only through `/v1/admin/**` to `ADMIN_PHONES`. |
 
 ### The tenant root
 

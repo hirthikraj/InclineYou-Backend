@@ -63,6 +63,13 @@ export function AccountAside({
         </span>
         <span aria-hidden="true">→</span>
       </Link>
+      {/* Which release this is (`package.json`, via next.config). When a trainer reports a problem, this is the first
+          thing to ask; RELEASES.md says what each version contains. */}
+      {process.env.NEXT_PUBLIC_APP_VERSION ? (
+        <p className="acx-ver">
+          App version <span className="mono">v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
+        </p>
+      ) : null}
     </Card>
   );
 }

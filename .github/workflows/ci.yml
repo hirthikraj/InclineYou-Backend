@@ -66,9 +66,18 @@ jobs:
           APP_DB_PASSWORD: ci_only_app_role_password
           JWT_SECRET: ci-only-secret-not-used-anywhere-real-32chars
 
-  app:
-    name: App (typecheck)
+  # The phone app (`app/`) is not in this repository and is out of v1, so it has
+  # no job here; the web is what launches first, so it is what CI gates.
+  web:
+    name: Web (typecheck + lint + build)
     runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: web app/web
+
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
 
     steps:
       - uses: actions/checkout@v4
@@ -76,14 +85,23 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # Next 16 needs Node 20.9+; 22 is what development runs.
+          node-version: '22'
           cache: npm
-          cache-dependency-path: app/package-lock.json
+          cache-dependency-path: web app/web/package-lock.json
 
       - name: Install dependencies
-        working-directory: app
         run: npm ci
 
       - name: TypeScript
-        working-directory: app
-        run: npm run typecheck
+        run: npx tsc --noEmit
+
+      # Warnings do not fail the job; errors do.
+      - name: Lint
+        run: npm run lint
+
+      # No env is needed: INCLINEYOU_API_URL falls back to localhost, and
+      # INVITE_COOKIE_SECRET / INCLINEYOU_PROXY_SECRET are read per request,
+      # never at build time. A build that starts needing one should fail here.
+      - name: Build
+        run: npm run build

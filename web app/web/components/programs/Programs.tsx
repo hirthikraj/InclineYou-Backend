@@ -305,9 +305,8 @@ function FirstRun({
               <div className="cert__firstm">
                 <h2 className="h5">Start from a plan that already works</h2>
                 <p className="small">
-                  {certifiedCount ?? recommended.length} blueprints written and reviewed by
-                  certified trainers. Copy one and it is yours — rename it, swap exercises, change
-                  the weeks. Nothing you do to your copy reaches anybody else&rsquo;s.
+                  {certifiedCount ?? recommended.length} ready-made programs from InclineYou. Copy one
+                  and it is yours — rename it, swap exercises, change the weeks. Nothing you do to your copy reaches anybody else&rsquo;s.
                 </p>
               </div>
 

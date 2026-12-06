@@ -114,5 +114,8 @@ public record TrainerResponse(
         String facebookUrl,
         /* ---- V65 (5 Dec 2026), appended last. ---- */
         /** A session's usual length in minutes; 60 unless the trainer said otherwise. */
-        int sessionMinutes
+        int sessionMinutes,
+        /* ---- V52 (29 Nov). Appended last. ---- */
+        /** True when this number is an InclineYou admin ({@code ADMIN_PHONES}): the web shows the allowlist page. */
+        boolean admin
 ) {}

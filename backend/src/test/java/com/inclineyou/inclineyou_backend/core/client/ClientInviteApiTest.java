@@ -74,7 +74,7 @@ class ClientInviteApiTest {
     }
 
     @Test
-    @DisplayName("201: a one-time link, a draft naming both people, a wa.me url — and only the token's hash is stored")
+    @DisplayName("201: a one-time link, a draft naming both people, a WhatsApp url — and only the token's hash is stored")
     void invites() throws Exception {
         MvcResult r = invite(client).andExpect(status().isCreated())
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
@@ -105,9 +105,9 @@ class ClientInviteApiTest {
         assertTrue(draft.startsWith("Hi Priya, Arun here."), draft);
         assertTrue(draft.endsWith(link), draft);
         String wa = JsonPath.read(json, "$.waUrl");
-        assertTrue(wa.startsWith("https://wa.me/919841022119?text="), wa);
-        assertEquals(draft, URLDecoder.decode(wa.substring(wa.indexOf("?text=") + 6), StandardCharsets.UTF_8));
-        assertFalse(wa.contains("+"), "wa.me takes digits and %20, never a plus");
+        assertTrue(wa.startsWith("https://api.whatsapp.com/send?phone=919841022119&text="), wa);
+        assertEquals(draft, URLDecoder.decode(wa.substring(wa.indexOf("&text=") + 6), StandardCharsets.UTF_8));
+        assertFalse(wa.contains("+"), "the link takes digits and %20, never a plus");
 
         var c = jdbc.queryForMap("SELECT membership_status, invited_at IS NOT NULL AS invited FROM client WHERE id = :c::uuid", Map.of("c", client.toString()));
         assertEquals("invited", c.get("membership_status"));

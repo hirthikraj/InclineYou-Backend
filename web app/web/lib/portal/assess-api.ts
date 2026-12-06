@@ -48,7 +48,7 @@ export interface AssessDetailWire {
   completedAt: number | null;
   version: string;
   /** `min` / `minInclusive`: the lowest reading each accepts (from V28; absent from an older backend, which means above 0). */
-  asked: { measurements: { key: string; label: string; group: string; unit: string; optional: boolean; min?: number; minInclusive?: boolean }[]; questions: QuestionWire[] };
+  asked: { measurements: { key: string; label: string; group: string; unit: string; optional: boolean; min?: number; minInclusive?: boolean; max?: number | null }[]; questions: QuestionWire[] };
   entry: { readings: Record<string, number>; answers: Record<string, AnswerWire> };
   weightHidden: boolean;
   healthNotice: string | null;

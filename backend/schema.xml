@@ -2890,6 +2890,7 @@
         <column name="google_reviews_url" type="varchar(500)" nullable="true" />
         <column name="website_url" type="varchar(500)" nullable="true" />
         <column name="facebook_url" type="varchar(500)" nullable="true" />
+        <column name="session_minutes" type="smallint" nullable="false" default="60" />
       </columns>
       <primaryKey name="trainer_business_pkey" columns="trainer_id" />
       <foreignKeys>
@@ -2907,6 +2908,7 @@
         <check name="trainer_business_link_scheme">(((map_link IS NULL) OR (map_link ~* '^https?://'::text)) AND ((intro_video_url IS NULL) OR (intro_video_url ~* '^https://'::text)) AND ((instagram_url IS NULL) OR (instagram_url ~* '^https://'::text)) AND ((youtube_url IS NULL) OR (youtube_url ~* '^https://'::text)))</check>
         <check name="trainer_business_lists_are_arrays">((jsonb_typeof(specialities) = 'array'::text) AND (jsonb_typeof(certifications) = 'array'::text) AND (jsonb_typeof(languages) = 'array'::text) AND (jsonb_typeof(training_modes) = 'array'::text) AND (jsonb_typeof(service_areas) = 'array'::text))</check>
         <check name="trainer_business_online_platform_known">((online_platform)::text = ANY ((ARRAY['google_meet'::character varying, 'zoom'::character varying, 'whatsapp_video'::character varying])::text[]))</check>
+        <check name="trainer_business_session_minutes">(((session_minutes &gt;= 15) AND (session_minutes &lt;= 240)) AND (((session_minutes)::integer % 5) = 0))</check>
         <check name="trainer_business_speciality_notes_object">(jsonb_typeof(speciality_notes) = 'object'::text)</check>
       </checks>
       <indexes>

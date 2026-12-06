@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { saveJoinLink } from '@/lib/join/actions';
 import type { JoinLinkData, JoinPackOption } from '@/lib/join/api';
 import { JOIN_LIMITS, type JoinLinkWire, type JoinQuestion } from '@/lib/join/types';
+import { waSendUrl } from '@/lib/text/whatsapp-link';
 import Link from 'next/link';
 
 import { Check, Copy, Download, ExternalLink, Instagram, Lock, WhatsApp } from '@/components/shell/Icons';
@@ -232,7 +233,7 @@ export function JoinLink({ data }: { data: JoinLinkData }) {
 
               {saved.exists && (
                 <div className="jl-share jlx-share">
-                  <Button size="sm" variant="secondary" icon={<WhatsApp size={15} />} href={`https://wa.me/?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer">
+                  <Button size="sm" variant="secondary" icon={<WhatsApp size={15} />} href={waSendUrl(null, waText)} target="_blank" rel="noopener noreferrer">
                     Share on WhatsApp
                   </Button>
                   <Button size="sm" variant="secondary" icon={<Instagram size={15} />} onClick={() => copy('bio', bio)}>

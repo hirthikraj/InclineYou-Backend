@@ -323,6 +323,8 @@ export function PaymentsTab({
   const collected = packages.reduce((s, p) => s + num(p.amountPaid), 0);
   const outstanding = packages.reduce((s, p) => s + owedOn(p), 0);
   const collectedCount = payments.filter(isCollected).length;
+  /* Given back on refunded packs. Collected stays gross (what came in), and the refund is said beside it (F-13). */
+  const refunded = packages.reduce((s, p) => s + num(p.amountRefunded), 0);
   /* Money the trainer has decided never to chase. It is not owed and it was
      never collected — see `owedOn` — so the tile says so rather than reporting
      a clean slate the trainer did not actually get. */
@@ -852,6 +854,8 @@ export function PaymentsTab({
               {collectedCount > 0 && firstPaid
                 ? `${collectedCount} payment${collectedCount === 1 ? '' : 's'} since ${MONTHS[new Date(firstPaid.bookAt).getMonth()]}`
                 : 'Nothing yet'}
+              {/* Collected stays gross; a refund is said beside it (F-13). */}
+              {refunded > 0 ? ` · ${rupees(refunded)} refunded` : null}
             </dd>
           </div>
           <div className="cfpy__fig">

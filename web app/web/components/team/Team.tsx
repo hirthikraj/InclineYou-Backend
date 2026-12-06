@@ -1510,8 +1510,9 @@ function ActivityTab({ rows }: { rows: ActivityRow[] }) {
 function RevenueTab({ team: _team }: { team: TeamResponse }) {
   const today = new Date();
   const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-  const defaultFrom = firstOfMonth.toISOString().slice(0, 10);
-  const defaultTo = today.toISOString().slice(0, 10);
+  // Local days: `toISOString()` turned local midnight on the 1st into the previous month's last day in India (F-10).
+  const defaultFrom = firstOfMonth.toLocaleDateString('en-CA');
+  const defaultTo = today.toLocaleDateString('en-CA');
   const [from, setFrom] = useState(defaultFrom);
   const [to, setTo] = useState(defaultTo);
 

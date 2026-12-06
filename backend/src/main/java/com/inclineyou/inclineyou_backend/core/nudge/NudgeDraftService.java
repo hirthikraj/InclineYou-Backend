@@ -1,5 +1,6 @@
 package com.inclineyou.inclineyou_backend.core.nudge;
 
+import com.inclineyou.inclineyou_backend.shared.util.WhatsAppLink;
 import com.inclineyou.inclineyou_backend.core.nudge.dto.Draft;
 import com.inclineyou.inclineyou_backend.core.nudge.dto.DraftClient;
 import com.inclineyou.inclineyou_backend.core.nudge.dto.DraftRequest;
@@ -16,8 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
@@ -297,7 +296,7 @@ public class NudgeDraftService {
 
     private static String link(String phone, String clientName, String message) {
         if (phone == null) throw ApiException.conflict("CLIENT_NO_PHONE", clientName + " has no phone number on file.");
-        return "https://wa.me/" + phone + "?text=" + URLEncoder.encode(message, StandardCharsets.UTF_8);
+        return WhatsAppLink.withText(phone, message);
     }
 
     private static UUID uuid(String raw, String field) {

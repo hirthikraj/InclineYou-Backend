@@ -5,6 +5,7 @@ import { cache } from 'react';
 import { getToken } from '@/lib/auth/session';
 import type { PlaceHit, StoredGymPlace } from '@/lib/places/types';
 import { hoursFromWire, type StoredWindow, type WorkingHourWire } from '@/lib/setup/hours-wire';
+import { backendUrl } from '@/lib/http/path';
 
 /**
  * THE IDENTITY DATA LAYER — `/settings/profile`, and nothing else.
@@ -40,7 +41,6 @@ import { hoursFromWire, type StoredWindow, type WorkingHourWire } from '@/lib/se
  * even though the read is whole.
  */
 
-const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 const TIMEOUT_MS = 8_000;
 
 export class ProfileApiError extends Error {
@@ -330,7 +330,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       ...init,
       headers: {
         authorization: `Bearer ${token}`,

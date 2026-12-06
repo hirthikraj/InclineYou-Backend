@@ -14,15 +14,21 @@ import { Button } from '@/web-components/ui/Button';
  * charge rather than deleting it.
  */
 
-/** *Done* and *No-show* on an unmarked session. Both charge the pack under a row lock. */
+/**
+ * *Done* and *No-show* on an unmarked session. *Done* and *No-show · −1* charge the pack under a row lock;
+ * *No-show · free* does not (29 Nov 2026, F-11: the free one was only in the schedule's panel, which a past
+ * session never opens).
+ */
 export function MarkButtons({ row, size = 'sm' }: { row: SessionTableRow; size?: 'sm' | 'md' }) {
   const router = useRouter();
   const { show } = useToast();
   const [pending, start] = useTransition();
 
-  const run = (kind: 'done' | 'no-show') =>
+  const run = (kind: 'done' | 'no-show' | 'free-no-show') =>
     start(async () => {
-      const res = kind === 'done' ? await markDone(row.id) : await markNoShow({ id: row.id, costsASession: true });
+      const res = kind === 'done'
+        ? await markDone(row.id)
+        : await markNoShow({ id: row.id, costsASession: kind === 'no-show' });
       if (!res.ok) {
         show({ tone: 'danger', title: <>Could not mark it</>, body: res.message });
         return;
@@ -50,7 +56,10 @@ export function MarkButtons({ row, size = 'sm' }: { row: SessionTableRow; size?:
         Done
       </Button>
       <Button variant="ghost" size={size} disabled={pending} onClick={() => run('no-show')}>
-        No-show
+        No-show · −1
+      </Button>
+      <Button variant="ghost" size={size} disabled={pending} onClick={() => run('free-no-show')}>
+        No-show · free
       </Button>
     </span>
   );

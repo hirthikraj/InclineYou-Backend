@@ -23,6 +23,39 @@ public class AppProperties {
     private Privacy privacy = new Privacy();
     private Web web = new Web();
     private Push push = new Push();
+    private Admin admin = new Admin();
+    private SignupGate signupGate = new SignupGate();
+    private ProductionGuard productionGuard = new ProductionGuard();
+
+    /**
+     * Refuse to boot with development defaults (see {@code infrastructure.config.ProductionGuard}). On by default so a
+     * forgotten variable fails closed; the dev profile, the suite and the local compose stack turn it off.
+     */
+    @Getter
+    @Setter
+    public static class ProductionGuard {
+        private boolean enabled = true;
+    }
+
+    /**
+     * The InclineYou admins: the numbers that may open {@code /v1/admin/**} (the sign-up allowlist). Config and not a table, so
+     * no screen can make an admin — see {@code AdminAccess}. Ten digits or {@code +91…}; blanks are ignored.
+     */
+    @Getter
+    @Setter
+    public static class Admin {
+        private List<String> phones = new ArrayList<>();
+    }
+
+    /**
+     * Invite-only sign-up (V52). On by default, everywhere — a forgotten variable must not open the doors. Off only where a
+     * test or a local experiment says so; the suite turns it off and {@code SignUpGateTest} turns it back on.
+     */
+    @Getter
+    @Setter
+    public static class SignupGate {
+        private boolean enabled = true;
+    }
 
     /**
      * Transport security — the parts of it that are ours rather than the
@@ -119,6 +152,15 @@ public class AppProperties {
     public static class Jwt {
         private String secret;
         private int expiryMinutes;
+        /**
+         * Whether trainers and clients may hold the phone app's self-contained JWT ({@code MOBILE_JWT_ENABLED}). Off by
+         * default since the pre-launch review (29 Nov 2026): a JWT cannot be revoked, so pausing a number on the
+         * allowlist, removing it, signing out everywhere and changing a number all left a JWT holder in for seven days,
+         * and any caller could choose one by leaving out {@code X-InclineYou-Client: web}. The phone app is not in v1.
+         * Off: every sign-in gets a revocable session, and a trainer or client JWT is refused. The 15-minute
+         * {@code pending} token is unaffected (it opens only POST /v1/trainers).
+         */
+        private boolean mobileEnabled = false;
     }
 
     /**
@@ -304,6 +346,13 @@ public class AppProperties {
          * a log.
          */
         private boolean devCodesInLog = true;
+
+        /**
+         * The one code every sign-in accepts when {@code delivery} is {@code fixed} — the end-to-end stack's fake sender
+         * (launch guide Step 3), which sends nothing so a browser test can sign in. Six digits, and blank otherwise.
+         * {@code ProductionGuard} refuses to boot with any sender but a real provider, so this can never reach a trainer.
+         */
+        private String fixedCode = "";
 
         /** Maximum wrong attempts before the phone is locked. */
         private int maxAttempts = 3;

@@ -105,7 +105,7 @@ public class SessionTokenIssuer implements AuthTokenIssuer {
         Instant now = Instant.now();
 
         return sessions.find(h)
-                .filter(s -> s.live(now))
+                .filter(s -> s.live(now) && !orphaned(s))
                 .map(s -> {
                     sessions.touch(h, now);
                     return new AuthPrincipal(
@@ -125,7 +125,7 @@ public class SessionTokenIssuer implements AuthTokenIssuer {
     public String failureCode(String rawToken) {
         if (!handles(rawToken)) return null;
         return sessions.find(hash(rawToken)).map(s -> {
-            if (s.revokedAt() != null) return "SESSION_REVOKED";
+            if (s.revokedAt() != null || orphaned(s)) return "SESSION_REVOKED";
             return s.expiresAt().isAfter(Instant.now()) ? null : "SESSION_EXPIRED";
         }).orElse(null);
     }
@@ -143,6 +143,11 @@ public class SessionTokenIssuer implements AuthTokenIssuer {
     @Override
     public boolean switchTenant(String rawToken, UUID tenantId) {
         return handles(rawToken) && sessions.moveToTenant(hash(rawToken), tenantId);
+    }
+
+    /** See {@link SessionStore.Session#orphaned()}: a closed account's session is over, and is never served from the cache. */
+    private static boolean orphaned(SessionStore.Session s) {
+        return s.orphaned();
     }
 
     /** SHA-256 hex of a raw token — what {@code web_session.token_hash} stores and what a step-up ticket binds to. */

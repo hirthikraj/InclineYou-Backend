@@ -59,6 +59,7 @@ export default async function MainLayout({
       activeWorkspaceId={activeId}
       defaultWorkspaceId={defaultId}
       hasGym={identity.gymName !== ''}
+      isAdmin={identity.admin}
     >
       {children}
     </AppShell>

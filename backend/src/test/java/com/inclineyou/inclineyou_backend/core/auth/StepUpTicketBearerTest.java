@@ -54,7 +54,7 @@ class StepUpTicketBearerTest {
     }
 
     @Test
-    @DisplayName("a ticket as the bearer token is refused on the any-signed-in routes; the trainer's own token is not")
+    @DisplayName("a ticket as the bearer token is refused on the any-signed-in routes; so is a trainer JWT while mobile JWTs are off")
     void ticketIsNotABearer() throws Exception {
         String ticket = jwt.generateStepUpTicket(trainer, phone, "account_deletion", "x");
         mvc.perform(get("/v1/auth/sessions").header("Authorization", "Bearer " + ticket))
@@ -63,7 +63,9 @@ class StepUpTicketBearerTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
 
+        // A correctly signed trainer JWT is refused too since the pre-launch review (MOBILE_JWT_ENABLED=false, the default):
+        // only a revocable session may open data, so pausing, removing and signing out reach every credential.
         String token = jwt.build(trainer.toString(), phone, JwtService.ROLE_TRAINER, null);
-        mvc.perform(get("/v1/auth/sessions").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        mvc.perform(get("/v1/auth/sessions").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
     }
 }

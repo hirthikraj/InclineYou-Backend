@@ -43,6 +43,17 @@ public interface SessionStore {
         public boolean live(Instant now) {
             return revokedAt == null && expiresAt.isAfter(now);
         }
+
+        /**
+         * A trainer session whose trainer row is gone (closed account). {@link JdbcSessionStore} maps its subject to the phone
+         * because there is no trainer id left to give, so a trainer session whose subject IS its phone is over. Only a
+         * Postgres read can see this: a Redis copy keeps the trainer id it was cached with, which is why the cache never
+         * holds an orphan and lives five minutes at most — and closing an account revokes and evicts anyway.
+         */
+        public boolean orphaned() {
+            return com.inclineyou.inclineyou_backend.core.auth.token.JwtService.ROLE_TRAINER.equals(role)
+                    && subject != null && subject.equals(phone);
+        }
     }
 
     void save(Session session);

@@ -35,6 +35,7 @@ import { contactedLabel, withinCooldown } from '@/lib/nudges/cooldown';
 import { NoticeBar } from '@/web-components/ui/NoticeBar';
 import { formatPhone } from '@/lib/auth/policy';
 import { exportRoster } from '@/lib/clients/export';
+import { defaultArchiveReason } from '@/lib/clients/lead';
 import { ClientsTabs } from '@/components/clients/join/JoinTabs';
 import { TopBar } from '@/components/shell/TopBar';
 import {
@@ -718,7 +719,9 @@ function RowMenu({
      room to breathe. A compact per-row menu is the wrong place to ask for
      that much proof before an irreversible action. */
   const [confirming, setConfirming] = useState<false | 'archive' | 'pause'>(false);
-  const [reason, setReason] = useState<ArchiveReason>('other');
+  /* A lost lead starts at the reason it gave, a prospect at Not interested (P-1); everyone else at Other, as before. */
+  const [reason, setReason] = useState<ArchiveReason>(() =>
+    defaultArchiveReason(row.status, { lastOutcome: row.lastLeadOutcome }, 'other'));
   const [note, setNote] = useState('');
   const [backOn, setBackOn] = useState('');
   const [error, setError] = useState<string | null>(null);

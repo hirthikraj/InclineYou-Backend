@@ -1,5 +1,6 @@
 package com.inclineyou.inclineyou_backend.core.portal;
 
+import com.inclineyou.inclineyou_backend.shared.util.WhatsAppLink;
 import com.inclineyou.inclineyou_backend.core.portal.PortalHomeJdbcRepository.SessionRow;
 import com.inclineyou.inclineyou_backend.core.portal.dto.PortalHome;
 import com.inclineyou.inclineyou_backend.core.portal.dto.PortalRules;
@@ -7,8 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -56,7 +55,8 @@ public class PortalHomeService {
         Instant dayEnd = today.plusDays(1).atStartOfDay(zone).toInstant();
         String gym = text(trainer, "gym_name");
         var rules = portal.rules(client);
-        String wa = rules.whatsapp() ? whatsapp(text(trainer, "phone")) : null;
+        // the session card drafts "can we move it" to this number; null when the trainer turned WhatsApp off (V63)
+        String wa = rules.whatsapp() ? text(trainer, "phone") : null;
 
         var hero = hero(client, rules, now, dayStart, dayEnd, zone, gym, wa, trainerName);
         var lastDone = repo.lastDone(client);
@@ -103,12 +103,13 @@ public class PortalHomeService {
         return next != null ? new PortalHome.Hero("rest", null, null, null, next) : new PortalHome.Hero("empty", null, null, null, null);
     }
 
+    /** {@code wa} is the trainer's phone (any formatting), or null when there is none and the card gets no link. */
     static PortalHome.SessionCard card(SessionRow s, ZoneId zone, String gym, String wa, String trainerName) {
         boolean inPerson = s.mode() == null || "in_person".equals(s.mode());
         String when = WHEN.format(Instant.ofEpochMilli(s.scheduledAt()).atZone(zone)).replace("AM", "am").replace("PM", "pm");
         String first = trainerName == null ? "" : " " + trainerName.split(" ")[0];
         String draft = "Hi" + first + ", can we move my session on " + when + "?";
-        String url = wa == null ? null : wa + "?text=" + URLEncoder.encode(draft, StandardCharsets.UTF_8).replace("+", "%20");
+        String url = whatsapp(wa) == null ? null : WhatsAppLink.withText(wa, draft);
         return new PortalHome.SessionCard(s.id(), s.scheduledAt(), s.durationMinutes(), s.mode(), inPerson ? gym : null, s.workoutName(), url);
     }
 

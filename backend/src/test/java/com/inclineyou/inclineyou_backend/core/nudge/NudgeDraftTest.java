@@ -71,7 +71,7 @@ class NudgeDraftTest {
     }
 
     @Test
-    @DisplayName("the drafted message is the trainer's wording with the client's real figures in it, and the link is the wa.me form")
+    @DisplayName("the drafted message is the trainer's wording with the client's real figures in it, and the link is the api.whatsapp.com/send form")
     void rendersTheOverrideWithLiveFigures() throws Exception {
         // ₹12,000 billed, ₹6,000 collected — so ₹6,000 is what the money book would show, and it is what the message must say.
         UUID pkg = packageFor(client, "12000");
@@ -83,8 +83,8 @@ class NudgeDraftTest {
         draft(client, "{\"template\":\"payment_reminder\",\"packageId\":\"" + pkg + "\"}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.message").value("Hi Rajalakshmi, ₹6,000 pending on your 12 sessions."))
-                // The number is normalised to wa.me's form; a malformed one opens WhatsApp on an error page.
-                .andExpect(jsonPath("$.whatsappUrl").value(startsWith("https://wa.me/919876543210?text=")));
+                // The number is normalised to WhatsApp's form; a malformed one opens WhatsApp on an error page.
+                .andExpect(jsonPath("$.whatsappUrl").value(startsWith("https://api.whatsapp.com/send?phone=919876543210&text=")));
     }
 
     @Test

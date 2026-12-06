@@ -37,6 +37,24 @@ export const ATTEMPTS_WARN_FROM = 3;
 export const PHONE_PATTERN = /^[6-9]\d{9}$/;
 
 /**
+ * The ten national digits of whatever was typed, pasted or autofilled into a phone box that already shows +91.
+ *
+ * Keeping the FIRST ten digits was wrong: a pasted "+91 98765 43210" is 919876543210, whose first ten (9198765432) are a
+ * well-formed number that belongs to somebody else — the code went to a stranger. More than ten digits can only come from
+ * a paste or autofill, so a leading 91 (country code) or 0 (trunk prefix) is dropped first; typing never gets past ten.
+ *
+ * The formatters use it too (5 Dec 2026): the backend holds a number with its country code — `+919841657299`, and in a
+ * token's `phone` claim as the bare `919841657299` — so `/sign-in/new` printed "+91 919841657299". A ten-digit number
+ * that itself starts 91 is a real mobile number and is left alone.
+ */
+export function nationalDigits(input: string): string {
+  let d = input.replace(/\D/g, '');
+  if (d.length > 10 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length > 10 && d.startsWith('0')) d = d.slice(1);
+  return d.slice(0, 10);
+}
+
+/**
  * The second IDENTITY, and it is further off than the second delivery path.
  *
  * WhatsApp above needs a BSP wired to an endpoint that already exists. This
@@ -81,17 +99,3 @@ export function formatPhone(digits: string): string {
   return d.length === 10 ? `+91 ${d.slice(0, 5)} ${d.slice(5)}` : `+91 ${d}`;
 }
 
-/**
- * The ten digits a person reads, from any shape the number arrives in (5 Dec 2026).
- *
- * The backend holds a number with its country code — `+919841657299`, and in a token's `phone` claim as the bare
- * `919841657299` — while the sign-in form holds the ten typed digits. Every formatter here took the ten-digit case
- * only, so `/sign-in/new` printed "+91 919841657299". The 91 is dropped only when it is a prefix to ten more digits:
- * a ten-digit number that itself starts 91 is a real mobile number and is left alone.
- */
-export function nationalDigits(raw: string): string {
-  const d = raw.replace(/\D/g, '');
-  if (d.length === 12 && d.startsWith('91')) return d.slice(2);
-  if (d.length === 11 && d.startsWith('0')) return d.slice(1);
-  return d;
-}

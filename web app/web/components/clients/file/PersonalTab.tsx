@@ -28,6 +28,7 @@ import {
   undeleteNote,
 } from '@/lib/clients/notes-actions';
 import { inviteClient, revokeInvite } from '@/lib/clients/invite-actions';
+import { defaultArchiveReason } from '@/lib/clients/lead';
 import { savePortalPrefs } from '@/lib/clients/portal-actions';
 import { whatsappUrl } from '@/lib/clients/billing';
 import type { InviteCreatedWire } from '@/lib/clients/invite-types';
@@ -852,7 +853,8 @@ function PortalCard({
  */
 function LifeCard({ client, first, voice }: { client: ClientDetailWire; first: string; voice: Voice }) {
   const [action, setAction] = useState<null | 'pause' | 'archive' | 'delete'>(null);
-  const [reason, setReason] = useState<ArchiveReason>('goal_reached');
+  /* From the lead when it already said why (P-1): "Not interested" archives as not interested, not "Reached their goal". */
+  const [reason, setReason] = useState<ArchiveReason>(() => defaultArchiveReason(client.status, client.lead, 'goal_reached'));
   const [note, setNote] = useState('');
   const [backOn, setBackOn] = useState('');
   const [typed, setTyped] = useState('');

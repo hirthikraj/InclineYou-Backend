@@ -313,7 +313,7 @@ export function CertifiedPreview({ data }: { data: CertifiedPreviewData }) {
             <Tag>
               {template.exerciseCount} exercise{template.exerciseCount === 1 ? '' : 's'}
             </Tag>
-            {meta && <Tag>Reviewed {monthYear(meta.reviewedAt)}</Tag>}
+            {meta?.reviewedAt ? <Tag>Reviewed {monthYear(meta.reviewedAt)}</Tag> : null}
             {/* THE BANNER'S PROMISE, IN FOUR WORDS. It was a sentence on its own
                 line, and measuring said the line cost 20px at every width to
                 restate what the primary button one row up already says — *Copy

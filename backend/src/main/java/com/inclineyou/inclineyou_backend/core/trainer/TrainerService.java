@@ -75,6 +75,7 @@ public class TrainerService {
     private final GymPlaceJdbcRepository gymPlaces;
     private final TrainerJdbcRepository sql;
     private final AppProperties props;
+    private final com.inclineyou.inclineyou_backend.core.allowlist.AdminAccess admins;
 
 
 
@@ -673,7 +674,8 @@ public class TrainerService {
                 b.getGoogleReviewsUrl(),
                 b.getWebsiteUrl(),
                 b.getFacebookUrl(),
-                b.getSessionMinutes()
+                b.getSessionMinutes(),
+                admins.isAdmin(user.getPhone())
         );
     }
 

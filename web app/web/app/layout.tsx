@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import { JetBrains_Mono, Onest } from 'next/font/google';
 
-import { NO_FLASH } from '@/web-components/ui/theme';
+import { NoFlashScript } from '@/components/shell/NoFlashScript';
 
 import './styles/webapp.css';
 import './styles/app.css';
@@ -50,7 +51,10 @@ export const viewport: Viewport = {
   themeColor: '#0A0B0D',   // the dark frame, so the phone's browser bar continues the header
 };
 
-export default function RootLayout({ children }: LayoutProps<'/'>) {
+export default async function RootLayout({ children }: LayoutProps<'/'>) {
+  // The per-request CSP nonce `proxy.ts` set. Reading it is also what makes every page render dynamically, which is the
+  // only way Next can stamp the nonce on its own scripts.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <html
       lang="en"
@@ -71,8 +75,10 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body>
         {/* Re-applies a remembered light theme before the first paint. Inline and
             first: anything bundled arrives after the dark paint it exists to
-            prevent, and the whole screen would snap on every load. */}
-        <script dangerouslySetInnerHTML={{ __html: NO_FLASH }} />
+            prevent, and the whole screen would snap on every load. A component
+            of its own so React 19 does not warn when the layout renders in the
+            browser — `NoFlashScript` says why, and why not `next/script`. */}
+        <NoFlashScript nonce={nonce} />
         {children}
       </body>
     </html>

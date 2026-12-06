@@ -172,7 +172,10 @@ export function ClientFile({
 
   const { client, packages } = payload;
   const owed = packages.reduce((sum, p) => sum + num(p.amountDue), 0);
-  const late = packages.some((p) => num(p.amountDue) > 0 && p.dueDate !== null && new Date(p.dueDate).getTime() < now);
+  /* By calendar DAY (29 Nov 2026): `new Date('2026-11-29')` is midnight UTC, 05:30 in India, so from then on the due
+     date itself read *Overdue* while the card said "due today". Due today is not late. */
+  const today = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const late = packages.some((p) => num(p.amountDue) > 0 && p.dueDate !== null && p.dueDate.slice(0, 10) < today);
 
   /* The strip draws the header's pinned notes: every tab has them without
      reading the notes list, which only Personal information does. */

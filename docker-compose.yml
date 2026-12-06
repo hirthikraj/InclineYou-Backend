@@ -64,6 +64,9 @@ services:
       SEED_EXERCISES: ${SEED_EXERCISES:-true}
       FORWARD_HEADERS: ${FORWARD_HEADERS:-none}
       REQUIRE_HTTPS: ${REQUIRE_HTTPS:-false}
+      # This compose file is the LOCAL stack (dev secrets, log OTP sender, owner-free defaults), which is exactly what
+      # ProductionGuard refuses — so it is off here. A server's own compose file must not carry this line.
+      PRODUCTION_GUARD_ENABLED: ${PRODUCTION_GUARD_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy

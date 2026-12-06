@@ -4,6 +4,7 @@ import { cache } from 'react';
 
 import { getToken } from '@/lib/auth/session';
 import { forwardedFor } from '@/lib/http/forwarded';
+import { backendUrl } from '@/lib/http/path';
 
 /**
  * The one way a server component or server action talks to the backend.
@@ -21,7 +22,6 @@ import { forwardedFor } from '@/lib/http/forwarded';
  * Neither logs the bearer token. Production logs nothing and records nothing.
  */
 
-const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 const DEFAULT_TIMEOUT_MS = 8_000;
 const DEV = process.env.NODE_ENV === 'development';
 
@@ -79,7 +79,7 @@ export function apiLogEntries(): ApiLogEntry[] {
 
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const { method = 'GET', body, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS, headers: extra } = options;
-  const url = `${BASE}${path}`;
+  const url = backendUrl(path);
 
   const headers: Record<string, string> = {
     ...extra,

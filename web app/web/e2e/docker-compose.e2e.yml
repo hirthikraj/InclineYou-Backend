@@ -1,0 +1,99 @@
+# The end-to-end stack (launch guide Step 3): the whole app, built from this checkout, on ports of its own so it runs
+# beside the development stack in the repo root without touching it.
+#
+#   npm run e2e:up     build and start it (waits until all three are healthy)
+#   npm run e2e        load the test accounts and run Playwright against it
+#   npm run e2e:down   stop it and throw the database away
+#
+# It is the launch configuration in every way that matters to sign-in — Postgres only (no Redis), the allowlist gate on,
+# the request limiter on, production OTP rules (30/60/120 s resend wait, 3 tries, 10-minute lock) — with three test
+# differences: OTP_DELIVERY=fixed (nothing is sent, and the one code below signs in), the per-IP abuse guard and the
+# daily per-number ceiling lifted (every browser test arrives from this one machine, run after run), and ProductionGuard off, because it exists to refuse exactly this stack.
+# NEVER deploy this file.
+name: inclineyou-e2e
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: inclineyoudb
+      POSTGRES_USER: inclineyou
+      POSTGRES_PASSWORD: inclineyou_e2e
+    # In memory: every `e2e:up` starts from an empty database, as CI does.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inclineyou -d inclineyoudb"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ../../../backend
+      dockerfile: Dockerfile
+    ports:
+      - "${E2E_API_PORT:-18080}:8080"
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/inclineyoudb
+      APP_DB_USERNAME: inclineyou_app
+      APP_DB_PASSWORD: inclineyou_app_e2e
+      MIGRATION_DB_USERNAME: inclineyou
+      MIGRATION_DB_PASSWORD: inclineyou_e2e
+      REDIS_ENABLED: "false"
+      JWT_SECRET: e2e-only-secret-never-used-anywhere-else-0123456789
+      # The fake sender: sends nothing, every sign-in accepts this code. Keep in step with FIXED_CODE in e2e/accounts.ts.
+      OTP_DELIVERY: fixed
+      OTP_FIXED_CODE: "246810"
+      OTP_DEV_CODES_IN_LOG: "false"
+      SIGNUP_GATE_ENABLED: "true"
+      # One admin per browser project (e2e/accounts.ts), so the two never share a number's resend wait.
+      ADMIN_PHONES: "+919000010099,+919000020099"
+      RATE_LIMIT_ENABLED: "true"
+      APP_OTP_ABUSE_MAXNUMBERSPERIP: "100000"
+      APP_OTP_ABUSE_MAXSTRIKESPERIP: "100000"
+      APP_OTP_ABUSE_NEWNUMBERSPERDAY: "100000"
+      APP_OTP_ABUSE_MAXNUMBERSPERACCOUNT: "100000"
+      # The 10-codes-a-day ceiling is counted in the backend's memory (no Redis), not in otp_request, so clearing the test
+      # numbers' rows between runs does not reset it: on a stack left up, the resend test's number (3 codes a run) was
+      # refused on the fourth run of the day. The ceiling itself is pinned in the backend's OtpDailyCeilingTest.
+      APP_OTP_MAXSENDSPERDAY: "100000"
+      # The request limiter stays ON, with the standard tier (120 a minute per trainer) raised: the feature tests run in
+      # parallel as ONE trainer ("coach"), and a handful of screens rendering at once spent a real trainer's minute and
+      # got 429s. The limiter's own behaviour is pinned in the backend's RateLimiterTest.
+      APP_RATELIMIT_STANDARD_LIMIT: "5000"
+      WEB_BASE_URL: http://localhost:13000
+      FORWARD_HEADERS: none
+      REQUIRE_HTTPS: "false"
+      PRODUCTION_GUARD_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    ports:
+      - "${E2E_WEB_PORT:-13000}:3000"
+    environment:
+      INCLINEYOU_API_URL: http://backend:8080
+      # Seals the invite and join-link sittings (lib/invite/cookie.ts, lib/join/cookie.ts). The web refuses to seal one with
+      # its development key in production ("INVITE_COOKIE_SECRET is not set"), and this build IS production. Test-only value;
+      # production sets its own secret (launch guide Step 6).
+      INVITE_COOKIE_SECRET: e2e-only-invite-cookie-secret-0123456789abcdef
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      # 127.0.0.1, not localhost: in the container localhost is ::1 first, and Next listens on IPv4 (HOSTNAME=0.0.0.0).
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/sign-in > /dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30

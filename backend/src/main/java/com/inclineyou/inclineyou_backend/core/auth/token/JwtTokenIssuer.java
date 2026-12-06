@@ -1,5 +1,6 @@
 package com.inclineyou.inclineyou_backend.core.auth.token;
 
+import com.inclineyou.inclineyou_backend.infrastructure.config.AppProperties;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +26,7 @@ import java.util.UUID;
 public class JwtTokenIssuer implements AuthTokenIssuer {
 
     private final JwtService jwtService;
+    private final AppProperties props;
 
     public static final String KIND = "jwt";
 
@@ -56,13 +58,27 @@ public class JwtTokenIssuer implements AuthTokenIssuer {
             // accepted here like any signed JWT, so on the authenticated() routes — /v1/auth/sessions and POST
             // /v1/trainers — the ticket alone signed the caller in. StepUpService reads tickets itself, not through here.
             if (JwtService.ROLE_STEP_UP.equals(claims.get("role", String.class))) return Optional.empty();
+            // With mobile JWTs off (the v1 default) only the 15-minute pending token is a JWT. A trainer or client JWT —
+            // minted while the flag was on, or signed by anyone holding the secret — is refused, so pausing, removing,
+            // signing out and changing a number reach every credential that can still open data.
+            String role = jwtService.extractRole(claims);
+            if (!props.getJwt().isMobileEnabled() && !JwtService.ROLE_PENDING.equals(role)) {
+                // Validly signed but refused: an old mobile token, or a sign the secret has leaked. Worth a line at INFO.
+                log.info("refused a {} JWT: mobile JWTs are off", role);
+                return Optional.empty();
+            }
             return Optional.of(new AuthPrincipal(
                     claims.getSubject(),
                     claims.get("phone", String.class),
-                    jwtService.extractRole(claims),
+                    role,
                     jwtService.extractTenantId(claims),
                     claims.getExpiration().toInstant()));
+        } catch (io.jsonwebtoken.ExpiredJwtException e) {
+            // Routine: the 15-minute pending token runs out every day. Not worth a line in production.
+            log.debug("JWT expired: {}", e.getMessage());
+            return Optional.empty();
         } catch (JwtException | IllegalArgumentException e) {
+            // A bad signature or a mangled token is either a bug or somebody forging one; production logs at INFO must see it.
             log.warn("JWT parse failed: {}", e.getMessage());
             return Optional.empty();
         }

@@ -5,7 +5,7 @@ import { UnknownNumber } from '@/components/auth/UnknownNumber';
 import { formatPhone, readClaims } from '@/lib/auth/claims';
 import { getPendingPhone, getPolicyVersion, getToken } from '@/lib/auth/session';
 
-export const metadata = { title: 'We don’t know this number · InclineYou' };
+export const metadata = { title: 'New to InclineYou' };
 
 /**
  * Frame 3a · `/sign-in/new`.

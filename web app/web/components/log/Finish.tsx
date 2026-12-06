@@ -1,4 +1,5 @@
 'use client';
+import { waSendUrl } from '@/lib/text/whatsapp-link';
 
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
@@ -58,7 +59,7 @@ import { PageHeader } from '@/web-components/ui/PageHeader';
  * has taught a client that records mean nothing.
  */
 
-const WA = (message: string) => `https://wa.me/?text=${encodeURIComponent(message)}`;
+const WA = (message: string) => waSendUrl(null, message);
 
 export function Finish({ data }: { data: FinishDataX }) {
   const router = useRouter();

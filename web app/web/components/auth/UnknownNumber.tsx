@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 
 import { abandonPending, claimTrainer, signOut } from '@/lib/auth/actions';
 import { SETUP_STEPS } from '@/lib/setup/steps';
+import { waSendUrl } from '@/lib/text/whatsapp-link';
 import { IconCheck, IconDumbbell, IconLock, IconUser, IconWarn, IconWhatsApp } from './Icons';
 import { Button } from '@/web-components/ui/Button';
 
@@ -243,7 +244,7 @@ function ClientHow({ phone }: { phone: string | null }) {
         <p className="unk__bubble">{shown}</p>
         <small>Ready to send to your trainer</small>
       </div>
-      <a className="unk__wa" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+      <a className="unk__wa" href={waSendUrl(null, text)} target="_blank" rel="noreferrer">
         <IconWhatsApp size={18} />
         Message my trainer on WhatsApp
       </a>

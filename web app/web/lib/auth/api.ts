@@ -8,6 +8,7 @@ import { forwardedFor } from '@/lib/http/forwarded';
 
 import { getToken } from './session';
 import type { AuthResponse, DeliveryStatus, OtpFailure, OtpRequested, SendFailure } from './types';
+import { backendUrl } from '@/lib/http/path';
 
 /**
  * The Spring API, reached from the Next server and never from the browser.
@@ -16,7 +17,6 @@ import type { AuthResponse, DeliveryStatus, OtpFailure, OtpRequested, SendFailur
  * static bundle: the backend has no CORS configuration and needs none, and the
  * session token it mints consequently never has to exist in browser JavaScript.
  */
-const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 
 /** RFC 9457. Spring's ProblemDetail plus the `code` the handlers attach. */
 interface ProblemDetail {
@@ -66,7 +66,7 @@ class ApiBadResponse extends Error {
 async function fetchJson<T>(path: string, init: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       ...init,
       headers: {
         /*
@@ -306,6 +306,9 @@ export function readVerifyFailure(err: unknown): OtpFailure {
   if (code === 'OTP_LOCKED' || status === 429) {
     return { kind: 'locked', retryAfterSeconds: waitSeconds(err.refusal, LOCK_SECONDS) };
   }
+  // Invite-only sign-up (V52). The code was right and is spent; another code would get the same answer.
+  if (code === 'INVITE_ONLY') return { kind: 'inviteOnly' };
+  if (code === 'ACCESS_PAUSED') return { kind: 'paused' };
   // A request that is unknown, used, expired or superseded reads the same as a
   // lapsed code to the person holding it: nothing was spent, send another.
   if (code === 'OTP_EXPIRED' || code === 'OTP_REQUEST_NOT_FOUND' || status === 404) {

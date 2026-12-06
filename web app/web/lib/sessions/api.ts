@@ -5,8 +5,8 @@ import { cache } from 'react';
 import { getToken } from '@/lib/auth/session';
 import type { ClientNoteWire } from '@/lib/clients/client-api';
 import { listAll, type ListEnvelope } from '@/lib/http/client';
+import { backendUrl } from '@/lib/http/path';
 
-const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 const TIMEOUT_MS = 8_000;
 
 export class SessionsApiError extends Error {
@@ -22,7 +22,7 @@ async function request<T>(path: string): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       headers: { authorization: `Bearer ${token}` },
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),

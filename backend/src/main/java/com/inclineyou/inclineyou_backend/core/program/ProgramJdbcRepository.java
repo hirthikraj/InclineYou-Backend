@@ -584,7 +584,10 @@ public class ProgramJdbcRepository {
         jdbc.update("""
                 INSERT INTO program (id, origin, trainer_id, client_id, name, goal, description, weeks, days, status,
                                      start_date, end_date, copied_from_program_id, synced_at)
-                SELECT :id::uuid, 'trainer', :tid::uuid, :cid::uuid, coalesce(:name, name), coalesce(:goal, goal),
+                SELECT :id::uuid, 'trainer', :tid::uuid, :cid::uuid,
+                       -- The client reads this name. A template copied from the shelf is "X (copy)" so the trainer can tell
+                       -- it from the original; the client has no original to tell it from (29 Nov 2026).
+                       coalesce(:name, regexp_replace(name, ' \\(copy\\)$', '')), coalesce(:goal, goal),
                        description, weeks, days, 'active', :start,
                        coalesce(CAST(:end AS date), CAST(:start AS date) + (weeks * 7 - 1)), id, now()
                 FROM program WHERE id = :src::uuid

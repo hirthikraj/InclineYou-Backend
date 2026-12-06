@@ -1,3 +1,5 @@
+import { waSendUrl } from '@/lib/text/whatsapp-link';
+
 /**
  * THE INVITE WIRE — api-contract 1.2, tr-a1…tr-a3.
  *
@@ -64,9 +66,9 @@ export const INVITE_TABS: { key: string; label: string; states: string }[] = [
 ];
 
 /**
- * The `wa.me` link for a message the trainer may have edited. Digits only for the number and `%20` for a space, which
- * is what the server's own URL does — so an unedited message reproduces `waUrl` exactly.
+ * The WhatsApp link for a message the trainer may have edited. Digits only for the number and `%20` for a space, which
+ * is what the server's own URL does. `waSendUrl` says why it is not `wa.me`.
  */
 export function waUrl(phone: string, text: string): string {
-  return `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+  return waSendUrl(phone, text);
 }

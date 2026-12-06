@@ -102,10 +102,24 @@ public class OtpAbuseGuard {
      * @throws SignInBlockedException the IP is blocked (that refusal is about the caller, not the number)
      */
     public SignInAdmission beforeSignIn(String ip, String phone) {
+        return beforeSignIn(ip, phone, () -> true);
+    }
+
+    /**
+     * {@link #beforeSignIn(String, String)}, told whether the number could sign in at all. While the sign-up gate is on, a
+     * number with no account, no allowlist row, no admin seat and no invite waiting could only ever be told
+     * {@code INVITE_ONLY} after proving it — so its code is not worth a WhatsApp message, and it must not spend the shared
+     * new-number budget that allowlisted trainers and invited clients need (pre-launch review, 29 Nov 2026). It goes
+     * through every step of a real send except the message ({@code deliver = false}), exactly like a number the spent
+     * budget cannot admit, so the answer still says nothing about which numbers are listed.
+     */
+    public SignInAdmission beforeSignIn(String ip, String phone, java.util.function.BooleanSupplier admissible) {
         Instant now = Instant.now();
+        // The IP first: a blocked connection is refused before the admissibility lookups run (code review, 29 Nov 2026).
         checkIp(ip, phone, now);
         var cfg = props.getOtp().getAbuse();
         boolean paused = !buckets.hasToken(NEW_NUMBERS, cfg.getNewNumbersPerDay(), Duration.ofHours(24));
+        if (!admissible.getAsBoolean()) return new SignInAdmission(false, paused);
         if (users.findByPhone(phone).isPresent() || admittedToday(phone)) return new SignInAdmission(true, paused);
         if (paused || !buckets.tryConsume(NEW_NUMBERS, cfg.getNewNumbersPerDay(), Duration.ofHours(24)).allowed()) {
             log.warn("OTP new-number budget ({}/day) is spent; an unknown number is answered without a message", cfg.getNewNumbersPerDay());

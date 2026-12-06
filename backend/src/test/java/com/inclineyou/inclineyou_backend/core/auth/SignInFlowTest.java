@@ -456,10 +456,11 @@ class SignInFlowTest {
     }
 
     @Test
-    @DisplayName("GET /v1/me for a closed account whose phone JWT still verifies is 401 SESSION_REVOKED, not a code-less 404")
+    @DisplayName("GET /v1/me for a closed account whose session is still live is 401 SESSION_REVOKED, not a 404 or a 500")
     void meClosedAccount() throws Exception {
         String pending = pendingToken();
-        // The phone: no client header, so the claim answers a self-contained JWT that keeps verifying after a close.
+        // No client header. This used to answer a self-contained JWT that kept verifying after a close; since the pre-launch
+        // review it is a session like the web's, and a session whose trainer row is gone must still answer SESSION_REVOKED.
         String first = mvc.perform(post("/v1/trainers").header("Authorization", "Bearer " + pending)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"privacyPolicyVersion\":\"2026-09\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();

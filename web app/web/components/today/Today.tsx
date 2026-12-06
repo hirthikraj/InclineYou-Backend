@@ -310,7 +310,7 @@ export function Today({ data }: { data: TodayData }) {
                 — 260px at 22px — running off the side of a 390px screen in the
                 window between 561 and 900 where it is still drawn.
               */}
-              <h1 className="ph__t">{dayLong(serverNow)}</h1>
+              <h1 className="ph__t" data-testid="today-heading">{dayLong(serverNow)}</h1>
               <p className="ph__sub">{subtitle}</p>
             </div>
             {/* Dropped entirely on the first run rather than disabled: there is

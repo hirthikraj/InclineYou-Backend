@@ -66,7 +66,6 @@ public class AuthTokenFilter extends OncePerRequestFilter {
 
     /** {@code combined} (default) or {@code focused}. */
     public static final String VIEW_HEADER = "X-InclineYou-View";
-    public static final String SESSION_COOKIE = "inclineyou_session";
     public static final String TOKEN_ATTRIBUTE = "inclineyou.rawToken";
     /** Why a presented credential did not work — {@code SESSION_EXPIRED} or {@code SESSION_REVOKED} — for the 401 that follows. */
     public static final String AUTH_FAILURE_ATTRIBUTE = "inclineyou.authFailure";
@@ -149,21 +148,16 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         return header == null || !"focused".equalsIgnoreCase(header);
     }
 
-    /** Header first, cookie second. Both are accepted; neither is required. */
+    /** The {@code Authorization: Bearer} header, or null. */
     private static String extractToken(HttpServletRequest request) {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             String value = header.substring(7).trim();
             if (!value.isEmpty()) return value;
         }
-        if (request.getCookies() != null) {
-            for (var cookie : request.getCookies()) {
-                if (SESSION_COOKIE.equals(cookie.getName()) && cookie.getValue() != null
-                        && !cookie.getValue().isBlank()) {
-                    return cookie.getValue();
-                }
-            }
-        }
+        // Bearer only (pre-launch review, 29 Nov 2026). A cookie fallback (`inclineyou_session`) used to be accepted here
+        // while CSRF protection is off — nothing set that cookie (the web sends Bearer from its server), so it was dormant,
+        // but it would have become a cross-site request forgery hole the day a browser held one.
         return null;
     }
 

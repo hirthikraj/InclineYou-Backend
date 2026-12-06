@@ -127,33 +127,41 @@ public final class AssessmentCatalogue {
      * plank not held, an overhead squat that scores nothing), and a sit-and-reach that stops short of the toes is negative.
      * Every reading stays below {@link #READING_BELOW}. {@code assessment_readings_valid} (V28) holds the same three rules.
      */
-    public record Bound(BigDecimal min, boolean minInclusive) {
+    public record Bound(BigDecimal min, boolean minInclusive, BigDecimal max) {
+        /** {@code max} is inclusive and null for "below {@link #READING_BELOW}" — a percentage is at most 100 (29 Nov 2026:
+         *  body fat took 18,000 and said "below 100,000"). {@code assessment_readings_valid} keeps the looser ceiling. */
         public boolean allows(BigDecimal v) {
             if (v == null || v.compareTo(READING_BELOW) >= 0) return false;
+            if (max != null && v.compareTo(max) > 0) return false;
             int c = v.compareTo(min);
             return minInclusive ? c >= 0 : c > 0;
         }
 
         public String rule() {
             String low = min.signum() == 0 ? "0" : String.format("%,d", min.longValue());
-            return (minInclusive ? "must be " + low + " or more" : "must be above " + low) + " and below 100,000";
+            String high = max != null ? " and at most " + max.stripTrailingZeros().toPlainString() : " and below 100,000";
+            return (minInclusive ? "must be " + low + " or more" : "must be above " + low) + high;
         }
     }
 
     public static final BigDecimal READING_BELOW = BigDecimal.valueOf(100_000);
-    private static final Bound POSITIVE = new Bound(BigDecimal.ZERO, false);
-    private static final Bound ZERO_OR_MORE = new Bound(BigDecimal.ZERO, true);
-    private static final Bound SIGNED = new Bound(READING_BELOW.negate(), false);
+    private static final Bound POSITIVE = new Bound(BigDecimal.ZERO, false, null);
+    private static final Bound ZERO_OR_MORE = new Bound(BigDecimal.ZERO, true, null);
+    private static final Bound SIGNED = new Bound(READING_BELOW.negate(), false, null);
+    private static final Bound PERCENT = new Bound(BigDecimal.ZERO, false, BigDecimal.valueOf(100));
 
     /** Counts and scores, where 0 is a result. */
     public static final Set<String> ZERO_ALLOWED = Set.of("pushups", "plank", "ohs");
     /** Measured from a mark, so short of it is negative. */
     public static final Set<String> NEGATIVE_ALLOWED = Set.of("sit_reach");
+    /** Read in % — a share of the whole, so never above 100. */
+    public static final Set<String> PERCENT_KEYS = Set.of("body_fat");
 
     /** A key the catalogue no longer knows (an old form) keeps the strict rule it was taken under. */
     public static Bound boundOf(String key) {
         if (NEGATIVE_ALLOWED.contains(key)) return SIGNED;
         if (ZERO_ALLOWED.contains(key)) return ZERO_OR_MORE;
+        if (PERCENT_KEYS.contains(key)) return PERCENT;
         return POSITIVE;
     }
 

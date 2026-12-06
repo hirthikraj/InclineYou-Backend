@@ -65,6 +65,7 @@ export function PhoneAccountButton() {
         className="top__me"
         type="button"
         aria-label={`Your account, ${name}`}
+        data-testid="account-menu"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -151,7 +152,7 @@ function AccountSheet({ id, account, onClose }: { id: string; account: Account; 
           {/* No confirm, the sheet's old reason: two taps away from any screen, with
               the cost named in the line under it rather than in a step. */}
           <form action={signOut}>
-            <button className="sheet__i sheet__i--danger" type="submit">
+            <button className="sheet__i sheet__i--danger" type="submit" data-testid="sign-out">
               <Out size={17} />
               <span className="sheet__l">Sign out</span>
             </button>

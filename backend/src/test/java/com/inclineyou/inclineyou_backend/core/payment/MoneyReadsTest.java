@@ -235,6 +235,22 @@ class MoneyReadsTest {
         assertEquals("4000.00", s.months().get(0).takeHome());
     }
 
+    @Test
+    @DisplayName("summary: a refund comes off takeHome, and collected stays gross (F-13)")
+    void takeHomeIsNetOfRefunds() {
+        ledger.record(trainer, pack, body("amount", "9000.00", "method", "upi"));
+        ledger.refund(trainer, pack, body("amount", "3000.00", "method", "upi"));
+        var s = summary.summary(trainer, 1, null, null);
+        assertEquals("9000.00", s.total().collected(), "what came in");
+        assertEquals("3000.00", s.total().refunded());
+        assertEquals("6000.00", s.total().takeHome(), "what was kept");
+        assertEquals("6000.00", s.months().get(0).takeHome());
+        // The Reports and Overview charts read the practice report: the same take-home, the same gross collected.
+        var month = practice.practice(trainer, 1).months().get(0);
+        assertEquals("9000.00", month.collected());
+        assertEquals("6000.00", month.takeHome());
+    }
+
     private void run(String from, String to) {
         try {
             export.export(from, to, null, null, null, null, null, new MockHttpServletResponse());

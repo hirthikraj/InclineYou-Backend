@@ -72,7 +72,12 @@ export function Overview({ data, claims = null, gymOwes = null }: { data: Overvi
     return () => { cancelled = true; };
   }, [wanted, loaded.key, period]);
 
-  const summary = loaded.summary;
+  /* The CURRENT month always reads the server's latest copy (29 Nov 2026, F-13). `loaded` is seeded once from
+     `data.period`, so after a write on this page — confirming a claim — `router.refresh()` brought a new
+     `data.period` that this state never saw: the headline tile (which reads `data.period`) said ₹94,600 while
+     *Your take-home* beside it still said ₹88,600. Only a picked, other period lives in state. */
+  const currentKey = summaryQuery(currentMonth(data.now));
+  const summary = loaded.key === currentKey ? data.period : loaded.summary;
   const stale = wanted !== loaded.key && !failed;
   const running = periodRange(period, data.now).to > data.now;
 
@@ -306,7 +311,8 @@ function PeriodFigures({
   const t = summary.total;
   const rate = t.billed > 0 ? Math.min(100, Math.round((t.collected / t.billed) * 100)) : null;
   const outstanding = Math.max(0, t.billed - t.collected);
-  const gymPart = Math.max(0, t.collected - t.takeHome);
+  /* Take-home is net of refunds (F-13), so the gym's part is what is left after both come off. */
+  const gymPart = Math.max(0, t.collected - t.refunded - t.takeHome);
   const showKept = hasGym;
   const title = period.kind === 'month'
     ? `${MONTHS_LONG[period.month - 1]}${running ? ' so far' : ''}`
@@ -342,13 +348,18 @@ function PeriodFigures({
           )}
           <p className="bov-fig__d">
             {t.billed <= 0 ? `${t.paymentsCount} payment${t.paymentsCount === 1 ? '' : 's'}` : outstanding > 0 ? `${rupees(outstanding)} outstanding` : 'All of it is in'}
+            {/* Collected is gross; a refund is money given back and its own figure (F-13), so it is said here. */}
+            {t.refunded > 0 ? ` · ${rupees(t.refunded)} refunded` : null}
           </p>
         </div>
         {showKept && (
           <div className="bov-fig__c bov-fig__c--keep">
             <p className="bov-fig__k">Your take-home</p>
             <p className="bov-fig__v">{rupees(t.takeHome)}</p>
-            <p className="bov-fig__d">{gymPart > 0 ? <>After the gym&#8217;s share of {rupees(gymPart)}</> : 'Nothing went to the gym'}</p>
+            <p className="bov-fig__d">
+              {gymPart > 0 ? <>After the gym&#8217;s share of {rupees(gymPart)}</> : 'Nothing went to the gym'}
+              {t.refunded > 0 ? <> and {rupees(t.refunded)} refunded</> : null}
+            </p>
           </div>
         )}
       </div>

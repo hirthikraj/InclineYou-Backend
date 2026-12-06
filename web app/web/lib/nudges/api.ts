@@ -5,6 +5,7 @@ import { listAll } from '@/lib/http/client';
 
 import type { NudgeLogEntry, NudgeTemplate } from './types';
 import { TEMPLATE_ORDER } from './types';
+import { backendUrl } from '@/lib/http/path';
 import { newId } from '@/lib/ids';
 
 /**
@@ -31,7 +32,6 @@ import { newId } from '@/lib/ids';
  * need the template to send it, because the server renders it.
  */
 
-const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 const TIMEOUT_MS = 8_000;
 
 export class NudgeApiError extends Error {
@@ -71,7 +71,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       ...init,
       headers: {
         authorization: `Bearer ${token}`,

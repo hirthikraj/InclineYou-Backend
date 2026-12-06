@@ -82,7 +82,7 @@ export interface AssessmentDetailWire extends AssessmentWire {
   /** What the template asks for — the whole content of a check-in not back yet. */
   asked: {
     /** `min` / `minInclusive`: the lowest reading each accepts (from V28; absent from an older backend, which means above 0). */
-    measurements: { key: string; label: string; group: string; unit: string; min?: number; minInclusive?: boolean }[];
+    measurements: { key: string; label: string; group: string; unit: string; min?: number; minInclusive?: boolean; max?: number | null }[];
     questions: QuestionWire[];
   };
   readings: ReadingWire[];

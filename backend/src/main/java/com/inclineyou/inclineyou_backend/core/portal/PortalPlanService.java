@@ -42,7 +42,7 @@ public class PortalPlanService {
         ZoneId zone = PortalHomeService.zone(zoneId == null ? PortalHomeService.DEFAULT_ZONE : zoneId);
         String gym = PortalHomeService.text(trainer, "gym_name");
         var rules = portal.rules(client);
-        String wa = rules.whatsapp() ? PortalHomeService.whatsapp(PortalHomeService.text(trainer, "phone")) : null;
+        String wa = rules.whatsapp() ? PortalHomeService.text(trainer, "phone") : null;
         String trainerName = PortalHomeService.text(trainer, "name");
         Instant now = Instant.now();
 

@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 
 import { getToken } from '@/lib/auth/session';
+import { backendUrl } from '@/lib/http/path';
 
 export class TeamApiError extends Error {
   constructor(readonly status: number | null) {
@@ -11,7 +12,6 @@ export class TeamApiError extends Error {
   }
 }
 
-const BASE = process.env.INCLINEYOU_API_URL ?? 'http://localhost:8080';
 const TIMEOUT_MS = 8_000;
 
 async function get<T>(path: string): Promise<T | null> {
@@ -20,7 +20,7 @@ async function get<T>(path: string): Promise<T | null> {
 
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(backendUrl(path), {
       headers: { authorization: `Bearer ${token}` },
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),

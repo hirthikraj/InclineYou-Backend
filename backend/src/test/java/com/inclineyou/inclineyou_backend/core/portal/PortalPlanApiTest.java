@@ -140,7 +140,7 @@ class PortalPlanApiTest {
 
         String out = body(get(token, "/v1/portal/plan").andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$.upcoming", hasSize(2))).andExpect(jsonPath("$.upcoming[0].id").value(booked.toString())).andExpect(jsonPath("$.upcoming[0].workoutName").value("Day two"))
-                .andExpect(jsonPath("$.upcoming[0].place").value("Cult Koramangala")).andExpect(jsonPath("$.upcoming[0].rescheduleUrl").value(org.hamcrest.Matchers.startsWith("https://wa.me/919100002501?text=")))
+                .andExpect(jsonPath("$.upcoming[0].place").value("Cult Koramangala")).andExpect(jsonPath("$.upcoming[0].rescheduleUrl").value(org.hamcrest.Matchers.startsWith("https://api.whatsapp.com/send?phone=919100002501&text=")))
                 .andExpect(jsonPath("$.program.name").value("Plan")).andExpect(jsonPath("$.program.weeks").value(4)).andExpect(jsonPath("$.program.currentWeek").value(2))
                 // four weeks: week 1's three days, week 2's own day, and weeks 3 and 4 repeating week 1 (PlanSequence, 21 Nov 2026)
                 .andExpect(jsonPath("$.program.days", hasSize(10)))

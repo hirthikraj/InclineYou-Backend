@@ -165,7 +165,8 @@ export function CertifiedCard({ row }: { row: CertifiedWire }) {
             {mine.stale ? ' · revised since' : ''}
           </>
         ) : (
-          meta ? (
+          /* Only a real review is claimed (F-9). */
+          meta?.reviewedAt ? (
             <span className="certc__rev">
               <CheckIcon size={11} />
               Reviewed {monthOf(meta.reviewedAt)}

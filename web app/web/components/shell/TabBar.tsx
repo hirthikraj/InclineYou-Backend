@@ -356,6 +356,7 @@ export function TabBar({
           aria-expanded={open}
           aria-controls={open ? sheetId : undefined}
           {...(inMore ? { 'aria-current': 'page' as const } : {})}
+          data-testid="more-menu"
           onClick={() => (open ? closeMore() : setOpen(true))}
         >
           <span className="tabs__ic">

@@ -93,7 +93,8 @@ export function CertifiedShelf({
         {/* The section's header and the shelf switch — the same components My templates draws (`SectionHead.tsx`). */}
         <TemplatesHeader
           headline={headline}
-          fallbackSub="Written and reviewed by certified trainers."
+          /* No review claim until one is true (30 Nov 2026, F-9): none of these has been checked by a qualified trainer. */
+          fallbackSub="Ready-made programs from InclineYou."
           templates={mine}
           forClient={forClient}
         />
@@ -101,7 +102,7 @@ export function CertifiedShelf({
           current="certified"
           mineCount={mine?.length ?? null}
           certifiedCount={rows.length}
-          what="Written and reviewed by certified trainers. Copy one and it’s yours to change; your edits don’t touch anyone else’s copy."
+          what="Ready-made programs from InclineYou. Copy one and it’s yours to change; your edits don’t touch anyone else’s copy."
           query={filter.query}
           onQuery={(q) => setFilter({ ...filter, query: q })}
           forClient={forClient}

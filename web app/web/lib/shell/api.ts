@@ -13,6 +13,8 @@ export interface TrainerIdentity {
   /** The floor they work on, when they work on one. Drives the gym workspace
    *  in `lib/workspace/api.ts`; `''` when the trainer trains nowhere fixed. */
   gymName: string;
+  /** An InclineYou admin (`ADMIN_PHONES`): the account menu gains the sign-up allowlist. False on any failure. */
+  admin: boolean;
 }
 
 /**
@@ -33,20 +35,21 @@ export interface TrainerIdentity {
  */
 export const getTrainerIdentity = cache(async (): Promise<TrainerIdentity> => {
   const token = await getToken();
-  if (!token) return { name: '', gymName: '' };
+  if (!token) return { name: '', gymName: '', admin: false };
   try {
     const res = await fetch(`${BASE}/v1/trainers/me`, {
       headers: { authorization: `Bearer ${token}` },
       cache: 'no-store',
     });
-    if (!res.ok) return { name: '', gymName: '' };
+    if (!res.ok) return { name: '', gymName: '', admin: false };
     const data = await res.json();
     return {
       name: typeof data?.name === 'string' ? data.name : '',
       gymName: typeof data?.gymName === 'string' ? data.gymName.trim() : '',
+      admin: data?.admin === true,
     };
   } catch {
-    return { name: '', gymName: '' };
+    return { name: '', gymName: '', admin: false };
   }
 });
 

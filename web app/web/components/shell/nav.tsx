@@ -99,7 +99,7 @@ import {
  */
 export type RailKey =
   | 'today' | 'clients' | 'sched' | 'prog' | 'biz'
-  | 'profile' | 'settings' | 'team'
+  | 'profile' | 'settings' | 'team' | 'admin'
   /* The CLIENT portal's four. Prefixed, and the prefix is not decoration: this
      union is what stops a surface naming a place the rail does not have, and a
      bare `progress` beside the trainer's `prog` is the pair somebody eventually
@@ -490,6 +490,18 @@ export const CLIENT_PRIMARY: Destination[] = [
  * keyboard most of these people do not have.
  */
 export const CLIENT_ACCOUNT: Destination[] = [];
+
+/**
+ * An InclineYou admin's extra row (V52): the invite-only gate. Only appended for a number in the backend's `ADMIN_PHONES`
+ * (`admin` on `/v1/trainers/me`) — and the page itself 404s for anybody else, so the row is a convenience, not the lock.
+ */
+export const ADMIN_ACCOUNT: Destination[] = [
+  ...ACCOUNT,
+  {
+    key: 'admin', icon: <Users size={17} />, label: 'Sign-up allowlist', href: '/admin/allowlist', accel: '',
+    purpose: 'Who may use InclineYou as a trainer while it is invite-only',
+  },
+];
 
 /**
  * THE BOTTOM BAR'S THREE, and why it is three where the rail has five.
